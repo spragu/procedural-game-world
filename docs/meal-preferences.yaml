@@ -1,0 +1,113 @@
+title: "Our one-week meal quiz"
+time_to_complete: "About 5 minutes each, plus 2 minutes together"
+how_to_fill_out:
+  - "Fill out one person section each, then complete the together section."
+  - 'Put answers in lists like ["rice", "chicken", "crispy potatoes"].'
+  - "The choices below are shortcuts, not limits. Your own answers are welcome."
+  - 'For safety questions, replace null with a list or explicitly ["none"].'
+  - "Other empty answers mean unknown or no preference, not dislike."
+  - "Defaults in together are suggestions; change them to suit your week."
+  - "This is a questionnaire, not an app. Give the completed YAML to an AI assistant with the recipe_request below."
+
+quick_choices:
+  cuisines: ["Italian", "Mexican", "Chinese", "Japanese", "Indian", "Thai", "Mediterranean", "Middle Eastern", "American", "other"]
+  proteins: ["chicken", "turkey", "beef", "pork", "fish", "shellfish", "eggs", "tofu", "beans", "lentils", "chickpeas", "dairy"]
+  vegetables: ["broccoli", "carrots", "peppers", "onions", "tomatoes", "spinach", "mushrooms", "peas", "zucchini", "cabbage", "salad greens"]
+  meal_bases: ["rice", "pasta", "noodles", "potatoes", "bread", "tortillas", "oats", "salad"]
+  textures_to_avoid: ["mushy", "slimy", "crunchy", "chewy", "mixed textures"]
+  max_chili_heat: ["none", "mild", "medium", "hot"]
+  new_recipe_comfort: ["stick to familiar", "a few new ideas", "adventurous"]
+
+questions:
+  allergies: "Any food allergies? Include ingredients that must be excluded."
+  allergy_handling: "If you have allergies, what cross-contact or label precautions are needed? Write not applicable if none."
+  intolerances_and_dietary_rules: "Any other food restrictions, including intolerances, vegetarian/vegan, or religious requirements? Be specific about what to exclude."
+  hard_no_foods: "What ingredients or foods would make you refuse a meal? Include sauces or seasonings if relevant."
+  favorite_meals: "Name 3 meals you genuinely love. Include breakfast or lunch favorites if planning those too."
+  favorite_cuisines: "Pick up to 3 cuisines you most often crave."
+  proteins_you_enjoy: "Pick the proteins you actually enjoy, not just tolerate."
+  vegetables_you_enjoy: "Pick at least 3 vegetables, or write none if that is your answer."
+  meal_bases_you_enjoy: "Pick up to 4 favorite bases or sides."
+  textures_to_avoid: "Any textures that put you off? Specific food examples help."
+  max_chili_heat: "What is the hottest you would happily eat? Aromatic spices do not necessarily mean chili heat."
+  new_recipe_comfort: "How much novelty would you enjoy this week?"
+
+people:
+  person_1:
+    name: "chris"
+    allergies: "none"
+    allergy_handling: "not applicable"
+    intolerances_and_dietary_rules: "none"
+    hard_no_foods: ["Mushrooms", "Brussels sprouts", "Squash", "Eggs", "uncooked tomatoes", ]
+    favorite_meals: ["Cuban sandwich", "Loaded potatoes", "Chicken black beans and rice", "Chicken cordon bleu", "stir fry", "chicken and rice", "steak and potatoes"]
+    favorite_cuisines: ["Mexican", "Chinese", "Japanese", "Indian", "Thai", "American"]
+    proteins_you_enjoy: ["chicken", "turkey", "beef", "pork", "beans", "lentils", "dairy"]
+    vegetables_you_enjoy: ["broccoli", "carrots", "onions", "spinach", "peas", "cabbage", "salad greens"]
+    meal_bases_you_enjoy: ["rice", "pasta", "noodles", "potatoes", "bread", "tortillas", "oats", "salad"]
+    textures_to_avoid: ["slimy"]
+    max_chili_heat: "hot"
+    new_recipe_comfort: "a few new ideas"
+  person_2:
+    name: "Michelle"
+    allergies: "Coconut"
+    allergy_handling: "avoid coconut and check labels for coconut ingredients"
+    intolerances_and_dietary_rules: "none"
+    hard_no_foods: []
+    favorite_meals: ["Tacos", "Macaroni and cheese", "Chicken alfredo"]
+    favorite_cuisines: ["Mexican", "Italian", "Japanese"]
+    proteins_you_enjoy: ["Chicken", "Beef", "Pork"]
+    vegetables_you_enjoy: ["broccoli", "carrots", "peppers", "cooked onions", "tomatoes", "peas", "zucchini", "cabbage", "salad greens"]
+    meal_bases_you_enjoy: ["rice", "pasta", "noodles", "potatoes", "bread", "tortillas", "oats", "salad"]
+    textures_to_avoid: ["slimy"]
+    max_chili_heat: "hot"
+    new_recipe_comfort: "a few new ideas"
+
+together:
+  days: 7
+  people_per_meal: 2
+  meals_to_plan: ["breakfast", "lunch", "dinner"]
+  meals_to_skip: []
+  max_total_minutes:
+    breakfast: 10
+    lunch: 15
+    weeknight_dinner: 30
+    weekend_dinner: 45
+  cooking_comfort: "basic recipes"
+  equipment_available: ["stovetop", "oven", "air fryer"]
+  leftovers: "yes, especially dinner leftovers for lunch"
+  repeat_breakfasts_and_lunches: true
+  grocery_budget:
+    amount: null
+    currency: "usd"
+    country_or_region: "usa"
+  ingredients_to_use_up: []
+  anything_else: ""
+
+recipe_request:
+  task: "Use our answers to suggest recipes we are both likely to enjoy and arrange them into a one-week meal plan."
+  follow_up:
+    - "Before planning, ask about any unanswered safety fields. Never interpret null, blank, or an empty list as confirmation of no allergies or restrictions."
+    - "Clarify vague restrictions and, where allergies are present, missing handling precautions. Do not guess safe amounts or substitutions."
+    - "For other missing information, ask at most 3 short questions only if needed to make the plan useful; otherwise state reasonable assumptions."
+  matching_rules:
+    - "Apply BOTH people's allergies, intolerance exclusions, dietary rules, hard-no foods, and texture exclusions to every suggested recipe. Check sauces, garnishes, and substitutions too."
+    - "Allergy precautions also apply to preparation and product selection. Flag labels and cross-contact checks where relevant; do not promise that a recipe is allergy-safe."
+    - "Rank recipes by shared favorite dishes, cuisines, proteins, vegetables, and bases. Prefer several positive matches for each person over a strong match for only one."
+    - "Unlisted ingredients are unknown, not automatically disliked. Avoid making an unfamiliar ingredient the centerpiece without a positive signal or a brief check."
+    - "Use the lower chili-heat limit for the shared meal. Extra heat or other preferences may be served separately only when all hard exclusions still hold."
+    - "Use optional toppings or sides for ordinary differences in taste. Never work around an allergy by picking an ingredient off or simply serving it on the side."
+    - "Match the more cautious person's novelty preference for shared meals. If no suitable overlap exists, ask a focused question instead of silently breaking a restriction."
+  planning_rules:
+    - "Plan only the selected meals over 7 days and honor meals_to_skip, such as Friday dinner."
+    - "Respect the listed equipment, cooking comfort, and total time limits, including prep and cooking."
+    - "Use each favorite_meals answer as inspiration, not as permission to include an ingredient the other person excludes."
+    - "Reuse ingredients to reduce waste while varying dinners. Repeat breakfasts and lunches only if permitted."
+    - "If using leftovers, schedule their source meal first, count the extra servings, and include safe refrigeration, freezing, and reheating guidance appropriate to the dish."
+    - "Scale quantities to people_per_meal plus any planned leftover servings. Do not assume unlisted pantry ingredients are already available."
+    - "If a budget is given, use its currency and region, label costs as estimates, and flag tradeoffs rather than claiming an exact total."
+  return:
+    - "A 7-day table with the requested meal slots, clearly marking leftovers and skipped meals."
+    - "For each unique recipe: a name, total time, servings, ingredient quantities, and short cooking steps."
+    - "One sentence per recipe explaining the likely appeal to each person, grounded in their answers."
+    - "A consolidated grocery list grouped by store section, separating ingredients_to_use_up from items to buy."
+    - "Two backup meal ideas that satisfy the same exclusions, with ingredients listed separately from the main grocery list."

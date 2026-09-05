@@ -13,6 +13,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProceduralWorld.Bench", "sr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProceduralWorld.Host", "src\ProceduralWorld.Host\ProceduralWorld.Host.csproj", "{52793E44-86CC-4965-805D-72C31CDAD43B}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{F1C94F01-17DC-4E70-9717-9D2656B493BA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProceduralWorld.Core.Tests", "tests\ProceduralWorld.Core.Tests\ProceduralWorld.Core.Tests.csproj", "{853ABEDB-8203-4B3E-921C-C09E639571DF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -71,6 +75,18 @@ Global
 		{52793E44-86CC-4965-805D-72C31CDAD43B}.Release|x64.Build.0 = Release|Any CPU
 		{52793E44-86CC-4965-805D-72C31CDAD43B}.Release|x86.ActiveCfg = Release|Any CPU
 		{52793E44-86CC-4965-805D-72C31CDAD43B}.Release|x86.Build.0 = Release|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Debug|x64.Build.0 = Debug|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Debug|x86.Build.0 = Debug|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Release|x64.ActiveCfg = Release|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Release|x64.Build.0 = Release|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Release|x86.ActiveCfg = Release|Any CPU
+		{853ABEDB-8203-4B3E-921C-C09E639571DF}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -80,6 +96,7 @@ Global
 		{AB6311BC-8530-40A4-A27B-175AE55D86E0} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{C8E6C4CF-2750-4CBF-A04A-271E4C7D5DB7} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{52793E44-86CC-4965-805D-72C31CDAD43B} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{853ABEDB-8203-4B3E-921C-C09E639571DF} = {F1C94F01-17DC-4E70-9717-9D2656B493BA}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {F86549BA-24F6-4047-8450-F12BA739251E}

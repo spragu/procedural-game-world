@@ -29,14 +29,23 @@ public static class RowPartitioner
     /// <see cref="Task.Run(Action)"/>.
     /// </remarks>
     public static void For(int rowCount, int maxDegree, Action<int> body)
+        => For(rowCount, maxDegree, body, CancellationToken.None);
+
+    public static void For(int rowCount, int maxDegree, Action<int> body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(body);
+        cancellationToken.ThrowIfCancellationRequested();
         if (rowCount <= 0) return;
 
         int threads = Math.Clamp(maxDegree, 1, Environment.ProcessorCount);
         if (threads == 1 || rowCount < MinRowsToParallelise)
         {
-            for (int y = 0; y < rowCount; y++) body(y);
+            for (int row = 0; row < rowCount; row++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                body(row);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
             return;
         }
 
@@ -48,44 +57,61 @@ public static class RowPartitioner
         var workers = new Thread[threads - 1];
         Exception? failure = null;
         int start = 0;
+        int startedWorkers = 0;
 
-        for (int t = 0; t < threads; t++)
+        try
         {
-            // Spread the remainder over the first few chunks so no thread is a row
-            // behind everyone else at the join.
-            int size = chunk + (t < remainder ? 1 : 0);
-            int from = start;
-            int to = start + size;
-            start = to;
+            for (int worker = 0; worker < threads; worker++)
+            {
+                // Spread the remainder over the first few chunks so no thread is a row
+                // behind everyone else at the join.
+                int size = chunk + (worker < remainder ? 1 : 0);
+                int from = start;
+                int to = start + size;
+                start = to;
 
-            void Run()
-            {
-                try
+                void Run()
                 {
-                    for (int y = from; y < to; y++) body(y);
+                    try
+                    {
+                        for (int row = from; row < to; row++)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            if (Volatile.Read(ref failure) is not null) return;
+                            body(row);
+                        }
+                    }
+                    catch (OperationCanceledException exception) when (
+                        cancellationToken.IsCancellationRequested && exception.CancellationToken == cancellationToken)
+                    {
+                    }
+                    catch (Exception exception)
+                    {
+                        Interlocked.CompareExchange(ref failure, exception, null);
+                    }
                 }
-                catch (Exception ex)
-                {
-                    Interlocked.CompareExchange(ref failure, ex, null);
-                }
-            }
 
-            if (t == threads - 1)
-            {
-                // Run the final chunk on the calling thread rather than idling it.
-                Run();
-            }
-            else
-            {
-                var thread = new Thread(Run, 512 * 1024) { IsBackground = true };
-                workers[t] = thread;
-                thread.Start();
+                if (worker == threads - 1)
+                {
+                    // Run the final chunk on the calling thread rather than idling it.
+                    Run();
+                }
+                else
+                {
+                    var thread = new Thread(Run, 512 * 1024) { IsBackground = true };
+                    thread.Start();
+                    workers[startedWorkers++] = thread;
+                }
             }
         }
-
-        foreach (var thread in workers) thread.Join();
+        finally
+        {
+            for (int worker = 0; worker < startedWorkers; worker++) workers[worker].Join();
+        }
 
         if (failure is not null)
             throw new InvalidOperationException("A parallel row pass failed.", failure);
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 }

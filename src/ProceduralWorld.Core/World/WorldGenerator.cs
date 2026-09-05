@@ -32,32 +32,57 @@ namespace ProceduralWorld.Core.World;
 /// </summary>
 public static class WorldGenerator
 {
+    public const int AlgorithmVersion = 1;
+
     /// <summary>
     /// Per-pass wall-clock timings from the most recent <see cref="Generate"/> call.
-    /// Generation is not re-entrant in practice (one map at a time), so a simple
-    /// static is enough and keeps the profiling hook out of the public signature.
+    /// Concurrent callers should use <see cref="GenerateDetailed"/> for per-call timings.
     /// </summary>
-    public static IReadOnlyList<(string Pass, long Milliseconds)> LastTimings { get; private set; } = [];
+    public static IReadOnlyList<(string Pass, long Milliseconds)> LastTimings => Volatile.Read(ref _lastTimings);
+
+    private static IReadOnlyList<(string Pass, long Milliseconds)> _lastTimings = [];
 
     public static WorldMap Generate(WorldGenerationOptions options)
     {
+        var result = GenerateDetailed(options);
+        Volatile.Write(ref _lastTimings, Array.AsReadOnly(
+            result.Timings.Select(timing => (timing.Pass, timing.Milliseconds)).ToArray()));
+        return result.Map;
+    }
+
+    public static WorldGenerationResult GenerateDetailed(
+        WorldGenerationOptions options,
+        WorldGenerationExecutionOptions? execution = null,
+        IProgress<WorldGenerationProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
+        execution ??= new WorldGenerationExecutionOptions();
+        execution.Validate();
+        cancellationToken.ThrowIfCancellationRequested();
 
         int w = options.Width;
         int h = options.Height;
 
-        var fields = new Fields(w, h);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var fields = new Fields(w, h, execution.MaxDegreeOfParallelism, cancellationToken);
         var seedRng = new SplitMix64((ulong)options.Seed * 0x2545F4914F6CDD1DUL + 11UL);
 
-        var timings = new List<(string, long)>(9);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        const int PassCount = 9;
+        var timings = new List<GenerationPassTiming>(PassCount);
 
         void Time(string name, Action pass)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(new WorldGenerationProgress(name, timings.Count, PassCount));
+            cancellationToken.ThrowIfCancellationRequested();
             long from = clock.ElapsedMilliseconds;
             pass();
-            timings.Add((name, clock.ElapsedMilliseconds - from));
+            cancellationToken.ThrowIfCancellationRequested();
+            timings.Add(new GenerationPassTiming(name, clock.ElapsedMilliseconds - from));
+            progress?.Report(new WorldGenerationProgress(name, timings.Count, PassCount));
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         Time("mask", () => BuildContinentMask(options, fields));
@@ -75,9 +100,8 @@ public static class WorldGenerator
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
         Time("classify", () => Classify(options, fields, tiles));
 
-        LastTimings = timings.Select(t => (t.Item1, t.Item2)).ToList();
-
-        return new WorldMap(options, tiles);
+        clock.Stop();
+        return new WorldGenerationResult(new WorldMap(options, tiles), timings, clock.Elapsed, fields.MaxDegreeOfParallelism);
     }
 
     // ------------------------------------------------------------------ masks
@@ -106,7 +130,7 @@ public static class WorldGenerator
         var mask = f.Scratch;
         var proximity = f.Proximity;
 
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             float v = y * invH;
             float ny = v * 2f - 1f;
@@ -172,7 +196,7 @@ public static class WorldGenerator
         var proximity = f.Proximity;
         var elevation = f.Elevation;
 
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             float v = y * invH;
             int row = y * w;
@@ -205,7 +229,7 @@ public static class WorldGenerator
         });
 
         // Safe to clobber the mask now that every tile has consumed it.
-        SmoothInPlace(elevation, w, h, passes: 1);
+        SmoothInPlace(elevation, w, h, passes: 1, f.CancellationToken);
     }
 
     /// <summary>
@@ -235,9 +259,13 @@ public static class WorldGenerator
 
         int s = 0;
         for (int i = 0; i < elevation.Length && s < sampleCount; i += stride)
+        {
+            if ((s & 1023) == 0) f.CancellationToken.ThrowIfCancellationRequested();
             sample[s++] = elevation[i];
+        }
 
         Array.Sort(sample, 0, s);
+        f.CancellationToken.ThrowIfCancellationRequested();
 
         float min = sample[0];
         float max = sample[s - 1];
@@ -252,7 +280,7 @@ public static class WorldGenerator
         float highScale = (1f - sea) / highSpan;
 
         int h = f.Height, w = f.Width;
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             int row = y * w;
             for (int x = 0; x < w; x++)
@@ -274,7 +302,7 @@ public static class WorldGenerator
         var e = f.Elevation;
         var slope = f.Slope;
 
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             int row = y * w;
             int up = Math.Max(0, y - 1) * w;
@@ -300,7 +328,7 @@ public static class WorldGenerator
         const float Far = 1e9f;
         float sea = o.SeaLevel;
 
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             int row = y * w;
             for (int x = 0; x < w; x++)
@@ -312,6 +340,7 @@ public static class WorldGenerator
 
         for (int y = 0; y < h; y++)
         {
+            f.CancellationToken.ThrowIfCancellationRequested();
             int row = y * w;
             for (int x = 0; x < w; x++)
             {
@@ -332,6 +361,7 @@ public static class WorldGenerator
 
         for (int y = h - 1; y >= 0; y--)
         {
+            f.CancellationToken.ThrowIfCancellationRequested();
             int row = y * w;
             for (int x = w - 1; x >= 0; x--)
             {
@@ -351,7 +381,7 @@ public static class WorldGenerator
         }
 
         var shore = f.ShoreDistance;
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             int row = y * w;
             for (int x = 0; x < w; x++)
@@ -375,7 +405,7 @@ public static class WorldGenerator
         var elevation = f.Elevation;
         var temperature = f.Temperature;
 
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             float v = y * invH;
             int row = y * w;
@@ -424,7 +454,7 @@ public static class WorldGenerator
 
         // The prevailing-wind term carries state left-to-right, but each row is
         // fully independent of every other, so rows still parallelise cleanly.
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             float v = y * invH;
             int row = y * w;
@@ -471,10 +501,10 @@ public static class WorldGenerator
             }
         });
 
-        SmoothInPlace(work, w, h, passes: 1);
+        SmoothInPlace(work, w, h, passes: 1, f.CancellationToken);
 
         var moisture = f.Moisture;
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             int row = y * w;
             for (int x = 0; x < w; x++)
@@ -513,6 +543,7 @@ public static class WorldGenerator
         float minShore = 6f;
         for (long p = 0; p < area; p += candidateStride)
         {
+            f.CancellationToken.ThrowIfCancellationRequested();
             int i = (int)p;
             int y = i / w;
             int x = i - y * w;
@@ -545,6 +576,7 @@ public static class WorldGenerator
              candidateIndex < candidates.Count && acceptedRivers < riverCount;
              candidateIndex++)
         {
+            f.CancellationToken.ThrowIfCancellationRequested();
             int shuffledIndex = candidateIndex + (int)(rng.NextUInt() % (uint)(candidates.Count - candidateIndex));
             (candidates[candidateIndex], candidates[shuffledIndex]) = (candidates[shuffledIndex], candidates[candidateIndex]);
 
@@ -588,6 +620,7 @@ public static class WorldGenerator
 
             for (int step = 0; step < maxSteps; step++)
             {
+                if ((step & 127) == 0) f.CancellationToken.ThrowIfCancellationRequested();
                 if (!visited.Add(current)) break;
                 path.Add(current);
 
@@ -654,7 +687,7 @@ public static class WorldGenerator
 
         // Thin, isolated flow specks read as noise rather than rivers; drop them.
         const byte MinFlow = 36; // ~0.14
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             int row = y * w;
             for (int x = 0; x < w; x++)
@@ -681,6 +714,7 @@ public static class WorldGenerator
         int budget = 260;
         while (frontier.TryDequeue(out int i, out _) && budget-- > 0)
         {
+            f.CancellationToken.ThrowIfCancellationRequested();
             int cy = i / w;
             int cx = i - cy * w;
 
@@ -725,7 +759,7 @@ public static class WorldGenerator
         var proximity = f.Proximity;
         var work = f.Scratch;
 
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             float v = y * invH;
             int row = y * w;
@@ -757,10 +791,10 @@ public static class WorldGenerator
             }
         });
 
-        SmoothInPlace(work, w, h, passes: 2);
+        SmoothInPlace(work, w, h, passes: 2, f.CancellationToken);
 
         var danger = f.Danger;
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             int row = y * w;
             for (int x = 0; x < w; x++)
@@ -794,7 +828,7 @@ public static class WorldGenerator
         var danger = f.Danger;
         var lake = f.Lake;
 
-        RowPartitioner.For(h, f.MaxDegreeOfParallelism, y =>
+        f.ForEachRow(y =>
         {
             float ny = y * invH;
             int row = y * w;
@@ -849,7 +883,7 @@ public static class WorldGenerator
     /// <paramref name="data"/> have not been touched yet and still hold their
     /// pre-blur values, so only rows y-1 and y have to be kept aside.
     /// </summary>
-    private static void SmoothInPlace(float[] data, int w, int h, int passes)
+    private static void SmoothInPlace(float[] data, int w, int h, int passes, CancellationToken cancellationToken)
     {
         if (passes <= 0 || h < 3 || w < 3) return;
 
@@ -860,6 +894,7 @@ public static class WorldGenerator
         {
             for (int y = 0; y < h; y++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 int row = y * w;
                 Array.Copy(data, row, currentRow, 0, w);
 
@@ -921,10 +956,11 @@ public static class WorldGenerator
     /// </summary>
     private sealed class Fields
     {
-        public Fields(int width, int height)
+        public Fields(int width, int height, int maxDegreeOfParallelism, CancellationToken cancellationToken)
         {
             Width = width;
             Height = height;
+            CancellationToken = cancellationToken;
             int n = width * height;
 
             // Fully overwritten before first read - skip the zeroing pass.
@@ -942,11 +978,18 @@ public static class WorldGenerator
             Danger = new byte[n];
 
             // On a small map the fork/join overhead outweighs the work, so stay serial.
-            MaxDegreeOfParallelism = n >= 65_536 ? Environment.ProcessorCount : 1;
+            MaxDegreeOfParallelism = n >= 65_536 && height >= 64
+                ? Math.Min(maxDegreeOfParallelism, Environment.ProcessorCount)
+                : 1;
         }
 
         public int Width { get; }
         public int Height { get; }
+
+        public CancellationToken CancellationToken { get; }
+
+        public void ForEachRow(Action<int> body) =>
+            RowPartitioner.For(Height, MaxDegreeOfParallelism, body, CancellationToken);
 
         /// <summary>Thread count used by every row-parallel pass.</summary>
         public int MaxDegreeOfParallelism { get; }

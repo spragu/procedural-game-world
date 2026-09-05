@@ -211,6 +211,7 @@ canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
 .tooltip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 .status { color: var(--muted); font-size: 12px; }
+.status.error { color: #f1a7a7; }
 
 .danger-pill {
     font-size: 11px;
@@ -218,4 +219,16 @@ canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
     border-radius: 999px;
     color: #06121d;
     font-weight: 700;
+}
+
+@media (max-width: 760px) {
+    .shell { grid-template-columns: minmax(0, 1fr); }
+    .sidebar {
+        max-height: 48vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+    }
+    .stage { padding: 14px; }
+    .tabs { flex-wrap: wrap; max-width: 100%; }
+    .status { overflow-wrap: anywhere; }
 }

@@ -1,7 +1,7 @@
 # World generator parameters
 
 `WorldGenerationOptions` is the complete input to `WorldGenerator.Generate`.
-Generation is deterministic: the same options produce the same tile data. Rendering
+Within a supported generator version and runtime, the same options produce the same tile data. Rendering
 options such as hillshading, danger tint, coastline outlines, view mode, and zoom do
 not change the generated world.
 
@@ -22,6 +22,64 @@ var options = new WorldGenerationOptions
 
 WorldMap map = WorldGenerator.Generate(options);
 ```
+
+## Execution and identity
+
+The original `Generate(options)` API remains supported. For authoring tools and
+concurrent jobs, use per-call results rather than the legacy shared `LastTimings`:
+
+```csharp
+using var cancellation = new CancellationTokenSource();
+var execution = new WorldGenerationExecutionOptions { MaxDegreeOfParallelism = 4 };
+var progress = new Progress<WorldGenerationProgress>(update =>
+    Console.WriteLine($"{update.Pass}: {update.CompletedPasses}/{update.TotalPasses}"));
+
+WorldGenerationResult result = await Task.Run(() => WorldGenerator.GenerateDetailed(
+    options, execution, progress, cancellation.Token));
+
+WorldMap world = result.Map;
+string fingerprint = WorldFingerprint.Compute(world, cancellation.Token);
+Console.WriteLine($"Generator {world.GeneratorVersion}: {fingerprint}");
+```
+
+- Execution settings do not change the world recipe. A worker limit must be positive
+  and is capped to available processors; small maps remain serial. The result reports
+  the effective upper limit, not a promise that every pass uses that many workers.
+- Progress reports the start and completion of each of nine passes. Pass counts are
+  not a wall-clock percentage. `Progress<T>` dispatches callbacks through the captured
+  synchronization context, so consumers should ignore callbacks from finished jobs.
+- `CancellationTokenSource.Cancel()` requests cancellation. Checks occur before
+  scratch allocation, at pass boundaries, per row, and within drainage searches.
+  Individual allocations and the bounded percentile sort finish before the next
+  check. Started workers are joined before cancellation is propagated, and a
+  cancelled request never returns a partially generated map.
+- The atlas retains the last successfully drawn world after cancellation or failure.
+  Rendering is a separate step, so Cancel is available during generation, not during
+  preview drawing. Threaded Release builds can process Cancel while workers run;
+  the serial development build cannot service UI input during CPU-bound work.
+- `result.Timings` and `result.Elapsed` belong only to that request. Elapsed time
+  includes scratch allocation and synchronous progress callbacks. Pass timings
+  measure pass bodies. `LastTimings` is a compatibility snapshot updated only by
+  successful calls to the original `Generate` method.
+
+`WorldGenerator.AlgorithmVersion` and `WorldMap.GeneratorVersion` currently equal
+`1`. Intentional terrain-output changes require an algorithm-version change and
+review of the baseline fixtures. A version identifies behavior; it does not retain
+old generator implementations automatically.
+
+`WorldFingerprint.FormatVersion` is independently versioned and currently `1`.
+Its SHA-256 input contains a binary header with the format version, generator
+version, and every generation option, followed by row-major tile data. Each tile
+is encoded as biome, temperature, moisture, river flow, and danger bytes, followed
+by little-endian elevation, shore distance, and slope unsigned 16-bit values.
+This is 11 serialized bytes per tile, rather than the in-memory 12-byte struct
+with padding. Hashing uses a small reusable block buffer and excludes diagnostics,
+thread count, timestamps, and rendering choices. It is an identity/checking format,
+not yet a world archive or network protocol.
+
+Fixed baselines are currently verified on native Windows x64 with .NET 10.
+Do not assume native, other-platform, and WebAssembly regeneration are byte-identical
+until their fingerprints have been compared for the supported runtime versions.
 
 ## Generation pipeline
 
@@ -48,6 +106,8 @@ later systems.
 ## Range conventions
 
 - **Core range** is enforced by `WorldGenerationOptions.Validate()`.
+- All floating-point inputs must be finite; NaN and positive/negative infinity
+  are rejected before generation. Undefined `ContinentShape` values are rejected.
 - **Atlas range** is the narrower range exposed by the browser UI.
 - A recommended range is not currently enforced by the core API. Values outside it
   may be valid C# inputs but can produce saturated or hard-to-read maps.

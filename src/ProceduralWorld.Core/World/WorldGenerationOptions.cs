@@ -99,6 +99,22 @@ public sealed record WorldGenerationOptions
         ArgumentOutOfRangeException.ThrowIfGreaterThan(Height, 4096);
         ArgumentOutOfRangeException.ThrowIfNegative(RiverCount);
 
+        if (!Enum.IsDefined(Shape))
+            throw new ArgumentOutOfRangeException(nameof(Shape), Shape, "Unknown landmass shape.");
+
+        RequireFinite(OceanRim, nameof(OceanRim));
+        RequireFinite(SeaLevel, nameof(SeaLevel));
+        RequireFinite(TerrainScale, nameof(TerrainScale));
+        RequireFinite(CoastWarp, nameof(CoastWarp));
+        RequireFinite(MountainStrength, nameof(MountainStrength));
+        RequireFinite(LatitudeStrength, nameof(LatitudeStrength));
+        RequireFinite(TemperatureBias, nameof(TemperatureBias));
+        RequireFinite(MoistureBias, nameof(MoistureBias));
+        RequireFinite(TransitionSoftness, nameof(TransitionSoftness));
+        RequireFinite(DifficultyStrength, nameof(DifficultyStrength));
+        RequireFinite(DifficultyCurve, nameof(DifficultyCurve));
+        RequireFinite(DifficultyWarp, nameof(DifficultyWarp));
+
         if (SeaLevel is <= 0.05f or >= 0.95f)
             throw new ArgumentOutOfRangeException(nameof(SeaLevel), SeaLevel, "Sea level must be within (0.05, 0.95).");
 
@@ -113,5 +129,11 @@ public sealed record WorldGenerationOptions
 
         if (DifficultyWarp is < 0f or > 1f)
             throw new ArgumentOutOfRangeException(nameof(DifficultyWarp), DifficultyWarp, "Difficulty warp must be within [0, 1].");
+    }
+
+    private static void RequireFinite(float value, string parameterName)
+    {
+        if (!float.IsFinite(value))
+            throw new ArgumentOutOfRangeException(parameterName, value, "Value must be finite.");
     }
 }

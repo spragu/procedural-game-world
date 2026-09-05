@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace ProceduralWorld.Core.World;
 
 /// <summary>
@@ -87,6 +89,20 @@ public readonly struct WorldTile
     private static byte PackUnit8(float v) => (byte)(Math.Clamp(v, 0f, 1f) * 255f + 0.5f);
 
     private static ushort PackUnit16(float v) => (ushort)(Math.Clamp(v, 0f, 1f) * 65535f + 0.5f);
+
+    internal const int CanonicalSize = 11;
+
+    internal void WriteCanonical(Span<byte> destination)
+    {
+        destination[0] = _biome;
+        destination[1] = _temperature;
+        destination[2] = _moisture;
+        destination[3] = _riverFlow;
+        destination[4] = _danger;
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[5..], _elevation);
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[7..], _shoreDistance);
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[9..], _slope);
+    }
 }
 
 /// <summary>Shared mapping between the continuous danger field and player-facing bands.</summary>
@@ -124,15 +140,18 @@ public sealed class WorldMap
 {
     private readonly WorldTile[] _tiles;
 
-    internal WorldMap(WorldGenerationOptions options, WorldTile[] tiles)
+    internal WorldMap(WorldGenerationOptions options, WorldTile[] tiles, int generatorVersion = WorldGenerator.AlgorithmVersion)
     {
         Options = options;
+        GeneratorVersion = generatorVersion;
         Width = options.Width;
         Height = options.Height;
         _tiles = tiles;
     }
 
     public WorldGenerationOptions Options { get; }
+
+    public int GeneratorVersion { get; }
 
     public int Width { get; }
 

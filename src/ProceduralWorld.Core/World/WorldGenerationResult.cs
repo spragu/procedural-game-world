@@ -1,0 +1,38 @@
+namespace ProceduralWorld.Core.World;
+
+public sealed record WorldGenerationExecutionOptions
+{
+    public int MaxDegreeOfParallelism { get; init; } = Environment.ProcessorCount;
+
+    public void Validate()
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(MaxDegreeOfParallelism, 1);
+    }
+}
+
+public readonly record struct GenerationPassTiming(string Pass, long Milliseconds);
+
+public readonly record struct WorldGenerationProgress(string Pass, int CompletedPasses, int TotalPasses);
+
+public sealed class WorldGenerationResult
+{
+    internal WorldGenerationResult(
+        WorldMap map,
+        List<GenerationPassTiming> timings,
+        TimeSpan elapsed,
+        int maxDegreeOfParallelism)
+    {
+        Map = map;
+        Timings = timings.AsReadOnly();
+        Elapsed = elapsed;
+        MaxDegreeOfParallelism = maxDegreeOfParallelism;
+    }
+
+    public WorldMap Map { get; }
+
+    public IReadOnlyList<GenerationPassTiming> Timings { get; }
+
+    public TimeSpan Elapsed { get; }
+
+    public int MaxDegreeOfParallelism { get; }
+}
