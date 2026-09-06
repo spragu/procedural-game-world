@@ -36,12 +36,13 @@ public static class BiomeClassifier
         float soft = options.TransitionSoftness;
         float j = s.Jitter * soft;
 
+        if (s.IsLake) return BiomeId.Lake;
         if (s.Elevation < sea)
             return ClassifyWater(s, options, j);
 
         // Fresh water sitting on top of land.
-        if (s.IsLake) return BiomeId.Lake;
         if (s.RiverFlow > 0.5f) return s.Temperature < 0.16f + j ? BiomeId.Glacier : BiomeId.River;
+        if (s.RiverFlow > 0.1f) return BiomeId.Stream;
 
         var biome = ClassifyLand(s, options, j);
         return ApplyDangerOverride(biome, s, options, j);

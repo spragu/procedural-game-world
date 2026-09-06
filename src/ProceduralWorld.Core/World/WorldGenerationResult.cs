@@ -1,4 +1,5 @@
 using ProceduralWorld.Core.World.Gameplay;
+using ProceduralWorld.Core.World.Hydrology;
 
 namespace ProceduralWorld.Core.World;
 
@@ -23,18 +24,22 @@ public sealed class WorldGenerationResult
         List<GenerationPassTiming> timings,
         TimeSpan elapsed,
         int maxDegreeOfParallelism,
-        GameplayWorld? gameplay = null)
+        GameplayWorld? gameplay = null,
+        WorldHydrology? hydrology = null)
     {
         Map = map;
         Timings = timings.AsReadOnly();
         Elapsed = elapsed;
         MaxDegreeOfParallelism = maxDegreeOfParallelism;
         Gameplay = gameplay;
+        Hydrology = hydrology;
     }
 
     public WorldMap Map { get; }
 
     public GameplayWorld? Gameplay { get; }
+
+    public WorldHydrology? Hydrology { get; }
 
     public IReadOnlyList<GenerationPassTiming> Timings { get; }
 

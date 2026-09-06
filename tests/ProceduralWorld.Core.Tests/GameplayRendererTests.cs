@@ -65,4 +65,25 @@ public sealed class GameplayRendererTests
         var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });
         Assert.Throws<ArgumentException>(() => WorldRenderer.RenderRgba(terrain, new RenderOptions { Gameplay = result.Gameplay }));
     }
+
+    [Fact]
+    public void DangerViewCanShowTheRouteToEndgameWithoutLosingTheRawFieldView()
+    {
+        var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });
+        var world = result.Gameplay!;
+        var options = new RenderOptions
+        {
+            View = MapView.Danger,
+            Gameplay = world,
+            Region = new(world.Landmark.Center.X, world.Landmark.Center.Y, 1, 1, 1),
+        };
+        var overlay = WorldRenderer.RenderRgba(result.Map, options);
+        var raw = WorldRenderer.RenderRgba(result.Map, options with { ShowProgression = false });
+
+        Assert.NotEqual(raw, overlay);
+        Assert.Equal(raw, WorldRenderer.RenderRgba(result.Map, options with { Gameplay = null }));
+        Assert.True(WorldRenderer.TryPick(result.Map, options, 0, 0, out var position, out var tile));
+        Assert.Equal(world.Landmark.Center, position);
+        Assert.Equal(world.Quality.EndgameDanger, tile.Danger);
+    }
 }

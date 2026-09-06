@@ -43,6 +43,12 @@ public sealed class TraversalMap
 public static class TraversalPlanner
 {
     public static TraversalMap Build(WorldMap terrain, GameplayProfile profile, CancellationToken cancellationToken = default)
+        => Build(terrain, profile, false, cancellationToken);
+
+    internal static TraversalMap BuildForRoadConstruction(WorldMap terrain, GameplayProfile profile, CancellationToken cancellationToken)
+        => Build(terrain, profile, true, cancellationToken);
+
+    private static TraversalMap Build(WorldMap terrain, GameplayProfile profile, bool bridgeRivers, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(terrain);
         ArgumentNullException.ThrowIfNull(profile);
@@ -58,7 +64,8 @@ public static class TraversalPlanner
             for (int column = 0; column < width; column++)
             {
                 int index = row * width + column;
-                if (!Biomes.Get(terrain.Tiles[index].Biome).IsPassable) continue;
+                var biome = terrain.Tiles[index].Biome;
+                if (!Biomes.Get(biome).IsPassable && !(bridgeRivers && biome == BiomeId.River)) continue;
                 int distance = Math.Min(Math.Min(column + 1, width - column), Math.Min(row + 1, height - row));
                 if (column > 0) distance = Math.Min(distance, clearance[index - 1] + 1);
                 if (row > 0)

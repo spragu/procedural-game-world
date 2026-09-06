@@ -68,7 +68,7 @@ public sealed class GameplayQualityTests
     [Fact]
     public void ConstructedTerrainHasFinalSlopesAndProtectedCrossings()
     {
-        var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });
+        var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Seed = 42, Gameplay = new GameplayProfile() });
         var map = result.Map;
         var gameplay = result.Gameplay!;
         int bridges = 0;

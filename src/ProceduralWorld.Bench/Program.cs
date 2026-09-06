@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using ProceduralWorld.Core.Rendering;
 using ProceduralWorld.Core.World;
 using ProceduralWorld.Core.World.Gameplay;
+using ProceduralWorld.Core.World.Hydrology;
 
 if (args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
 {
@@ -82,10 +83,23 @@ try
             Console.WriteLine("  Pass medians: " + string.Join(", ", samples[0].Timings.Select(timing =>
                 $"{timing.Pass} {Median(samples.Select(sample => (double)sample.Timings.Single(pass => pass.Pass == timing.Pass).Milliseconds)):F1} ms")));
             Console.WriteLine($"  SHA-256: {samples[0].Fingerprint}");
+            if (samples[0].Hydrology is { } water)
+                Console.WriteLine($"  Hydrology: {water.Headwaters.Count} headwaters, {water.Mouths.Count} mouths, " +
+                    $"{water.Confluences.Count} confluences, {water.Lakes.Count} lakes, {water.BreachedBasins} breached basins; " +
+                    $"{water.RiverTiles} river tiles, {water.StreamTiles} stream tiles, {water.LakeTiles} lake tiles, {water.OceanTiles} ocean tiles; " +
+                    $"largest lake {water.Lakes.Select(lake => lake.TileCount).DefaultIfEmpty().Max()} tiles, " +
+                    $"largest river catchment {water.LargestCatchmentTiles} tiles.");
             if (samples[0].Quality is { } quality)
                 Console.WriteLine($"  Gameplay: {quality.RegionCount} regions, {quality.CrossingCount} crossings; " +
                     $"connected {100.0 * quality.PlayableTiles / quality.WalkableTiles:F1}% of walkable land; " +
-                    $"route clearance {quality.MinimumRouteClearance:F1}, arena clearance {quality.ArenaClearance:F1} world units.");
+                    $"route clearance {quality.MinimumRouteClearance:F1}, arena clearance {quality.ArenaClearance:F1} world units; " +
+                    $"{quality.PlacementAttempts} placement attempts, {quality.RouteRepairCrossings} route repairs; " +
+                    $"{quality.ProgressionLandmarks} landmarks, endgame danger {quality.EndgameDanger:F3}, " +
+                    $"distance to center {quality.EndgameDistanceToCenter:F1}, main route {quality.MainRouteLength:F1} world units; " +
+                    $"{quality.OptionalSites} optional sites ({quality.PublicEventSites} events, {quality.DungeonEntrances} entrances), " +
+                    $"{quality.EncounterLocations} encounter locations, {quality.SpawnPoints} spawn points; " +
+                    $"{quality.CoastalLandings} coastal landings, {quality.RegionalRoads} network roads, " +
+                    $"regional circuit {quality.RegionalLoopLength:F1} units, approach travel ratio {quality.ApproachTravelRatio:F2}.");
         }
     }
 }
@@ -120,7 +134,7 @@ static BenchmarkSample Measure(WorldGenerationOptions options, CancellationToken
     string fingerprint = WorldFingerprint.Compute(result.Map, cancellationToken);
     GC.KeepAlive(pixels);
     return new BenchmarkSample(result.Elapsed.TotalMilliseconds, clock.Elapsed.TotalMilliseconds,
-        allocated, result.MaxDegreeOfParallelism, result.Timings, fingerprint, result.Gameplay?.Quality);
+        allocated, result.MaxDegreeOfParallelism, result.Timings, fingerprint, result.Gameplay?.Quality, result.Hydrology);
 }
 
 static int QualitySweep(int seedCount, CancellationToken cancellationToken)
@@ -153,7 +167,19 @@ static int QualitySweep(int seedCount, CancellationToken cancellationToken)
             Console.WriteLine($"  Connected land median {Median(accepted.Select(report => 100.0 * report.PlayableTiles / report.WalkableTiles)):F1}%; " +
                 $"minimum route clearance {accepted.Min(report => report.MinimumRouteClearance):F1}; " +
                 $"minimum arena clearance {accepted.Min(report => report.ArenaClearance):F1}; " +
-                $"worlds with crossings {accepted.Count(report => report.CrossingCount > 0)}/{accepted.Count}.");
+                $"worlds with crossings {accepted.Count(report => report.CrossingCount > 0)}/{accepted.Count}; " +
+                $"median placement attempts {Median(accepted.Select(report => (double)report.PlacementAttempts)):F1}; " +
+                $"route repairs {accepted.Sum(report => report.RouteRepairCrossings)}; " +
+                $"minimum landmarks {accepted.Min(report => report.ProgressionLandmarks)}; " +
+                $"median endgame danger {Median(accepted.Select(report => (double)report.EndgameDanger)):F3}; " +
+                $"median/max center distance {Median(accepted.Select(report => (double)report.EndgameDistanceToCenter)):F1}/{accepted.Max(report => report.EndgameDistanceToCenter):F1}; " +
+                $"optional sites median/min {Median(accepted.Select(report => (double)report.OptionalSites)):F1}/{accepted.Min(report => report.OptionalSites)}; " +
+                $"events median {Median(accepted.Select(report => (double)report.PublicEventSites)):F1}; " +
+                $"entrances median {Median(accepted.Select(report => (double)report.DungeonEntrances)):F1}; " +
+                $"encounters median {Median(accepted.Select(report => (double)report.EncounterLocations)):F1}; " +
+                $"minimum landings {accepted.Min(report => report.CoastalLandings)}, " +
+                $"minimum circuit {accepted.Min(report => report.RegionalLoopLength):F1} units, " +
+                $"maximum approach ratio {accepted.Max(report => report.ApproachTravelRatio):F2}.");
         foreach (var failure in failures.Take(5)) Console.WriteLine($"  Rejected seed {failure.Seed}: {failure.Reason}");
         if (failures.Count > 5) Console.WriteLine($"  Additional rejected seeds: {string.Join(", ", failures.Skip(5).Select(failure => failure.Seed))}");
     }
@@ -174,4 +200,5 @@ sealed record BenchmarkSample(
     int Workers,
     IReadOnlyList<GenerationPassTiming> Timings,
     string Fingerprint,
-    GameplayQualityReport? Quality);
+    GameplayQualityReport? Quality,
+    WorldHydrology? Hydrology);

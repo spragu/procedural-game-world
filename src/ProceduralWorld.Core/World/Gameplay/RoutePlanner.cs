@@ -2,6 +2,26 @@ namespace ProceduralWorld.Core.World.Gameplay;
 
 public sealed record WorldRoute(string Name, IReadOnlyList<TilePosition> Tiles, float Length, float TravelSeconds);
 
+internal sealed class RouteSearchWorkspace
+{
+    public RouteSearchWorkspace(int tileCount)
+    {
+        Costs = new int[tileCount];
+        Parents = new byte[tileCount];
+    }
+
+    public int[] Costs { get; }
+    public byte[] Parents { get; }
+    public PriorityQueue<(int Index, int Cost), (int Estimate, int Index)> Frontier { get; } = new();
+
+    public void Reset(int tileCount)
+    {
+        if (tileCount != Costs.Length) throw new ArgumentException("Search workspace dimensions do not match the terrain.", nameof(tileCount));
+        Array.Fill(Costs, int.MaxValue);
+        Frontier.Clear();
+    }
+}
+
 public static class RoutePlanner
 {
     private static readonly TilePosition[] Directions =
@@ -14,18 +34,52 @@ public static class RoutePlanner
         float radius,
         IReadOnlySet<int>? excluded = null,
         CancellationToken cancellationToken = default)
+        => FindWithWorkspace(traversal, start, destination, radius, null, excluded, cancellationToken);
+
+    internal static WorldRoute? FindWithWorkspace(
+        TraversalMap traversal,
+        TilePosition start,
+        TilePosition destination,
+        float radius,
+        RouteSearchWorkspace? workspace,
+        IReadOnlySet<int>? excluded = null,
+        CancellationToken cancellationToken = default)
+        => Search(traversal, start, destination, radius, workspace, excluded, null, cancellationToken);
+
+    internal static WorldRoute? FindConstrained(
+        TraversalMap traversal,
+        TilePosition start,
+        TilePosition destination,
+        float radius,
+        RouteSearchWorkspace workspace,
+        Func<TilePosition, bool> allowed,
+        IReadOnlySet<int>? excluded = null,
+        CancellationToken cancellationToken = default)
+        => Search(traversal, start, destination, radius, workspace, excluded, allowed, cancellationToken);
+
+    private static WorldRoute? Search(
+        TraversalMap traversal,
+        TilePosition start,
+        TilePosition destination,
+        float radius,
+        RouteSearchWorkspace? workspace,
+        IReadOnlySet<int>? excluded,
+        Func<TilePosition, bool>? allowed,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(traversal);
         cancellationToken.ThrowIfCancellationRequested();
         if (!traversal.CanOccupy(start.X, start.Y, radius) || !traversal.CanOccupy(destination.X, destination.Y, radius)) return null;
+        if (allowed is not null && (!allowed(start) || !allowed(destination))) return null;
         var terrain = traversal.Terrain;
         int width = terrain.Width;
         int startIndex = terrain.Index(start.X, start.Y);
         int destinationIndex = terrain.Index(destination.X, destination.Y);
-        var costs = new int[terrain.TileCount];
-        Array.Fill(costs, int.MaxValue);
-        var parents = new byte[terrain.TileCount];
-        var frontier = new PriorityQueue<(int Index, int Cost), (int Estimate, int Index)>();
+        workspace ??= new RouteSearchWorkspace(terrain.TileCount);
+        workspace.Reset(terrain.TileCount);
+        var costs = workspace.Costs;
+        var parents = workspace.Parents;
+        var frontier = workspace.Frontier;
         costs[startIndex] = 0;
         frontier.Enqueue((startIndex, 0), (Estimate(start), startIndex));
         int visited = 0;
@@ -40,11 +94,15 @@ public static class RoutePlanner
             {
                 var direction = Directions[directionIndex];
                 var next = new TilePosition(position.X + direction.X, position.Y + direction.Y);
+                if (allowed is not null && (!allowed(next) ||
+                    (direction.X != 0 && direction.Y != 0 &&
+                        (!allowed(new(position.X, next.Y)) || !allowed(new(next.X, position.Y)))))) continue;
                 if (!traversal.CanStep(position, next, radius)) continue;
                 int nextIndex = next.Y * width + next.X;
                 if (excluded?.Contains(nextIndex) == true && nextIndex != destinationIndex) continue;
                 int movement = direction.X == 0 || direction.Y == 0 ? 10 : 14;
-                int candidateCost = current.Cost + movement + (int)(terrain.Tiles[nextIndex].Danger * 16f);
+                int constructionCost = terrain.Tiles[nextIndex].Biome == BiomeId.River ? 80 : 0;
+                int candidateCost = current.Cost + movement + constructionCost + (int)(terrain.Tiles[nextIndex].Danger * 16f);
                 if (candidateCost >= costs[nextIndex]) continue;
                 costs[nextIndex] = candidateCost;
                 parents[nextIndex] = (byte)(directionIndex + 1);

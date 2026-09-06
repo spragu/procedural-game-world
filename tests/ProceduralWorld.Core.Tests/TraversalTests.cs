@@ -14,6 +14,7 @@ public sealed class TraversalTests
         ArenaExitWidth = 2f,
         MinimumLandmarkDistance = 6f,
         RegionCount = 3,
+        CoastalLandingCount = 0,
     };
 
     internal static WorldMap Terrain(int width, int height, Func<int, int, BiomeId> biome)

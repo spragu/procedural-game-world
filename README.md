@@ -14,16 +14,20 @@ WebAssembly with multithreading enabled so large worlds stay interactive.
 - Fractal + ridged noise terrain with coastline warping
 - Latitude-driven temperature, moisture, and biome classification with soft
   transition bands between biomes
-- River carving via hydrology passes
+- Catchment-fed tributaries, river confluences, spill-contour lakes, and connected outlets
 - Radial danger field (strength, curve, zone irregularity) layered over terrain,
   climate, and biome choice
-- Multiple view modes (biome, elevation, climate, danger), zoom levels, and
-  per-tile inspection on hover
+- Multiple view modes (biome, elevation, climate, danger), bounded pan/zoom,
+  and per-tile inspection on hover or tap
 - Map sizes from 512×320 up to 4096×4096
 - Per-call generation timings, pass progress, cooperative cancellation, and worker limits
 - Versioned world fingerprints and fixed-seed regression tests
 - Terrain-integrated safe landings, stone crossings, two approach routes, and landmark courts
+- Four coastal player landings, a terrain-following regional circuit, and multiple inward roads
 - Physical player clearance, contiguous regions, spawn reservations, and gameplay inspection views
+- Regional discoveries, rare dungeon-entry anchors, and public-event sites outside protected roads
+- Static encounter families, threat budgets, validated spawn points, and inspection overlays
+- Hydrology view, size-sorted lake directory, and spill-outlet focus targets
 
 ## Layout
 
@@ -34,10 +38,12 @@ WebAssembly with multithreading enabled so large worlds stay interactive.
 | `src/ProceduralWorld.Host` | Minimal ASP.NET Core static host that serves the published client with the COOP/COEP headers WASM threads require. |
 | `src/ProceduralWorld.Bench` | Repeated, fixed-seed benchmarks: generation/render timings and managed allocations. |
 | `tests/ProceduralWorld.Core.Tests` | Input validation, seed replay, fingerprint, threading, and cancellation tests. |
+| `tests/browser` | Dependency-free canvas drawing, frame-ordering, and input regression tests. |
 
 ## Requirements
 
 - .NET 10 SDK
+- Node.js 22 or newer to run the JavaScript regression tests
 - For Release publishing, the WebAssembly AOT workload:
 
   ```powershell
@@ -69,9 +75,10 @@ Then open the URL printed by the host. The publish step is what fingerprints the
 asset names into `index.html`, which is why the client is published separately
 rather than referenced by the host.
 
-AOT makes a large difference: the interpreted development build can take about
-10 s for even the default 512×320 world. On a 16-core development machine, the
-threaded AOT build generated a 4096×4096 world in about 3.4 s.
+AOT makes a large difference, but large watershed worlds still require substantial
+CPU time and memory. Native generator-v7 measurements are about 18-19 seconds for
+4096x4096 with gameplay on a 16-core development machine; browser timings differ.
+See [watershed generation](docs/watershed-generation.md) for measured costs and limits.
 
 ### Benchmark
 
@@ -98,24 +105,60 @@ benchmark timings are not browser timings. Ctrl+C requests cancellation.
 
 ```powershell
 dotnet test tests/ProceduralWorld.Core.Tests/ProceduralWorld.Core.Tests.csproj -c Release
+node --test tests/browser/world-canvas.test.mjs
 ```
 
 The fast suite covers 24 terrain seeds across all three shapes, small/rectangular maps,
 invalid options, disabled hydrology/danger, explicit field-wise fingerprints,
 serial/parallel equivalence, cancellation, independent concurrent jobs, and
 gameplay clearance, construction, routing, regions, spawn exclusions, and picking.
+Watershed tests cover spill elevations, drainage conservation, confluences, ocean
+connectivity, lake outlets, shallow-stream passability, and allocation regressions.
+Two 4096x4096 cases also enforce the inward-progression checks, so the full suite
+uses more memory and takes longer than a small-map-only test run.
+Camera tests cover bounded full-resolution crops, overview fitting, letterboxing,
+pan limits, and cursor-anchored zoom. JavaScript tests cover canvas budgets, stale
+pixel transfers, pointer scaling, cancelled gestures, cleanup, and stale wheel input.
 Tests requiring multiple workers are skipped on single-core environments.
-The [validation workflow](.github/workflows/validate.yml) runs the suite and quick
+The [validation workflow](.github/workflows/validate.yml) runs both suites and quick
 terrain/gameplay benchmarks on Windows with .NET 10. Version-1 seed layouts are
 not preserved; tests check current-version repeatability and gameplay invariants.
 Native/WASM or cross-platform byte equivalence is not yet a guarantee.
+
+### Atlas navigation
+
+**Fit** shows the entire world; **Fit 1/2** reduces overview sampling detail.
+The **1x**, **2x**, **4x**, and **8x** modes render a full-resolution crop instead
+of enlarging the entire map or falling back to a sampled overview. The canvas and
+RGBA crop are bounded to 1400 pixels per edge, independent of world size. This
+bounds preview buffers, not generation memory or the cost of an overview render.
+
+Drag with a mouse or one finger to pan a detail view. The drag previews the current
+image; releasing it renders the newly visible tiles. Scroll or double-click to
+zoom around the pointer. Focus the canvas to use arrow keys for panning, plus/minus
+for zoom, and Home for Fit. Hover or tap to inspect a tile. Letterbox margins do
+not select a tile.
+
+Select a progression landmark, the entry coordinates, or a site in the directory
+to center a detail view on it. View changes retain the current camera; rebuilding
+returns to Fit. Resizing preserves the camera center where world-edge clamping
+allows it. Rendering, input, and inspection share the displayed frame's crop and
+scale, and stale asynchronous transfers cannot replace a newer frame.
 
 ### Gameplay quality
 
 The atlas enables **Construct playable world** by default. Generation now shapes
 terrain around a safe landing, broad road approaches, short river crossings, and
-an open landmark court. The Gameplay, Regions, Clearance, Traversal, and
-Reservations views expose the resulting spatial data.
+three progression landmarks ending at the dangerous interior. The main road no
+longer favors a nearby moderate-danger court: it targets usable high-danger land
+near the center. The Gameplay, Regions, Clearance, Traversal, and Reservations
+views expose the resulting spatial data; Danger can also show roads and landmarks.
+
+The route passes a **Wayfarer Gate**, **Resonance Terraces**, and the **Meridian
+Heart**, each with its own paving pattern, protected entrances, and increasing
+danger target. The atlas shows their levels and distances along the road, plus
+the endgame's danger and distance to the map center. Map-size presets change raster
+resolution; **World extent** controls physical size. The road aims inland at either scale.
 
 ```powershell
 dotnet run --project src/ProceduralWorld.Bench -c Release -- --gameplay --quick
@@ -127,13 +170,36 @@ measurements. `--quality` measures 100 seeds per shape at 512x320 without silent
 rerolling rejected layouts; add `--quick` for ten seeds per shape.
 
 The Windows .NET 10 sweep of seeds 0-99 accepted 100/100 continents,
-100/100 islands, and 92/100 archipelagos. Every accepted world passed final route
-and arena clearance checks and had a river crossing. **Archipelago layout remains
-experimental:** some seeds still fail the route requirements. These are
-generation checks, not combat playtests or a guarantee for other profiles.
+100/100 islands, and 100/100 archipelagos with generator v7/layout v6.
+Landing/court pairs are selected together, preferring broad approaches and trying
+targeted crossing repairs before abandoning an interior court. Every accepted
+world passed final route and arena clearance checks and contained all three
+progression landmarks. Crossings are added where useful, not required on every
+seed. Median endgame danger was about 0.83-0.84, with median center distances of
+17-18 world units in a 1024-unit-wide world. These are generation checks, not combat
+playtests or a guarantee for other profiles.
+
+If an alternate approach fails, a bounded fallback can trial a short river bridge
+that joins the blocked alternate-route components. Failed or cancelled trials
+restore the terrain. The atlas reports placement attempts and route repairs, and
+search storage is reused within each generation to reduce large-map allocations.
 
 See [gameplay generation](docs/gameplay-generation.md) for the API, physical-scale
 contract, measured limits, and the next improvements.
+
+## Regional road network
+
+The default playable world now includes four coastal landings, a closed regional
+circuit around the core, and inward routes from its junctions. The main progression
+road and its landmarks are retained. Ordinary regional roads remain exposed to
+encounters; player landing pads and critical crossings are protected.
+
+Use the Roads view, landing buttons, and road directory to inspect the network.
+`GameplayWorld.Landings` and `RoadNetwork` publish the spawn locations and graph;
+`Entry` and `Routes` retain the original single-entry/two-approach convenience API.
+Set **Coastal landings** to **Single entry**, or `CoastalLandingCount = 0`, to disable
+the added network. See [regional roads](docs/road-network.md) for the API, safety
+rules, travel-balance bounds, and verification results.
 
 ## Generation API
 
@@ -150,17 +216,38 @@ timings, and struct padding, and does not allocate a second map-sized buffer.
 The [generator documentation](docs/generator-parameters.md) includes an example
 and the versioning/cancellation contract.
 
-This is the first playable-world slice, not a complete MMO content generator.
-Region-specific landmark families, stronger archipelago route planning, coherent
-drainage, and engine-ready world archives remain future work.
+Optional content now gives the connected regions off-road discoveries, rare
+dungeon-entry anchors, and public-event sites. The Sites view and site directory
+inspect those locations; Encounters shows suggested spawn points and protected
+approaches. Set **Sites per region** to zero to keep only the progression landmarks.
+
+These are static world-generation outputs, not live battles or playable dungeon
+instances. See [regional content](docs/regional-content.md) for placement rules,
+encounter metadata, and measured density. Runtime encounters, authored building
+assets, and engine-ready world archives remain future work.
+
+## Watersheds
+
+Drainage now follows a deterministic Priority-Flood surface, with catchment area
+accumulated at tributary junctions. Deep depressions get lowered spill channels;
+retained lakes occupy complete contours and drain through recorded outlets.
+Boundary-connected ocean is distinguished from enclosed below-sea-level basins.
+Shallow streams are wadeable, while larger rivers remain movement barriers.
+
+The Hydrology view exposes stored channels even beneath constructed road surfaces.
+Choose a lake in the directory and select an outlet coordinate to inspect its
+downstream channel. `GenerateDetailed` returns sparse `Hydrology` metadata alongside
+the map. This is static terrain construction, not a dynamic water simulation.
+See [watershed generation](docs/watershed-generation.md) for the API and limitations.
 
 ## Notes
 
 - Release builds enable `WasmEnableThreads`; the browser needs `SharedArrayBuffer`,
   which requires cross-origin isolation headers. Serving the published output from
   a plain static file server without those headers will fail to boot.
-- The maximum heap is capped at 2 GB for compatibility with WASM helper modules;
-  earlier runs observed roughly 535 MB of managed memory for a 4096x4096 world.
-  Live previews and browser-side buffers add memory, so this is not a fixed budget.
+- The maximum heap is capped at 2 GB for compatibility with WASM helper modules.
+  Drainage scratch layers, prior previews, and browser-side buffers add memory.
+  Benchmark allocation totals are not peak or retained memory; use smaller worlds
+  on constrained devices.
 - Generator passes, parameter ranges, and tuning interactions are documented in
   [docs/generator-parameters.md](docs/generator-parameters.md).

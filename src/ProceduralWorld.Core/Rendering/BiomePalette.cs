@@ -48,6 +48,7 @@ public static class BiomePalette
                 BiomeId.RockyShore => (new Rgb(112, 112, 108), new Rgb(138, 138, 132), new Rgb(166, 166, 158)),
                 BiomeId.SaltMarsh => (new Rgb(104, 124, 92), new Rgb(126, 148, 108), new Rgb(150, 172, 128)),
                 BiomeId.River => (new Rgb(48, 108, 164), new Rgb(66, 140, 196), new Rgb(96, 172, 218)),
+                BiomeId.Stream => (new Rgb(80, 147, 155), new Rgb(116, 180, 178), new Rgb(153, 207, 194)),
                 BiomeId.Lake => (new Rgb(38, 96, 152), new Rgb(52, 122, 182), new Rgb(80, 152, 206)),
                 BiomeId.Marsh => (new Rgb(62, 82, 62), new Rgb(80, 102, 74), new Rgb(102, 124, 92)),
                 BiomeId.Grassland => (new Rgb(112, 150, 78), new Rgb(134, 174, 92), new Rgb(160, 196, 114)),
@@ -69,6 +70,7 @@ public static class BiomePalette
                 BiomeId.AncientRoad => (new Rgb(142, 140, 122), new Rgb(174, 171, 151), new Rgb(202, 199, 180)),
                 BiomeId.RiverBridge => (new Rgb(158, 159, 152), new Rgb(195, 196, 184), new Rgb(224, 223, 208)),
                 BiomeId.RuinCourt => (new Rgb(137, 133, 125), new Rgb(177, 172, 159), new Rgb(208, 202, 184)),
+                BiomeId.MeridianInlay => (new Rgb(47, 88, 83), new Rgb(69, 125, 112), new Rgb(124, 168, 147)),
                 _ => (new Rgb(120, 120, 120), new Rgb(150, 150, 150), new Rgb(180, 180, 180)),
             };
 

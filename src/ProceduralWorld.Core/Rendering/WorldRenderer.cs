@@ -16,6 +16,10 @@ public enum MapView
     Clearance,
     Traversal,
     Reservations,
+    Sites,
+    Encounters,
+    Hydrology,
+    Roads,
 }
 
 /// <summary>
@@ -70,6 +74,11 @@ public sealed record RenderOptions
     public RenderRegion? Region { get; init; }
 
     public GameplayWorld? Gameplay { get; init; }
+
+    public bool ShowProgression { get; init; } = true;
+
+    public int SelectedSiteId { get; init; }
+    public int SelectedRoadId { get; init; }
 }
 
 /// <summary>
@@ -86,9 +95,38 @@ public static class WorldRenderer
         new(191, 181, 156), new(141, 161, 137), new(166, 182, 219), new(202, 167, 113),
     ];
 
-    public static bool RequiresGameplay(MapView view) => view is MapView.Gameplay or MapView.Regions or MapView.Clearance or MapView.Traversal or MapView.Reservations;
+    public static bool RequiresGameplay(MapView view) => view is MapView.Gameplay or MapView.Regions or MapView.Clearance or MapView.Traversal or MapView.Reservations or MapView.Sites or MapView.Encounters or MapView.Roads;
+
+    public static Rgb RoadColor(RoadKind kind) => kind switch
+    {
+        RoadKind.RegionalLoop => new(94, 205, 180),
+        RoadKind.CoastalApproach => new(231, 198, 119),
+        _ => new(235, 135, 157),
+    };
 
     public static Rgb RegionColor(ushort id) => id == 0 ? new Rgb(65, 72, 75) : RegionColors[(id - 1) % RegionColors.Length];
+
+    public static Rgb ProgressionColor(ProgressionStage stage) => stage switch
+    {
+        ProgressionStage.Frontier => new Rgb(227, 175, 103),
+        ProgressionStage.Heartland => new Rgb(135, 164, 229),
+        _ => new Rgb(86, 205, 210),
+    };
+
+    public static Rgb SiteColor(WorldSiteKind kind) => kind switch
+    {
+        WorldSiteKind.Discovery => new Rgb(239, 202, 112),
+        WorldSiteKind.PublicEvent => new Rgb(105, 219, 170),
+        _ => new Rgb(233, 139, 161),
+    };
+
+    public static Rgb EncounterColor(EncounterFamily family) => family switch
+    {
+        EncounterFamily.FoundryConstructs => new Rgb(99, 195, 191),
+        EncounterFamily.PrismWardens => new Rgb(229, 183, 102),
+        EncounterFamily.ArchiveSentinels => new Rgb(147, 197, 114),
+        _ => new Rgb(137, 165, 229),
+    };
 
     /// <summary>Number of bytes <see cref="RenderRgba"/> will return for the given options.</summary>
     public static int BufferSize(WorldMap map, RenderOptions? options = null)
@@ -112,6 +150,7 @@ public static class WorldRenderer
         int pw = region.PixelWidth;
         int ph = region.PixelHeight;
         var buffer = GC.AllocateUninitializedArray<byte>(pw * ph * 4);
+        var roadOverlay = options.View == MapView.Roads ? RoadNetworkOverlay.Build(options.Gameplay!, region, options.SelectedRoadId) : null;
         float sea = map.Options.SeaLevel;
         int stride = region.Stride;
 
@@ -130,6 +169,8 @@ public static class WorldRenderer
                 var tile = SampleTile(map, tx, ty, stride, options.View, region.X + region.Width, region.Y + region.Height,
                     out int sampleX, out int sampleY);
                 var color = ColorOf(map, tile, sampleX, sampleY, stride, sea, options);
+                if (roadOverlay is not null && roadOverlay[py * pw + px] != 0)
+                    color = RoadNetworkOverlay.Color(roadOverlay[py * pw + px]);
 
                 buffer[o] = color.R;
                 buffer[o + 1] = color.G;
@@ -171,19 +212,19 @@ public static class WorldRenderer
         sampleY = y;
         var tile = map.Clamped(x, y);
 
-        if (view is not (MapView.Biome or MapView.Gameplay) || stride <= 1)
+        if (view is not (MapView.Biome or MapView.Gameplay or MapView.Sites or MapView.Hydrology or MapView.Roads) || stride <= 1)
             return tile;
 
         int maxX = Math.Min(limitX, x + stride);
         int maxY = Math.Min(limitY, y + stride);
-        int priority = FeaturePriority(tile.Biome);
+        int priority = view == MapView.Hydrology ? WaterPriority(tile) : FeaturePriority(tile.Biome);
 
         for (int candidateY = y; candidateY < maxY; candidateY++)
         {
             for (int candidateX = x; candidateX < maxX; candidateX++)
             {
                 var candidate = map[candidateX, candidateY];
-                int candidatePriority = FeaturePriority(candidate.Biome);
+                int candidatePriority = view == MapView.Hydrology ? WaterPriority(candidate) : FeaturePriority(candidate.Biome);
                 if (candidatePriority <= priority) continue;
 
                 sampleX = candidateX;
@@ -199,14 +240,15 @@ public static class WorldRenderer
     private static int FeaturePriority(BiomeId biome) => biome switch
     {
         BiomeId.RiverBridge => 4,
-        BiomeId.RuinCourt => 3,
+        BiomeId.RuinCourt or BiomeId.MeridianInlay => 3,
         BiomeId.AncientRoad => 2,
-        BiomeId.River => 1,
+        BiomeId.River or BiomeId.Stream => 1,
         _ => 0,
     };
 
     private static Rgb ColorOf(WorldMap map, in WorldTile tile, int x, int y, int stride, float sea, RenderOptions options)
     {
+        if (options.View == MapView.Hydrology) return HydrologyColor(tile, sea);
         if (RequiresGameplay(options.View)) return GameplayColor(tile, x, y, stride, sea, options);
         Rgb color = options.View switch
         {
@@ -216,6 +258,14 @@ public static class WorldRenderer
             MapView.Moisture => MoistureRamp(tile),
             _ => BiomeColor(tile, sea),
         };
+
+        if (options.View == MapView.Danger && options.ShowProgression && options.Gameplay is { } progression)
+        {
+            var reservation = progression.ReservationAt(x, y);
+            if ((reservation & (GameplayReservation.PrimaryRoute | GameplayReservation.AlternateRoute | GameplayReservation.NetworkRoad)) != 0)
+                color = Rgb.Lerp(color, new Rgb(245, 236, 203), 0.55f);
+            return ProgressionMarkers(color, progression, x, y, stride);
+        }
 
         if (options.View != MapView.Biome) return color;
 
@@ -246,6 +296,19 @@ public static class WorldRenderer
         return color;
     }
 
+    private static int WaterPriority(in WorldTile tile) => tile.Biome == BiomeId.Lake ? 256 :
+        tile.RiverFlow > 0.1f ? 512 + (int)(tile.RiverFlow * 255f) : 0;
+
+    public static Rgb HydrologyColor(in WorldTile tile, float seaLevel)
+    {
+        if (tile.Biome == BiomeId.Lake) return new Rgb(109, 148, 215);
+        if (tile.RiverFlow > 0.5f) return tile.Biome == BiomeId.Glacier
+            ? new Rgb(207, 232, 239) : new Rgb(65, 176, 223);
+        if (tile.RiverFlow > 0.1f) return new Rgb(108, 212, 169);
+        if (tile.Elevation < seaLevel) return new Rgb(24, 48, 65);
+        return Rgb.Lerp(new Rgb(53, 66, 60), new Rgb(111, 126, 104), tile.LandHeight(seaLevel));
+    }
+
     private static Rgb GameplayColor(in WorldTile tile, int x, int y, int stride, float sea, RenderOptions options)
     {
         var gameplay = options.Gameplay!;
@@ -255,7 +318,36 @@ public static class WorldRenderer
         var blocked = new Rgb(29, 44, 55);
         Rgb color;
 
-        if (options.View == MapView.Regions)
+        if (options.View == MapView.Roads)
+        {
+            color = BiomeColor(tile, sea).Scale(0.45f);
+        }
+        else if (options.View == MapView.Sites)
+        {
+            color = BiomeColor(tile, sea).Scale(0.5f);
+            if (gameplay.SiteAt(x, y) is { } site) color = SiteSurfaceColor(site, tile, x, y, stride, site.Id == options.SelectedSiteId);
+        }
+        else if (options.View == MapView.Encounters)
+        {
+            color = BiomeColor(tile, sea).Scale(0.4f);
+            if (gameplay.EncounterAt(x, y) is { } encounter)
+            {
+                float tileSize = traversal.Scale.TileSize;
+                color = EncounterColor(encounter.Family).Scale(0.8f);
+                if ((reservation & GameplayReservation.NoSpawn) != 0) return new Rgb(213, 120, 142);
+                float distance = MathF.Sqrt((x - encounter.Center.X) * (x - encounter.Center.X) +
+                    (y - encounter.Center.Y) * (y - encounter.Center.Y)) * tileSize;
+                if (Math.Abs(distance - encounter.LeashRadius) <= stride * tileSize) color = color.Scale(0.45f);
+                foreach (var spawn in encounter.SpawnPoints)
+                {
+                    float deltaX = (x - spawn.X) * tileSize;
+                    float deltaY = (y - spawn.Y) * tileSize;
+                    float markerRadius = Math.Max(encounter.ActorRadius, stride * tileSize);
+                    if (deltaX * deltaX + deltaY * deltaY <= markerRadius * markerRadius) return new Rgb(245, 248, 238);
+                }
+            }
+        }
+        else if (options.View == MapView.Regions)
         {
             color = region == 0 ? BiomeColor(tile, sea).Scale(0.45f) : RegionColor(region);
             if (region != 0 && (gameplay.Regions.RegionAt(x + stride, y) != region || gameplay.Regions.RegionAt(x, y + stride) != region))
@@ -279,21 +371,53 @@ public static class WorldRenderer
         else
         {
             color = BiomeColor(tile, sea).Scale(0.85f);
+            if ((reservation & GameplayReservation.NetworkRoad) != 0) color = RoadColor(RoadKind.RegionalLoop);
+            if (gameplay.SiteAt(x, y) is { } site) color = SiteSurfaceColor(site, tile, x, y, stride, site.Id == options.SelectedSiteId);
             if ((reservation & GameplayReservation.AlternateRoute) != 0) color = new Rgb(235, 135, 157);
             if ((reservation & GameplayReservation.PrimaryRoute) != 0) color = new Rgb(231, 198, 119);
-            if ((reservation & GameplayReservation.Arena) != 0) color = new Rgb(86, 205, 210);
+            if ((reservation & GameplayReservation.Arena) != 0 && gameplay.LandmarkAt(x, y) is { } landmark)
+            {
+                color = ProgressionColor(landmark.Stage);
+                if (tile.Biome == BiomeId.MeridianInlay) color = color.Scale(0.48f);
+            }
             if (tile.Biome == BiomeId.RiverBridge) color = new Rgb(227, 231, 231);
         }
 
         if (options.View is MapView.Gameplay or MapView.Regions)
-        {
-            int markerRadius = Math.Max(2, stride * 3);
-            int entryDistance = Math.Abs(x - gameplay.Entry.X) + Math.Abs(y - gameplay.Entry.Y);
-            int courtDistance = Math.Abs(x - gameplay.Landmark.Center.X) + Math.Abs(y - gameplay.Landmark.Center.Y);
-            if (entryDistance <= markerRadius) return entryDistance >= markerRadius - stride ? new Rgb(20, 57, 44) : new Rgb(44, 241, 177);
-            if (courtDistance <= markerRadius) return courtDistance >= markerRadius - stride ? new Rgb(20, 56, 68) : new Rgb(233, 251, 249);
-        }
+            return ProgressionMarkers(color, gameplay, x, y, stride);
 
+        return color;
+    }
+
+    private static Rgb SiteSurfaceColor(WorldSite site, in WorldTile tile, int x, int y, int stride, bool selected)
+    {
+        var color = SiteColor(site.Kind);
+        if (selected) color = new Rgb(250, 249, 235);
+        int deltaX = Math.Abs(x - site.Center.X);
+        int deltaY = Math.Abs(y - site.Center.Y);
+        int marker = Math.Max(1, stride * 2);
+        bool centerMark = site.Kind switch
+        {
+            WorldSiteKind.Discovery => deltaX + deltaY <= marker,
+            WorldSiteKind.DungeonEntrance => Math.Max(deltaX, deltaY) <= marker && (deltaY >= marker - stride || deltaX >= marker - stride),
+            _ => deltaX * deltaX + deltaY * deltaY <= marker * marker,
+        };
+        if (centerMark) return color;
+        return color.Scale(tile.Biome == BiomeId.MeridianInlay ? 0.42f : 0.7f);
+    }
+
+    private static Rgb ProgressionMarkers(Rgb color, GameplayWorld gameplay, int x, int y, int stride)
+    {
+        int markerRadius = Math.Max(2, stride * 3);
+        int entryDistance = Math.Abs(x - gameplay.Entry.X) + Math.Abs(y - gameplay.Entry.Y);
+        if (entryDistance <= markerRadius) return entryDistance >= markerRadius - stride ? new Rgb(20, 57, 44) : new Rgb(44, 241, 177);
+        foreach (var landmark in gameplay.Landmarks)
+        {
+            int distance = Math.Abs(x - landmark.Center.X) + Math.Abs(y - landmark.Center.Y);
+            if (distance > markerRadius) continue;
+            var marker = ProgressionColor(landmark.Stage);
+            return distance >= markerRadius - stride ? marker.Scale(0.3f) : Rgb.Lerp(marker, new Rgb(245, 252, 241), 0.7f);
+        }
         return color;
     }
 

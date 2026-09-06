@@ -38,6 +38,8 @@ public enum BiomeId : byte
     AncientRoad,
     RiverBridge,
     RuinCourt,
+    MeridianInlay,
+    Stream,
 }
 
 /// <summary>
@@ -103,6 +105,7 @@ public static class Biomes
                 BiomeId.RockyShore => new(id, "Rocky Shore", "Wave-cut boulders and tidal pools.", false, true, DangerTier.Safe),
                 BiomeId.SaltMarsh => new(id, "Salt Marsh", "Brackish grasses flooded by the tide.", false, true, DangerTier.Low),
                 BiomeId.River => new(id, "River", "Freshwater carving its way to the sea.", true, false, DangerTier.Low),
+                BiomeId.Stream => new(id, "Shallow Stream", "A wadeable tributary over a shallow gravel bed.", true, true, DangerTier.Low),
                 BiomeId.Lake => new(id, "Lake", "Still inland freshwater.", true, false, DangerTier.Low),
                 BiomeId.Marsh => new(id, "Marsh", "Waterlogged reeds and slow black water.", false, true, DangerTier.Moderate),
                 BiomeId.Grassland => new(id, "Grassland", "Rolling prairie of wind-combed grass.", false, true, DangerTier.Low),
@@ -124,6 +127,7 @@ public static class Biomes
                 BiomeId.AncientRoad => new(id, "Meridian Causeway", "Surviving stonework of the old realm's road network.", false, true, DangerTier.Low),
                 BiomeId.RiverBridge => new(id, "River Crossing", "A broad stone span joining the old riverbanks.", false, true, DangerTier.Low),
                 BiomeId.RuinCourt => new(id, "Meridian Court", "An open court at a surviving landmark of the old realm.", false, true, DangerTier.Moderate),
+                BiomeId.MeridianInlay => new(id, "Meridian Inlay", "Inlaid stone marking the old realm's gates, terraces and heart courts.", false, true, DangerTier.Moderate),
                 _ => new(id, id.ToString(), string.Empty, false, true, DangerTier.Safe),
             };
         }

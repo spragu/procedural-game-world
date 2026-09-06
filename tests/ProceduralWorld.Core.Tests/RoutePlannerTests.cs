@@ -6,6 +6,38 @@ namespace ProceduralWorld.Core.Tests;
 public sealed class RoutePlannerTests
 {
     [Fact]
+    public void ConstrainedRoadStaysOutsideTheCoreAndInsideItsRegionalCorridor()
+    {
+        var terrain = TraversalTests.Terrain(64, 64, (_, _) => BiomeId.Grassland);
+        var traversal = TraversalPlanner.Build(terrain, TraversalTests.SmallProfile with { WorldExtent = 64f });
+        var workspace = new RouteSearchWorkspace(terrain.TileCount);
+        bool Allowed(TilePosition position) => position.Y <= 32 &&
+            (position.X - 32) * (position.X - 32) + (position.Y - 32) * (position.Y - 32) >= 16 * 16;
+
+        var route = RoutePlanner.FindConstrained(traversal, new(8, 32), new(56, 32), 1f, workspace, Allowed);
+
+        Assert.NotNull(route);
+        Assert.All(route.Tiles, position => Assert.True(Allowed(position)));
+        Assert.Contains(route.Tiles, position => position.Y <= 16);
+        for (int index = 1; index < route.Tiles.Count; index++)
+            Assert.True(traversal.CanStep(route.Tiles[index - 1], route.Tiles[index], 1f));
+        Assert.Equal(route.Tiles, RoutePlanner.FindConstrained(traversal, new(8, 32), new(56, 32), 1f, workspace, Allowed)!.Tiles);
+    }
+
+    [Fact]
+    public void RouteConstraintsCannotBeSkippedAtAnEndpointOrDiagonalCorner()
+    {
+        var terrain = TraversalTests.Terrain(16, 16, (_, _) => BiomeId.Grassland);
+        var traversal = TraversalPlanner.Build(terrain, TraversalTests.SmallProfile);
+        var workspace = new RouteSearchWorkspace(terrain.TileCount);
+
+        Assert.Null(RoutePlanner.FindConstrained(traversal, new(4, 4), new(8, 8), 0.5f, workspace,
+            position => position.X < 8));
+        Assert.Null(RoutePlanner.FindConstrained(traversal, new(4, 4), new(5, 5), 0.5f, workspace,
+            position => position == new TilePosition(4, 4) || position == new TilePosition(5, 5)));
+    }
+
+    [Fact]
     public void RouteUsesARealCrossingAndMaintainsConfiguredClearance()
     {
         var terrain = TraversalTests.Terrain(32, 32, (column, row) => column == 16 && row is < 20 or > 24 ? BiomeId.River : BiomeId.Grassland);

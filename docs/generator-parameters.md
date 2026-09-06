@@ -64,14 +64,16 @@ Console.WriteLine($"Generator {world.GeneratorVersion}: {fingerprint}");
   successful calls to the original `Generate` method.
 
 `WorldGenerator.AlgorithmVersion` and `WorldMap.GeneratorVersion` currently equal
-`2`. Version 1 layouts are intentionally not preserved. Intentional terrain-output
+`7`. Earlier layouts are intentionally not preserved. Intentional terrain-output
 changes require an algorithm-version change and review of repeatability and quality
 tests. A version identifies behavior; it does not retain old generator implementations.
 
-`WorldFingerprint.FormatVersion` is independently versioned and currently `2`.
+`WorldFingerprint.FormatVersion` is independently versioned and currently `4`.
 Its SHA-256 input contains a binary header with the format version, generator
 version, and every generation option, including the presence of gameplay, its
-layout version and all physical/profile settings, followed by row-major tile data. Each tile
+layout version and all physical/profile settings (including coastal landing count,
+site budget and spacing),
+followed by row-major tile data. Each tile
 is encoded as biome, temperature, moisture, river flow, and danger bytes, followed
 by little-endian elevation, shore distance, and slope unsigned 16-bit values.
 This is 11 serialized bytes per tile, rather than the in-memory 12-byte struct
@@ -99,15 +101,23 @@ later systems.
    `LatitudeStrength`, and `TemperatureBias`.
 6. **Moisture** combines noise, coastal humidity, temperature, and a west-to-east
    rain shadow, then applies `MoistureBias`.
-7. **Hydrology** selects spaced highland sources and traces validated downhill
-   paths into ocean, lakes, or existing rivers.
+7. **Hydrology** builds a Priority-Flood drainage graph, lowers deep spillways,
+  recomputes complete lake contours, and traces catchment-fed channels through
+  lake outlets to the ocean. It refreshes slopes after carving.
 8. **Danger** builds a warped coast-to-interior difficulty field.
 9. **Biome classification** combines elevation, coast distance, slope, climate,
    freshwater, danger, and `TransitionSoftness`.
 10. **Gameplay construction**, when requested, builds river crossings, selects a
-  broad coastal landing and a reachable court, routes two separate approaches,
-  reshapes their surfaces, reserves spawning exclusions, refreshes final slopes,
-  labels connected regions, and validates the finished layout before publishing it.
+    coastal landing and dangerous interior destination in a broad travel area,
+    routes two separate approaches, and can trial a targeted crossing if ordinary
+    placement fails. It places frontier and heartland landmarks along the main
+    road before the endgame court, shapes their floors and progression danger,
+    reserves spawning exclusions, refreshes final slopes, labels connected regions,
+    and validates the finished layout. With `CoastalLandingCount > 0`, it also builds
+    distributed safe landings, a closed regional circuit, and inward approach roads.
+    It then places optional regional sites outside
+    protected footprints and emits static encounter records with validated spawn
+    points before publishing the world.
 
 The gameplay profile also affects the archipelago mask: expedition land is reserved
 in physical proportions to support the requested travel distance and arena size.
@@ -168,8 +178,9 @@ values because sources must begin at least `0.16` raw elevation above sea level.
 | `MoistureBias` | `0` | Recommended: `-1..1`; not in Atlas | Adds a global moisture offset. Negative values favor desert, badlands, shrubland, and savanna; positive values favor forests, marshes, and rainforest. |
 | `TransitionSoftness` | `0.055` | Recommended: `0..0.16`; Atlas: `0..0.16` | Widens the jittered band around biome and danger thresholds. `0` gives crisp borders; higher values interleave neighboring biomes more broadly. |
 
-Moisture is calculated before hydrology. Rivers require a moist source, but a river
-channel does not currently increase moisture on neighboring tiles. Prevailing wind
+Moisture is calculated before hydrology. Headwaters require a moist source, and
+carved channel tiles receive a minimum moisture of about 0.75. There is not yet a
+separate floodplain or riparian moisture-distance field. Prevailing wind
 runs west to east, so mountains can create a wet windward side and a dry rain shadow.
 
 ## Rivers and lakes
@@ -178,26 +189,33 @@ runs west to east, so mountains can create a wet windward side and a dry rain sh
 | --- | ---: | --- | --- |
 | `RiverCount` | `42` | Core: `0` or greater; Atlas: `0..160` | Target source count for the normalized world geography. It stays fixed across map dimensions. `0` disables rivers and hydrology-created lakes. |
 
-The generator clamps the effective target to 20,000. With the default value it
-attempts 42 accepted sources at every map size. Map dimensions increase raster
-resolution rather than geographic extent, so scaling the count would overcrowd the
-same normalized terrain with duplicate parallel streams. Source spacing and minimum
-path length still scale in tiles, allowing rivers to use the extra resolution.
+The effective headwater target is capped at 20,000. With the default value the
+generator attempts up to 42 accepted sources at every map size. Lake outlets add
+their own channels independently of this budget. Setting zero skips the complete
+hydrology pass and leaves `result.Hydrology` null.
 
 The target is not a guarantee. A source must:
 
-- be away from the map border and at least six tiles inland;
+- have a downstream receiver and be at least six reference-resolution tiles inland;
 - be at least `SeaLevel + 0.16` in elevation;
 - have moisture of roughly `0.30` or higher;
 - be separated from accepted sources by a resolution-aware minimum distance; and
-- produce a sufficiently long downhill path that reaches ocean, a lake basin, or an
-  existing river.
+- add a sufficiently long path before meeting an existing channel or ocean.
 
-Rejected, short, or truncated paths do not carve terrain or leave flow fragments.
-Accepted paths accumulate flow downstream, carve a shallow channel, and may fill a
-local minimum as a lake. Nearby paths can merge into tributaries. Lower
-`RiverCount` first when a map still feels busy; raising `MountainStrength` or
-`MoistureBias` can make more candidate headwaters eligible.
+The reference resolution has a longest edge of 512 tiles. Source spacing, path
+length, channel width, minimum retained-basin area, and elevation smoothing scale
+with resolution. This keeps their physical scale comparable; it does not promise
+identical water topology or exact feature counts at different raster sizes.
+
+Runoff strength derives from contributing catchment area, not path length. Stored
+flow above 0.1 and at most 0.5 becomes a passable `Stream`; above 0.5 becomes an
+impassable `River` or a cold `Glacier`. Complete lake contours replace the former
+260-tile flood budget. Below-sea-level freshwater is classified as lake before ocean
+classification, and shore distance measures boundary-connected ocean only.
+
+See [watershed generation](watershed-generation.md) for spillway conditioning,
+sparse metadata, memory/performance measurements, and limits. `RiverCount` controls
+selected headwaters, not the number of basins or all outlet channels.
 
 ## Difficulty
 

@@ -11,6 +11,9 @@ public sealed record GameplayProfile
     public float MinimumLandmarkDistance { get; init; } = 80f;
     public float MaximumStarterDanger { get; init; } = 0.16f;
     public int RegionCount { get; init; } = 12;
+    public int SitesPerRegion { get; init; } = 3;
+    public float MinimumSiteSpacing { get; init; } = 48f;
+    public int CoastalLandingCount { get; init; } = 4;
 
     public WorldScale GetScale(WorldMap map)
     {
@@ -36,6 +39,7 @@ public sealed record GameplayProfile
         Positive(ArenaRadius, nameof(ArenaRadius));
         Positive(ArenaExitWidth, nameof(ArenaExitWidth));
         Positive(MinimumLandmarkDistance, nameof(MinimumLandmarkDistance));
+        Positive(MinimumSiteSpacing, nameof(MinimumSiteSpacing));
         if (!float.IsFinite(MaximumStarterDanger) || MaximumStarterDanger is < 0f or > 0.34f)
             throw new ArgumentOutOfRangeException(nameof(MaximumStarterDanger));
         if (MinimumRouteWidth < PlayerRadius * 2f || MinimumRouteWidth > WorldExtent)
@@ -48,6 +52,10 @@ public sealed record GameplayProfile
             throw new ArgumentOutOfRangeException(nameof(MinimumLandmarkDistance));
         if (RegionCount is < 1 or > 64)
             throw new ArgumentOutOfRangeException(nameof(RegionCount));
+        if (SitesPerRegion is < 0 or > 6)
+            throw new ArgumentOutOfRangeException(nameof(SitesPerRegion));
+        if (CoastalLandingCount != 0 && CoastalLandingCount is < 3 or > 8)
+            throw new ArgumentOutOfRangeException(nameof(CoastalLandingCount));
     }
 
     private static void Positive(float value, string parameterName)

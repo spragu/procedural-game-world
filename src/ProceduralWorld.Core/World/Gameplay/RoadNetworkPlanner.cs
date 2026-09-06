@@ -1,0 +1,185 @@
+namespace ProceduralWorld.Core.World.Gameplay;
+
+internal static class RoadNetworkPlanner
+{
+    private readonly record struct Candidate(TilePosition Position, double Angle, double Radius);
+
+    public static WorldRoadNetwork Plan(TraversalMap traversal, TilePosition entry, WorldLandmark core,
+        int landingCount, RouteSearchWorkspace workspace, CancellationToken cancellationToken)
+        => Plan(traversal, traversal, entry, core, landingCount, workspace, null, cancellationToken);
+
+    internal static WorldRoadNetwork Plan(TraversalMap traversal, TraversalMap naturalTraversal,
+        TilePosition entry, WorldLandmark core, int landingCount, RouteSearchWorkspace workspace,
+        Func<TilePosition, bool>? landingAllowed, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(landingCount, 3);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(landingCount, 8);
+        cancellationToken.ThrowIfCancellationRequested();
+        var terrain = traversal.Terrain;
+        var profile = traversal.Profile;
+        float tileSize = traversal.Scale.TileSize;
+        float routeRadius = profile.MinimumRouteWidth / 2f + profile.PlayerRadius;
+        float safeRadius = profile.MinimumRouteWidth * 2f;
+        var connectivity = ConnectivityMap.Build(traversal, routeRadius, cancellationToken);
+        int coreArea = connectivity.AreaAt(core.Center.X, core.Center.Y);
+        if (coreArea == 0 || connectivity.AreaAt(entry.X, entry.Y) != coreArea)
+            throw new GameplayGenerationException("The road network requires a connected coastal entry and core.");
+        double axisX = terrain.Width / 2.0;
+        double axisY = terrain.Height / 2.0;
+        double orientation = Polar(entry).Angle;
+        double sector = Math.Tau / landingCount;
+        var candidates = new List<Candidate>();
+        foreach (int index in CandidateGrid.Indices(terrain.Width, terrain.Height, 65536, cancellationToken))
+        {
+            if (connectivity.Labels[index] != coreArea) continue;
+            var position = new TilePosition(index % terrain.Width, index / terrain.Width);
+            if (!naturalTraversal.CanOccupy(position.X, position.Y, routeRadius)) continue;
+            if (Distance(position, core.Center) <= core.Radius + profile.MinimumRouteWidth * 2f) continue;
+            candidates.Add(Polar(position));
+        }
+
+        int missingJunctions = 0;
+        int blockedArcs = 0;
+        int invalidLoops = 0;
+        int missingCoasts = 0;
+        int unbalanced = 0;
+        foreach (double ringRadius in new[] { 0.5, 0.4, 0.3, 0.6, 0.24 })
+        foreach (double rotation in new[] { 0.0, sector * 0.2, -sector * 0.2 })
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var junctions = new Candidate[landingCount];
+            bool fits = true;
+            for (int slot = 0; slot < landingCount; slot++)
+            {
+                double angle = orientation + rotation + sector * slot;
+                var choices = candidates.Where(candidate => AngleDistance(candidate.Angle, angle) < sector * 0.16 &&
+                        candidate.Radius >= ringRadius * 0.75 && candidate.Radius <= ringRadius * 1.25)
+                    .OrderBy(candidate => Math.Abs(candidate.Radius - ringRadius) + AngleDistance(candidate.Angle, angle) * 0.5)
+                    .ThenBy(candidate => candidate.Position.Y).ThenBy(candidate => candidate.Position.X).Take(1).ToArray();
+                if (choices.Length == 0) { missingJunctions++; fits = false; break; }
+                junctions[slot] = choices[0];
+            }
+            if (!fits) continue;
+            var nodes = new List<WorldRoadNode> { new(0, core.Name, RoadNodeKind.Core, core.Center) };
+            var roads = new List<WorldRoad>();
+            var loopTiles = new List<TilePosition>();
+            var used = new HashSet<int>();
+            for (int slot = 0; slot < landingCount; slot++)
+            {
+                var start = junctions[slot];
+                var end = junctions[(slot + 1) % landingCount];
+                double span = PositiveAngle(end.Angle - start.Angle);
+                used.Remove(terrain.Index(start.Position.X, start.Position.Y));
+                used.Remove(terrain.Index(end.Position.X, end.Position.Y));
+                var route = RoutePlanner.FindConstrained(traversal, start.Position, end.Position, routeRadius, workspace,
+                    position =>
+                    {
+                        var polar = Polar(position);
+                        double angle = PositiveAngle(polar.Angle - start.Angle);
+                        return Distance(position, core.Center) > core.Radius + profile.MinimumRouteWidth * 2f &&
+                            polar.Radius >= ringRadius * 0.45 && polar.Radius <= ringRadius * 1.85 &&
+                            (angle <= span + sector * 0.12 || angle >= Math.Tau - sector * 0.12 ||
+                                Distance(position, start.Position) <= profile.MinimumRouteWidth ||
+                                Distance(position, end.Position) <= profile.MinimumRouteWidth);
+                    }, used, cancellationToken);
+                if (route is null) { blockedArcs++; fits = false; break; }
+                roads.Add(new(roads.Count + 1, slot + 1, (slot + 1) % landingCount + 1, RoadKind.RegionalLoop,
+                    route with { Name = $"Regional circuit {slot + 1}" }));
+                loopTiles.AddRange(slot == 0 ? route.Tiles : route.Tiles.Skip(1));
+                foreach (var position in route.Tiles) used.Add(terrain.Index(position.X, position.Y));
+                nodes.Add(new(slot + 1, $"Regional junction {slot + 1}", RoadNodeKind.RegionalJunction, start.Position));
+            }
+            if (!fits) continue;
+            if (!IsSimpleLoop(loopTiles, core.Center)) { invalidLoops++; continue; }
+            var landings = new List<WorldLanding>();
+            for (int slot = 0; slot < landingCount; slot++)
+            {
+                var junction = junctions[slot];
+                double angle = orientation + sector * slot;
+                var inward = RoutePlanner.FindWithWorkspace(traversal, junction.Position, core.Center, routeRadius, workspace,
+                    cancellationToken: cancellationToken);
+                if (inward is null) { fits = false; break; }
+                var coastCandidates = slot == 0 ? new[] { Polar(entry) } : candidates
+                    .Where(candidate => AngleDistance(candidate.Angle, angle) <= sector * 0.46 &&
+                        candidate.Radius > junction.Radius &&
+                        naturalTraversal.ClearanceAt(candidate.Position.X, candidate.Position.Y) >= safeRadius + profile.PlayerRadius &&
+                        terrain[candidate.Position.X, candidate.Position.Y].ShoreDistance * tileSize <= profile.WorldExtent * 0.125f &&
+                        landings.All(landing => Distance(landing.Center, candidate.Position) >= profile.MinimumLandmarkDistance))
+                    .OrderBy(candidate => terrain[candidate.Position.X, candidate.Position.Y].ShoreDistance * tileSize +
+                        terrain[candidate.Position.X, candidate.Position.Y].Danger * profile.WorldExtent * 0.2f +
+                        AngleDistance(candidate.Angle, angle) * profile.WorldExtent * 0.1f)
+                    .ThenBy(candidate => candidate.Position.Y).ThenBy(candidate => candidate.Position.X).Take(24).ToArray();
+                WorldRoute? coastal = null;
+                Candidate landingCandidate = default;
+                foreach (var candidate in coastCandidates)
+                {
+                    if (landingAllowed?.Invoke(candidate.Position) == false) continue;
+                    coastal = RoutePlanner.FindConstrained(traversal, candidate.Position, junction.Position, routeRadius, workspace,
+                        position => Distance(position, core.Center) > core.Radius + profile.MinimumRouteWidth,
+                        cancellationToken: cancellationToken);
+                    if (coastal is null) continue;
+                    float travel = coastal.TravelSeconds + inward.TravelSeconds;
+                    if (landings.Count > 0 && Math.Max(travel, landings.Max(landing => landing.TravelSecondsToCore)) /
+                        Math.Max(0.01f, Math.Min(travel, landings.Min(landing => landing.TravelSecondsToCore))) > 3f)
+                    {
+                        coastal = null;
+                        continue;
+                    }
+                    landingCandidate = candidate;
+                    break;
+                }
+                if (coastal is null) { missingCoasts++; fits = false; break; }
+                int landingId = landingCount + slot + 1;
+                string name = $"Coastal landing {slot + 1}";
+                nodes.Add(new(landingId, name, RoadNodeKind.Landing, landingCandidate.Position));
+                roads.Add(new(roads.Count + 1, landingId, slot + 1, RoadKind.CoastalApproach,
+                    coastal with { Name = $"Coastal approach {slot + 1}" }));
+                roads.Add(new(roads.Count + 1, slot + 1, 0, RoadKind.InwardApproach,
+                    inward with { Name = $"Interior approach {slot + 1}" }));
+                landings.Add(new(slot + 1, landingId, name, landingCandidate.Position, safeRadius,
+                    coastal.TravelSeconds + inward.TravelSeconds));
+            }
+            if (!fits) continue;
+            float shortest = landings.Min(landing => landing.TravelSecondsToCore);
+            float ratio = landings.Max(landing => landing.TravelSecondsToCore) / Math.Max(0.01f, shortest);
+            if (ratio > 3f) { unbalanced++; continue; }
+            float loopLength = roads.Where(road => road.Kind == RoadKind.RegionalLoop).Sum(road => road.Route.Length);
+            return new WorldRoadNetwork(nodes.AsReadOnly(), roads.AsReadOnly(), landings.AsReadOnly(),
+                new WorldRoute("Regional circuit", loopTiles.AsReadOnly(), loopLength, loopLength / profile.MovementSpeed), ratio);
+        }
+        throw new GameplayGenerationException($"No complete regional road loop fits: {missingJunctions} missing junction sets, " +
+            $"{blockedArcs} blocked arcs, {invalidLoops} invalid cycles, {missingCoasts} missing coast approaches, {unbalanced} unbalanced approaches.");
+
+        Candidate Polar(TilePosition position)
+        {
+            double deltaX = (position.X - core.Center.X) / axisX;
+            double deltaY = (position.Y - core.Center.Y) / axisY;
+            return new(position, Math.Atan2(deltaY, deltaX), Math.Sqrt(deltaX * deltaX + deltaY * deltaY));
+        }
+
+        float Distance(TilePosition first, TilePosition second) =>
+            MathF.Sqrt(CrossingPlanner.SquaredDistance(first, second)) * tileSize;
+    }
+
+    internal static bool IsSimpleLoop(IReadOnlyList<TilePosition> tiles, TilePosition center)
+    {
+        if (tiles.Count < 4 || tiles[0] != tiles[^1]) return false;
+        var visited = new HashSet<TilePosition>();
+        var diagonals = new HashSet<(int X, int Y)>();
+        double winding = 0;
+        for (int index = 0; index < tiles.Count - 1; index++)
+        {
+            var current = tiles[index];
+            var next = tiles[index + 1];
+            if (!visited.Add(current) || current == center || current == next ||
+                Math.Abs(current.X - next.X) > 1 || Math.Abs(current.Y - next.Y) > 1) return false;
+            if (current.X != next.X && current.Y != next.Y && !diagonals.Add((current.X + next.X, current.Y + next.Y))) return false;
+            double angle = Math.Atan2(next.Y - center.Y, next.X - center.X) - Math.Atan2(current.Y - center.Y, current.X - center.X);
+            winding += Math.Atan2(Math.Sin(angle), Math.Cos(angle));
+        }
+        return Math.Abs(Math.Abs(winding) - Math.Tau) < 0.01;
+    }
+
+    private static double PositiveAngle(double angle) => (angle % Math.Tau + Math.Tau) % Math.Tau;
+    private static double AngleDistance(double first, double second) => Math.Abs(Math.Atan2(Math.Sin(first - second), Math.Cos(first - second)));
+}

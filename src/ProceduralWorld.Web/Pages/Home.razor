@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @using Microsoft.Extensions.Logging
 @using ProceduralWorld.Core.World.Gameplay
+@using ProceduralWorld.Core.World.Hydrology
 @inject IJSRuntime JS
 @inject ILogger<Home> Logger
 
@@ -141,6 +142,26 @@
                 <label for="region-count">Regions</label>
                 <input id="region-count" type="number" min="1" max="64" @bind="_regionCount" />
             </div>
+            <div class="field">
+                <label for="coastal-landings">Coastal landings</label>
+                <select id="coastal-landings" @bind="_coastalLandingCount" disabled="@_busy">
+                    <option value="0">Single entry</option>
+                    @for (int count = 3; count <= 8; count++)
+                    {
+                        <option value="@count">@count landings</option>
+                    }
+                </select>
+            </div>
+            <div class="field-pair">
+                <div class="field">
+                    <label for="sites-per-region">Sites per region</label>
+                    <input id="sites-per-region" type="number" min="0" max="6" @bind="_sitesPerRegion" />
+                </div>
+                <div class="field">
+                    <label for="site-spacing">Site spacing</label>
+                    <input id="site-spacing" type="number" min="4" max="2048" step="4" @bind="_siteSpacing" />
+                </div>
+            </div>
         }
 
         <label class="checkbox">
@@ -162,6 +183,49 @@
             }
         </div>
 
+        @if (_hydrology is { } water)
+        {
+            <div class="divider"></div>
+            <div class="section-title">Watersheds</div>
+            <dl class="quality-summary hydrology-summary">
+                <dt>Headwaters</dt><dd>@water.Headwaters.Count</dd>
+                <dt>River mouths</dt><dd>@water.Mouths.Count</dd>
+                <dt>Confluences</dt><dd>@water.Confluences.Count</dd>
+                <dt>Lakes</dt><dd>@water.Lakes.Count</dd>
+                <dt>Lowered spillways</dt><dd>@water.BreachedBasins</dd>
+                <dt>River tiles</dt><dd>@water.RiverTiles.ToString("N0")</dd>
+                <dt>Stream tiles</dt><dd>@water.StreamTiles.ToString("N0")</dd>
+                <dt>Lake tiles</dt><dd>@water.LakeTiles.ToString("N0")</dd>
+            </dl>
+            @if (_lakeDirectory.Count > 0)
+            {
+                <div class="field">
+                    <label for="lake-directory">Lake directory</label>
+                    <select id="lake-directory" value="@_selectedLakeId" @onchange="OnLakeSelectionChanged" disabled="@_busy">
+                        <option value="0">All lakes</option>
+                        @foreach (var lake in _lakeDirectory)
+                        {
+                            <option value="@lake.Id">Lake @lake.Id · @lake.TileCount.ToString("N0") tiles</option>
+                        }
+                    </select>
+                </div>
+                @if (_selectedLake is { } selectedLake)
+                {
+                    <dl class="quality-summary lake-summary">
+                        <dt>Anchor tile</dt><dd>@selectedLake.Anchor.X, @selectedLake.Anchor.Y</dd>
+                        <dt>Surface elevation</dt><dd>@selectedLake.SurfaceElevation.ToString("0.000")</dd>
+                        <dt>Spill outlets</dt>
+                        <dd class="outlet-locations">
+                            @foreach (var outlet in selectedLake.Outlets)
+                            {
+                                <button class="map-location" title="Focus spill outlet" @onclick="_lakeOutletActions[outlet]" disabled="@_busy">@outlet.X, @outlet.Y</button>
+                            }
+                        </dd>
+                    </dl>
+                }
+            }
+        }
+
         @if (_gameplay is { } playable)
         {
             <div class="divider"></div>
@@ -172,9 +236,76 @@
                 <dt>Connected land</dt><dd>@((100f * playable.Quality.PlayableTiles / playable.Quality.WalkableTiles).ToString("0.0"))%</dd>
                 <dt>Other land areas</dt><dd>@playable.Quality.DisconnectedAreas</dd>
                 <dt>Crossings</dt><dd>@playable.Quality.CrossingCount</dd>
+                <dt>Placement attempts</dt><dd>@playable.Quality.PlacementAttempts</dd>
+                <dt>Route repairs</dt><dd>@playable.Quality.RouteRepairCrossings</dd>
                 <dt>Route clearance</dt><dd>@playable.Quality.MinimumRouteClearance.ToString("0.0") units</dd>
                 <dt>Arena clearance</dt><dd>@playable.Quality.ArenaClearance.ToString("0.0") units</dd>
+                <dt>Landmarks</dt><dd>@playable.Quality.ProgressionLandmarks</dd>
+                <dt>Endgame danger</dt><dd>@((playable.Quality.EndgameDanger * 100f).ToString("0"))%</dd>
+                <dt>Distance to center</dt><dd>@playable.Quality.EndgameDistanceToCenter.ToString("0.0") units</dd>
+                <dt>Main road length</dt><dd>@playable.Quality.MainRouteLength.ToString("0") units</dd>
+                <dt>Coastal landings</dt><dd>@playable.Quality.CoastalLandings</dd>
+                <dt>Network roads</dt><dd>@playable.Quality.RegionalRoads</dd>
+                <dt>Regional circuit</dt><dd>@playable.Quality.RegionalLoopLength.ToString("0") units</dd>
+                <dt>Longest / shortest approach</dt><dd>@playable.Quality.ApproachTravelRatio.ToString("0.00")x</dd>
+                <dt>Optional sites</dt><dd>@playable.Quality.OptionalSites</dd>
+                <dt>Public-event sites</dt><dd>@playable.Quality.PublicEventSites</dd>
+                <dt>Dungeon entrances</dt><dd>@playable.Quality.DungeonEntrances</dd>
+                <dt>Encounter locations</dt><dd>@playable.Quality.EncounterLocations</dd>
+                <dt>Spawn points</dt><dd>@playable.Quality.SpawnPoints</dd>
             </dl>
+            @if (playable.RoadNetwork is { } roadNetwork)
+            {
+                <div class="field">
+                    <label for="road-directory">Road directory</label>
+                    <select id="road-directory" value="@_selectedRoadId" @onchange="OnRoadSelectionChanged" disabled="@_busy">
+                        <option value="0">All roads</option>
+                        @foreach (var road in roadNetwork.Roads)
+                        {
+                            <option value="@road.Id">@road.Route.Name · @road.Route.TravelSeconds.ToString("0") s</option>
+                        }
+                    </select>
+                </div>
+                @if (roadNetwork.Roads.FirstOrDefault(road => road.Id == _selectedRoadId) is { } selectedRoad)
+                {
+                    <dl class="quality-summary road-summary">
+                        <dt>Connection</dt><dd>@RoadKindName(selectedRoad.Kind)</dd>
+                        <dt>From</dt><dd>@roadNetwork.Nodes.Single(node => node.Id == selectedRoad.FromNodeId).Name</dd>
+                        <dt>To</dt><dd>@roadNetwork.Nodes.Single(node => node.Id == selectedRoad.ToNodeId).Name</dd>
+                        <dt>Distance</dt><dd>@selectedRoad.Route.Length.ToString("0") units</dd>
+                        <dt>Travel time</dt><dd>@selectedRoad.Route.TravelSeconds.ToString("0") s</dd>
+                    </dl>
+                }
+            }
+            @if (playable.Sites.Count > 0)
+            {
+                <div class="field">
+                    <label for="site-directory">Site directory</label>
+                    <select id="site-directory" value="@_selectedSiteId" @onchange="OnSiteSelectionChanged" disabled="@_busy">
+                        <option value="0">All sites</option>
+                        @foreach (var site in playable.Sites)
+                        {
+                            <option value="@site.Id">@site.Name · region @site.RegionId</option>
+                        }
+                    </select>
+                </div>
+                @if (playable.Sites.FirstOrDefault(site => site.Id == _selectedSiteId) is { } selectedSite)
+                {
+                    var selectedEncounter = playable.Encounters.FirstOrDefault(encounter => encounter.SiteId == selectedSite.Id);
+                    <dl class="quality-summary site-summary">
+                        <dt>Kind</dt><dd>@SiteKindName(selectedSite.Kind)</dd>
+                        <dt>Tile</dt><dd>@selectedSite.Center.X, @selectedSite.Center.Y</dd>
+                        <dt>Region</dt><dd>@playable.Regions.Regions[selectedSite.RegionId - 1].Name</dd>
+                        <dt>Level</dt><dd>@DangerScale.ToLevel(selectedSite.Danger)</dd>
+                        @if (selectedEncounter is not null)
+                        {
+                            <dt>Family</dt><dd>@EncounterCatalog.FamilyName(selectedEncounter.Family)</dd>
+                            <dt>Threat budget</dt><dd>@selectedEncounter.ThreatBudget</dd>
+                            <dt>Spawn points</dt><dd>@selectedEncounter.SpawnPoints.Count</dd>
+                        }
+                    </dl>
+                }
+            }
             <details class="region-list">
                 <summary>Regions (@playable.Regions.Regions.Count)</summary>
                 @foreach (var region in playable.Regions.Regions)
@@ -223,25 +354,29 @@
 
     <main class="stage">
         <div class="toolbar">
-            <div class="tabs">
+            <div class="tabs" aria-label="Map view">
                 @foreach (var view in Enum.GetValues<MapView>().Where(view => _gameplay is not null || !WorldRenderer.RequiresGameplay(view)))
                 {
-                    <button class="@(view == _view ? "active" : null)" @onclick="_viewActions[view]" disabled="@_busy">@view</button>
+                    <button class="@(view == _view ? "active" : null)" aria-pressed="@(view == _view ? "true" : "false")" @onclick="_viewActions[view]" disabled="@_busy">@view</button>
                 }
             </div>
 
-            <div class="tabs">
-                @foreach (var z in ZoomLevels)
+            <div class="tabs" aria-label="Map zoom">
+                @foreach (var zoom in ZoomLevels)
                 {
-                    <button class="@(z == _zoom ? "active" : null)" @onclick="_zoomActions[z]" disabled="@_busy">@ZoomLabel(z)</button>
+                    <button class="@(zoom == _zoom ? "active" : null)" aria-pressed="@(zoom == _zoom ? "true" : "false")" @onclick="_zoomActions[zoom]" disabled="@_busy">@ZoomLabel(zoom)</button>
                 }
             </div>
 
-            @if (_map is { } m && _stride > 1)
+            @if (_displayed is { } preview)
             {
-                <span class="badge" title="The map is larger than the canvas, so every @_stride-th tile is drawn.">
-                    1:@_stride overview
+                <span class="badge">
+                    @(preview.Frame.Region.Stride > 1 ? $"1:{preview.Frame.Region.Stride} overview" : "Full detail")
                 </span>
+                @if (preview.Frame.Zoom > 0)
+                {
+                    <span class="status viewport-position">X @preview.Frame.Region.X · Y @preview.Frame.Region.Y · @preview.Frame.Region.Width × @preview.Frame.Region.Height tiles</span>
+                }
             }
 
             <span class="status" role="status">
@@ -271,22 +406,70 @@
         {
             <div class="world-summary">
                 <strong>@world.Landmark.Name</strong>
-                <span>Entry @world.Entry.X, @world.Entry.Y</span>
-                <span>Court @world.Landmark.Center.X, @world.Landmark.Center.Y</span>
+                <button class="map-location" title="Focus entry" @onclick="FocusEntryAsync" disabled="@_busy">Entry @world.Entry.X, @world.Entry.Y</button>
+                <span>Endgame @world.Landmark.Center.X, @world.Landmark.Center.Y</span>
                 @foreach (var route in world.Routes)
                 {
                     <span>@route.Name: @route.TravelSeconds.ToString("0") s</span>
                 }
             </div>
-            @if (_view == MapView.Gameplay)
+            <ol class="progression-strip" aria-label="Realm progression">
+                @foreach (var milestone in world.Landmarks)
+                {
+                    <li data-stage="@milestone.Stage" data-center-x="@milestone.Center.X" data-center-y="@milestone.Center.Y">
+                        <button class="milestone-focus" title="Focus @milestone.Name" @onclick="_landmarkActions[milestone]" disabled="@_busy">
+                            <span class="milestone-title">
+                                <span class="swatch" style="background:@WorldRenderer.ProgressionColor(milestone.Stage).ToHex()"></span>
+                                <strong>@milestone.Name</strong>
+                            </span>
+                            <span>@milestone.Stage · level @DangerScale.ToLevel(milestone.TargetDanger)</span>
+                            <span>@milestone.RouteDistance.ToString("0") units · @((milestone.RouteDistance / world.Profile.MovementSpeed).ToString("0")) s from entry</span>
+                        </button>
+                    </li>
+                }
+            </ol>
+            @if (_view == MapView.Roads)
+            {
+                <ol class="landing-strip" aria-label="Coastal landings">
+                    @foreach (var landing in world.Landings)
+                    {
+                        <li data-landing-id="@landing.Id" data-center-x="@landing.Center.X" data-center-y="@landing.Center.Y">
+                            <button class="milestone-focus" title="Focus @landing.Name" @onclick="_landingActions[landing.Id]" disabled="@_busy">
+                                <strong>@landing.Name</strong>
+                                <span>Region @landing.RegionId · @landing.Center.X, @landing.Center.Y</span>
+                                <span>@landing.TravelSecondsToCore.ToString("0") s to core</span>
+                            </button>
+                        </li>
+                    }
+                </ol>
+                <div class="map-key" aria-label="Road network legend">
+                    @foreach (RoadKind kind in Enum.GetValues<RoadKind>())
+                    {
+                        <span><i style="background:@WorldRenderer.RoadColor(kind).ToHex()"></i>@RoadKindName(kind)</span>
+                    }
+                    <span><i style="background:#2cf1b1"></i>Landing</span>
+                    <span><i style="background:#f3da90"></i>Junction</span>
+                    <span><i style="background:#faf9eb"></i>Selected road</span>
+                </div>
+            }
+            else if (_view == MapView.Gameplay)
             {
                 <div class="map-key">
                     <span><i style="background:#2cf1b1"></i>Entry</span>
                     <span><i style="background:#e7c677"></i>Meridian approach</span>
                     <span><i style="background:#eb879d"></i>Outer approach</span>
-                    <span><i style="background:#56cdd2"></i>Court</span>
+                    @foreach (var milestone in world.Landmarks)
+                    {
+                        <span><i style="background:@WorldRenderer.ProgressionColor(milestone.Stage).ToHex()"></i>@milestone.Stage</span>
+                    }
                     <span><i style="background:#e3e7e7"></i>Crossing</span>
                 </div>
+            }
+            else if (_view == MapView.Danger)
+            {
+                <label class="checkbox">
+                    <input type="checkbox" checked="@_showProgression" @onchange="OnProgressionOverlayChanged" disabled="@_busy" /> Roads and landmarks
+                </label>
             }
             else if (_view == MapView.Traversal)
             {
@@ -310,6 +493,38 @@
                     <span><i style="background:#76ddc5"></i>Arena clearance</span>
                 </div>
             }
+            else if (_view == MapView.Sites)
+            {
+                <div class="map-key">
+                    @foreach (WorldSiteKind kind in Enum.GetValues<WorldSiteKind>())
+                    {
+                        <span><i style="background:@WorldRenderer.SiteColor(kind).ToHex()"></i>@SiteKindName(kind)</span>
+                    }
+                    <span><i style="background:#faf9eb"></i>Selected site</span>
+                </div>
+            }
+            else if (_view == MapView.Encounters)
+            {
+                <div class="map-key">
+                    @foreach (EncounterFamily family in world.Encounters.Select(encounter => encounter.Family).Distinct())
+                    {
+                        <span><i style="background:@WorldRenderer.EncounterColor(family).ToHex()"></i>@EncounterCatalog.FamilyName(family)</span>
+                    }
+                    <span><i style="background:#f5f8ee"></i>Spawn point</span>
+                    <span><i style="background:#d5788e"></i>Protected approach</span>
+                </div>
+            }
+        }
+
+        @if (_view == MapView.Hydrology)
+        {
+            <div class="map-key" aria-label="Hydrology legend">
+                <span><i style="background:#6cd4a9"></i>Shallow stream</span>
+                <span><i style="background:#41b0df"></i>River</span>
+                <span><i style="background:#6d94d7"></i>Lake</span>
+                <span><i style="background:#cfe8ef"></i>Frozen channel</span>
+                <span><i style="background:#183041"></i>Ocean</span>
+            </div>
         }
 
         @if (_errorMessage is not null)
@@ -317,30 +532,53 @@
             <div class="status error" role="alert">@_errorMessage</div>
         }
 
-        <div class="canvas-wrap">
+        <div class="canvas-wrap" @ref="_viewport">
             <canvas @ref="_canvas"
-                    @onmousemove="OnMouseMove"
-                    @onmouseleave="OnMouseLeave"></canvas>
+                tabindex="0" role="img" aria-label="World map" aria-busy="@(_busy ? "true" : "false")"
+                aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - Home"
+                title="Drag to pan; scroll or double-click to zoom; arrow keys to pan; Home to fit"
+                data-generating="@(_busy ? "true" : "false")"></canvas>
 
             @if (_hover is { } hover)
             {
                 var info = Biomes.Get(hover.Biome);
-                <div class="tooltip" style="left:clamp(8px, @(_tooltipX)px, calc(100vw - 308px)); top:clamp(8px, @(_tooltipY)px, calc(100vh - 360px))">
+                var hoveredLandmark = _gameplay?.LandmarkAt(_hoverX, _hoverY);
+                var hoveredSite = _gameplay?.SiteAt(_hoverX, _hoverY);
+                var hoveredEncounter = _gameplay?.EncounterAt(_hoverX, _hoverY);
+                var hoveredLanding = _gameplay?.LandingAt(_hoverX, _hoverY);
+                <div class="tooltip" style="left:clamp(8px, @(_tooltipX)px, calc(100% - 308px)); top:clamp(8px, @(_tooltipY)px, calc(100vh - 360px))">
                     <div class="name">
                         <span class="swatch" style="background:@BiomePalette.HexOf(hover.Biome)"></span>
-                        @info.Name
+                        @(hoveredLanding?.Name ?? hoveredSite?.Name ?? hoveredLandmark?.Name ?? info.Name)
                         <span class="danger-pill" style="background:@BiomePalette.DangerColor(hover.Tier).ToHex()">
                             @DangerScale.Label(hover.Tier)
                         </span>
                     </div>
-                    <div class="desc">@info.Description</div>
+                    <div class="desc">@(hoveredEncounter is null ? info.Description : EncounterCatalog.FamilyName(hoveredEncounter.Family))</div>
                     <dl>
                         <dt>Tile</dt><dd>@_hoverX, @_hoverY</dd>
+                        @if (hoveredLandmark is not null)
+                        {
+                            <dt>Progression</dt><dd>@hoveredLandmark.Stage</dd>
+                        }
+                        @if (hoveredSite is not null)
+                        {
+                            <dt>Site</dt><dd>@SiteKindName(hoveredSite.Kind)</dd>
+                        }
                         <dt>Suggested level</dt><dd>@hover.SuggestedLevel</dd>
-                        <dt>Elevation</dt><dd>@ElevationLabel(hover)</dd>
-                        <dt>Temperature</dt><dd>@((hover.Temperature * 100f).ToString("0"))%</dd>
-                        <dt>Moisture</dt><dd>@((hover.Moisture * 100f).ToString("0"))%</dd>
-                        <dt>Shore distance</dt><dd>@hover.ShoreDistance.ToString("0") tiles</dd>
+                        @if (_view == MapView.Hydrology)
+                        {
+                            <dt>Flow strength</dt><dd>@((hover.RiverFlow * 100f).ToString("0"))%</dd>
+                            <dt>Terrain elevation</dt><dd>@hover.Elevation.ToString("0.000")</dd>
+                            <dt>Ocean distance</dt><dd>@hover.ShoreDistance.ToString("0") tiles</dd>
+                        }
+                        else if (hoveredSite is null && hoveredEncounter is null)
+                        {
+                            <dt>Elevation</dt><dd>@ElevationLabel(hover)</dd>
+                            <dt>Temperature</dt><dd>@((hover.Temperature * 100f).ToString("0"))%</dd>
+                            <dt>Moisture</dt><dd>@((hover.Moisture * 100f).ToString("0"))%</dd>
+                            <dt>Shore distance</dt><dd>@hover.ShoreDistance.ToString("0") tiles</dd>
+                        }
                         <dt>Passable</dt><dd>@(info.IsPassable ? "yes" : "no")</dd>
                         @if (_gameplay is { } inspected)
                         {
@@ -348,7 +586,15 @@
                             <dt>Region</dt><dd>@(regionId == 0 ? "Outside connected land" : inspected.Regions.Regions[regionId - 1].Name)</dd>
                             <dt>Clearance</dt><dd>@inspected.Traversal.ClearanceAt(_hoverX, _hoverY).ToString("0.0") units</dd>
                             <dt>Player fits</dt><dd>@(inspected.Traversal.CanOccupy(_hoverX, _hoverY) ? "yes" : "no")</dd>
-                            <dt>Spawn eligible</dt><dd>@(inspected.CanSpawnAt(_hoverX, _hoverY) ? "yes" : "no")</dd>
+                            <dt>Player spawn</dt><dd>@(inspected.CanPlayerSpawnAt(_hoverX, _hoverY) ? "yes" : "no")</dd>
+                            <dt>Enemy spawns</dt><dd>@(inspected.CanSpawnAt(_hoverX, _hoverY) ? "yes" : "no")</dd>
+                        }
+                        @if (hoveredEncounter is not null && _view != MapView.Hydrology)
+                        {
+                            <dt>Pattern</dt><dd>@EncounterCatalog.PatternName(hoveredEncounter.Pattern)</dd>
+                            <dt>Threat budget</dt><dd>@hoveredEncounter.ThreatBudget</dd>
+                            <dt>Spawn points</dt><dd>@hoveredEncounter.SpawnPoints.Count</dd>
+                            <dt>Actor radius</dt><dd>@hoveredEncounter.ActorRadius.ToString("0.##") units</dd>
                         }
                     </dl>
                 </div>
@@ -359,6 +605,8 @@
 
 @code {
     private sealed record SizePreset(string Key, string Label, int Width, int Height);
+    private sealed record CanvasSize(int Width, int Height);
+    private sealed record DisplayedFrame(WorldMap Map, RenderOptions Options, ViewportFrame Frame, long Id);
 
     private static readonly SizePreset[] SizePresets =
     [
@@ -370,20 +618,28 @@
         new("4096x4096", "4096 × 4096 — Extra large", 4096, 4096),
     ];
 
-    // Negative values mean "fit to canvas at this detail level"; positive values are
-    // literal pixel-per-tile magnification for maps small enough to zoom into.
-    private static readonly int[] ZoomLevels = [-1, -2, 1, 2, 4];
-
-    /// <summary>Largest canvas edge we are willing to push to the DOM, in pixels.</summary>
-    private const int MaxCanvasEdge = 1400;
+    private static readonly int[] ZoomLevels = [-2, -1, 1, 2, 4, 8];
 
     private ElementReference _canvas;
+    private ElementReference _viewport;
     private IJSObjectReference? _module;
+    private DotNetObjectReference<Home>? _viewportReference;
     private WorldMap? _map;
     private GameplayWorld? _gameplay;
-    private RenderOptions? _displayedRenderOptions;
+    private WorldHydrology? _hydrology;
+    private IReadOnlyList<WorldLake> _lakeDirectory = [];
+    private WorldLake? _selectedLake;
+    private int _selectedLakeId;
+    private DisplayedFrame? _displayed;
+    private int _viewportWidth = 1;
+    private int _viewportHeight = 1;
+    private long _nextFrameId;
+    private bool _resizePending;
     private readonly Dictionary<MapView, Func<Task>> _viewActions = [];
     private readonly Dictionary<int, Func<Task>> _zoomActions = [];
+    private readonly Dictionary<WorldLandmark, Func<Task>> _landmarkActions = [];
+    private readonly Dictionary<TilePosition, Func<Task>> _lakeOutletActions = [];
+    private readonly Dictionary<int, Func<Task>> _landingActions = [];
 
     private string _sizePreset = "512x320";
     private int _width = 512;
@@ -405,14 +661,20 @@
     private bool _relief = true;
     private bool _dangerTint = true;
     private bool _coastline = true;
+    private bool _showProgression = true;
 
     private bool _buildGameplay = true;
     private float _worldExtent = 1024f;
     private float _playerRadius = 1f;
     private float _arenaRadius = 24f;
     private int _regionCount = 12;
+    private int _sitesPerRegion = 3;
+    private float _siteSpacing = 48f;
+    private int _selectedSiteId;
+    private int _selectedRoadId;
+    private int _coastalLandingCount = 4;
 
-    private MapView _view = MapView.Gameplay;
+    private MapView _view = MapView.Roads;
     private int _zoom = -1;
     private bool _busy;
     private bool _disposed;
@@ -423,10 +685,6 @@
     private long _generationMs;
     private long _renderMs;
     private string _diagnostics = "";
-
-    // Mapping from canvas pixels back to tile coordinates.
-    private int _stride = 1;
-    private double _displayScale = 1;
 
     private WorldTile? _hover;
     private int _hoverX;
@@ -451,6 +709,10 @@
         if (!firstRender) return;
 
         _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/world-canvas.js");
+        _viewportReference = DotNetObjectReference.Create(this);
+        var size = await _module.InvokeAsync<CanvasSize>("attachViewport", _canvas, _viewport, _viewportReference);
+        _viewportWidth = size.Width;
+        _viewportHeight = size.Height;
         await RegenerateAsync();
     }
 
@@ -482,10 +744,103 @@
 
     private async Task SetZoomAsync(int zoom)
     {
+        if (_busy || _disposed || _displayed is not { } displayed) return;
+        await RedrawAsync(MapViewport.Create(displayed.Map.Width, displayed.Map.Height,
+            _viewportWidth, _viewportHeight, displayed.Frame.CenterX, displayed.Frame.CenterY, zoom));
+    }
+
+    private ViewportFrame FocusFrame(TilePosition position) => MapViewport.Create(
+        _map!.Width, _map.Height, _viewportWidth, _viewportHeight,
+        position.X + 0.5, position.Y + 0.5, Math.Max(2, _zoom));
+
+    private async Task FocusEntryAsync()
+    {
+        if (_busy || _disposed || _gameplay is null) return;
+        await RedrawAsync(FocusFrame(_gameplay.Entry));
+    }
+
+    private async Task FocusLandmarkAsync(WorldLandmark landmark)
+    {
+        if (_busy || _disposed || _gameplay is null) return;
+        await RedrawAsync(FocusFrame(landmark.Center));
+    }
+
+    private async Task FocusLandingAsync(WorldLanding landing)
+    {
+        if (_busy || _disposed || _gameplay is null) return;
+        _view = MapView.Roads;
+        _selectedRoadId = 0;
+        await RedrawAsync(FocusFrame(landing.Center));
+    }
+
+    private async Task OnRoadSelectionChanged(ChangeEventArgs change)
+    {
+        if (_busy || _disposed || _gameplay?.RoadNetwork is not { } network || _map is null ||
+            !int.TryParse(change.Value?.ToString(), out int selected)) return;
+        var road = network.Roads.FirstOrDefault(road => road.Id == selected);
+        if (selected != 0 && road is null) return;
+        _selectedRoadId = selected;
+        _view = MapView.Roads;
+        await RedrawAsync(road is null ? MapViewport.Create(_map.Width, _map.Height,
+            _viewportWidth, _viewportHeight, _map.Width / 2.0, _map.Height / 2.0, -1)
+            : FocusFrame(road.Route.Tiles[road.Route.Tiles.Count / 2]));
+    }
+
+    private static string RoadKindName(RoadKind kind) => kind switch
+    {
+        RoadKind.CoastalApproach => "Coastal approach",
+        RoadKind.RegionalLoop => "Regional circuit",
+        _ => "Inward approach",
+    };
+
+    private async Task OnProgressionOverlayChanged(ChangeEventArgs change)
+    {
         if (_busy || _disposed) return;
-        _zoom = zoom;
+        _showProgression = change.Value is true;
         await RedrawAsync();
     }
+
+    private async Task OnSiteSelectionChanged(ChangeEventArgs change)
+    {
+        if (_busy || _disposed || _gameplay is null) return;
+        if (!int.TryParse(change.Value?.ToString(), out int selected) ||
+            (selected != 0 && !_gameplay.Sites.Any(site => site.Id == selected))) return;
+        _selectedSiteId = selected;
+        _view = MapView.Sites;
+        var site = _gameplay.Sites.FirstOrDefault(site => site.Id == selected);
+        await RedrawAsync(site is null ? null : FocusFrame(site.Center));
+    }
+
+    private async Task OnLakeSelectionChanged(ChangeEventArgs change)
+    {
+        if (_busy || _disposed || _hydrology is null || _map is null ||
+            !int.TryParse(change.Value?.ToString(), out int selected)) return;
+        var lake = _lakeDirectory.FirstOrDefault(item => item.Id == selected);
+        if (selected != 0 && lake is null) return;
+        _selectedLakeId = selected;
+        _selectedLake = lake;
+        _lakeOutletActions.Clear();
+        if (lake is not null)
+            foreach (var outlet in lake.Outlets)
+                _lakeOutletActions.Add(outlet, () => FocusOutletAsync(outlet));
+        _view = MapView.Hydrology;
+        await RedrawAsync(lake is null ? MapViewport.Create(_map.Width, _map.Height,
+            _viewportWidth, _viewportHeight, _map.Width / 2.0, _map.Height / 2.0, -1) : FocusFrame(lake.Anchor));
+    }
+
+    private async Task FocusOutletAsync(TilePosition outlet)
+    {
+        if (_busy || _disposed || _map is null) return;
+        _view = MapView.Hydrology;
+        await RedrawAsync(FocusFrame(outlet));
+    }
+
+    private static string SiteKindName(WorldSiteKind kind) => kind switch
+    {
+        WorldSiteKind.Discovery => "Discovery",
+        WorldSiteKind.PublicEvent => "Public event",
+        _ => "Dungeon entrance",
+    };
 
     private static string ZoomLabel(int zoom) => zoom switch
     {
@@ -523,6 +878,9 @@
                 PlayerRadius = _playerRadius,
                 ArenaRadius = _arenaRadius,
                 RegionCount = _regionCount,
+                SitesPerRegion = _sitesPerRegion,
+                MinimumSiteSpacing = _siteSpacing,
+                CoastalLandingCount = _coastalLandingCount,
             } : null,
         };
 
@@ -577,6 +935,21 @@
             if (_disposed) return;
             _map = result.Map;
             _gameplay = result.Gameplay;
+            _landingActions.Clear();
+            if (_gameplay is not null)
+                foreach (var landing in _gameplay.Landings)
+                    _landingActions.Add(landing.Id, () => FocusLandingAsync(landing));
+            _selectedRoadId = 0;
+            _hydrology = result.Hydrology;
+            _lakeDirectory = _hydrology?.Lakes.OrderByDescending(lake => lake.TileCount).ThenBy(lake => lake.Id).ToArray() ?? [];
+            _selectedLakeId = 0;
+            _selectedLake = null;
+            _lakeOutletActions.Clear();
+            _landmarkActions.Clear();
+            if (_gameplay is not null)
+                foreach (var landmark in _gameplay.Landmarks)
+                    _landmarkActions.Add(landmark, () => FocusLandmarkAsync(landmark));
+            _selectedSiteId = 0;
             _generationMs = (long)result.Elapsed.TotalMilliseconds;
             _diagnostics = diagnostics;
             _biomeShares = biomeShares;
@@ -608,6 +981,7 @@
             _generationCancellation = null;
             _busy = false;
             if (!_disposed) StateHasChanged();
+            if (_resizePending && !_disposed && _map is not null) await RedrawAsync();
         }
     }
 
@@ -617,20 +991,32 @@
         _busyMessage = "Cancelling...";
     }
 
-    private async Task RedrawAsync()
+    private async Task RedrawAsync(ViewportFrame? requestedFrame = null)
     {
+        if (_busy || _disposed || _map is null) return;
         _busy = true;
         _busyMessage = "Drawing...";
         _errorMessage = null;
         _hover = null;
         try
         {
-            await DrawAsync();
+            StateHasChanged();
+            do
+            {
+                await DrawAsync(requestedFrame: requestedFrame);
+                requestedFrame = null;
+            } while (_resizePending && !_disposed);
         }
         catch (Exception exception)
         {
             Logger.LogError(exception, "Map preview failed");
             _errorMessage = "The map could not be drawn. Try another view or rebuild.";
+            if (_displayed is { } displayed)
+            {
+                _view = displayed.Options.View;
+                _selectedSiteId = displayed.Options.SelectedSiteId;
+                _selectedRoadId = displayed.Options.SelectedRoadId;
+            }
         }
         finally
         {
@@ -639,44 +1025,22 @@
         }
     }
 
-    private async Task DrawAsync(WorldMap? candidate = null, GameplayWorld? candidateGameplay = null)
+    private async Task DrawAsync(WorldMap? candidate = null, GameplayWorld? candidateGameplay = null,
+        ViewportFrame? requestedFrame = null)
     {
         var map = candidate ?? _map;
         var gameplay = candidate is null ? _gameplay : candidateGameplay;
         if (_module is null || map is null || _disposed) return;
 
-        // Decide how much of the map each canvas pixel represents. Anything above
-        // ~1400px on an edge is downsampled; the rest is magnified.
-        int stride;
-        double displayScale;
-
-        if (_zoom < 0)
-        {
-            int budget = _zoom == -2 ? MaxCanvasEdge / 2 : MaxCanvasEdge;
-            int longest = Math.Max(map.Width, map.Height);
-            stride = Math.Max(1, (int)Math.Ceiling(longest / (double)budget));
-            displayScale = 1;
-        }
-        else
-        {
-            stride = 1;
-            displayScale = _zoom;
-
-            // Magnifying a huge map would blow past any sane canvas size, so fall
-            // back to downsampling if the request cannot be honoured.
-            if (Math.Max(map.Width, map.Height) * displayScale > MaxCanvasEdge * 4)
-            {
-                stride = Math.Max(1, (int)Math.Ceiling(Math.Max(map.Width, map.Height) / (double)MaxCanvasEdge));
-                displayScale = 1;
-            }
-        }
-
-        var region = new RenderRegion(0, 0, map.Width, map.Height, stride);
-
+        _resizePending = false;
+        var previous = candidate is null ? _displayed?.Frame : null;
+        var frame = MapViewport.Create(map.Width, map.Height, _viewportWidth, _viewportHeight,
+            requestedFrame?.CenterX ?? previous?.CenterX ?? map.Width / 2.0,
+            requestedFrame?.CenterY ?? previous?.CenterY ?? map.Height / 2.0,
+            requestedFrame?.Zoom ?? (candidate is null ? _zoom : -1));
+        var region = frame.Region;
         var started = System.Diagnostics.Stopwatch.StartNew();
 
-        // Same reasoning as generation: rasterising 16.7M tiles parallelises only
-        // when it runs off the main thread.
         var renderOptions = new RenderOptions
         {
             View = WorldRenderer.RequiresGameplay(_view) && gameplay is null ? MapView.Biome : _view,
@@ -685,7 +1049,12 @@
             ShowCoastline = _coastline,
             Region = region,
             Gameplay = gameplay,
+            ShowProgression = _showProgression,
+            SelectedSiteId = candidate is null ? _selectedSiteId : 0,
+            SelectedRoadId = candidate is null ? _selectedRoadId : 0,
         };
+        long requestId = ++_nextFrameId;
+        await _module.InvokeVoidAsync("beginFrame", _canvas, requestId);
         var pixels = await Task.Run(() => WorldRenderer.RenderRgba(map, renderOptions));
         long renderMs = started.ElapsedMilliseconds;
         if (_disposed) return;
@@ -693,26 +1062,62 @@
         using var stream = new MemoryStream(pixels);
         using var reference = new DotNetStreamReference(stream, leaveOpen: true);
 
-        await _module.InvokeVoidAsync(
-            "drawWorld", _canvas, reference, region.PixelWidth, region.PixelHeight, displayScale);
+        bool drawn = await _module.InvokeAsync<bool>(
+            "drawWorld", _canvas, reference, region.PixelWidth, region.PixelHeight, frame, requestId);
+        if (_disposed) return;
+        if (!drawn) throw new InvalidOperationException("The map frame was superseded before it could be displayed.");
 
         _renderMs = renderMs;
-        _stride = stride;
-        _displayScale = displayScale;
-        _displayedRenderOptions = renderOptions;
+        _displayed = new DisplayedFrame(map, renderOptions, frame, requestId);
         _view = renderOptions.View;
+        _zoom = frame.Zoom;
     }
 
-    private void OnMouseMove(MouseEventArgs e)
+    [JSInvokable]
+    public async Task NavigateViewport(long frameId, string action, double canvasX, double canvasY)
     {
-        if (_map is null || _displayedRenderOptions is null || _busy) return;
-
-        // Canvas pixel -> sampled pixel -> tile.
-        int px = (int)(e.OffsetX / _displayScale);
-        int py = (int)(e.OffsetY / _displayScale);
-        if (!WorldRenderer.TryPick(_map, _displayedRenderOptions, px, py, out var position, out var tile))
+        if (_busy || _disposed || _displayed is not { } displayed || displayed.Id != frameId ||
+            !double.IsFinite(canvasX) || !double.IsFinite(canvasY)) return;
+        var map = displayed.Map;
+        var frame = displayed.Frame;
+        ViewportFrame next;
+        if (action == "pan") next = MapViewport.Pan(map.Width, map.Height, frame, canvasX, canvasY);
+        else if (action == "fit") next = MapViewport.Create(map.Width, map.Height,
+            _viewportWidth, _viewportHeight, frame.CenterX, frame.CenterY, -1);
+        else if (action is "zoom-in" or "zoom-out")
         {
-            _hover = null;
+            int index = Array.IndexOf(ZoomLevels, frame.Zoom);
+            int zoom = ZoomLevels[Math.Clamp(index + (action == "zoom-in" ? 1 : -1), 0, ZoomLevels.Length - 1)];
+            if (action == "zoom-in" && frame.Zoom < 0)
+                zoom = ZoomLevels.FirstOrDefault(value => value > 0 && value > frame.DisplayScale / frame.Region.Stride, 8);
+            next = MapViewport.ZoomAt(map.Width, map.Height, frame, canvasX, canvasY, zoom);
+        }
+        else return;
+        if (next != frame) await RedrawAsync(next);
+    }
+
+    [JSInvokable]
+    public async Task ViewportResized(int width, int height)
+    {
+        if (_disposed) return;
+        width = Math.Clamp(width, 1, MapViewport.MaxCanvasEdge);
+        height = Math.Clamp(height, 1, MapViewport.MaxCanvasEdge);
+        if (width == _viewportWidth && height == _viewportHeight) return;
+        _viewportWidth = width;
+        _viewportHeight = height;
+        _resizePending = true;
+        if (!_busy) await RedrawAsync();
+    }
+
+    [JSInvokable]
+    public void InspectViewport(long frameId, double canvasX, double canvasY, double clientX, double clientY)
+    {
+        if (_busy || _disposed || _displayed is not { } displayed || displayed.Id != frameId ||
+            !double.IsFinite(clientX) || !double.IsFinite(clientY)) return;
+        if (!displayed.Frame.TryGetPixel(canvasX, canvasY, out int pixelX, out int pixelY) ||
+            !WorldRenderer.TryPick(displayed.Map, displayed.Options, pixelX, pixelY, out var position, out var tile))
+        {
+            ClearViewportInspection();
             return;
         }
 
@@ -720,11 +1125,18 @@
         _hoverX = position.X;
         _hoverY = position.Y;
 
-        _tooltipX = e.ClientX + 18;
-        _tooltipY = e.ClientY + 14;
+        _tooltipX = clientX + 18;
+        _tooltipY = clientY + 14;
+        StateHasChanged();
     }
 
-    private void OnMouseLeave() => _hover = null;
+    [JSInvokable]
+    public void ClearViewportInspection()
+    {
+        if (_disposed || _hover is null) return;
+        _hover = null;
+        StateHasChanged();
+    }
 
     private string ElevationLabel(WorldTile tile)
     {
@@ -740,8 +1152,13 @@
         _generationCancellation?.Cancel();
         if (_module is not null)
         {
-            try { await _module.DisposeAsync(); }
+            try
+            {
+                await _module.InvokeVoidAsync("disposeCanvas", _canvas);
+                await _module.DisposeAsync();
+            }
             catch (JSDisconnectedException) { }
         }
+        _viewportReference?.Dispose();
     }
 }

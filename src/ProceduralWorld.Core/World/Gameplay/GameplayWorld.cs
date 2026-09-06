@@ -10,9 +10,31 @@ public enum GameplayReservation : byte
     NoSpawn = 8,
     Crossing = 16,
     Starter = 32,
+    OptionalSite = 64,
+    NetworkRoad = 128,
 }
 
-public sealed record WorldLandmark(string Name, TilePosition Center, float Radius, IReadOnlyList<TilePosition> Entrances);
+public enum ProgressionStage : byte
+{
+    Frontier,
+    Heartland,
+    Endgame,
+}
+
+public enum LandmarkPattern : byte
+{
+    Gatehouse,
+    Terraces,
+    ConcentricCourt,
+}
+
+public sealed record WorldLandmark(string Name, TilePosition Center, float Radius, IReadOnlyList<TilePosition> Entrances)
+{
+    public ProgressionStage Stage { get; init; } = ProgressionStage.Endgame;
+    public LandmarkPattern Pattern { get; init; } = LandmarkPattern.ConcentricCourt;
+    public float RouteDistance { get; init; }
+    public float TargetDanger { get; init; }
+}
 
 public sealed record GameplayQualityReport(
     int WalkableTiles,
@@ -22,7 +44,22 @@ public sealed record GameplayQualityReport(
     int CrossingCount,
     float MinimumRouteClearance,
     float ArenaClearance,
-    float StarterDanger);
+    float StarterDanger,
+    int PlacementAttempts = 0,
+    int RouteRepairCrossings = 0,
+    int ProgressionLandmarks = 0,
+    float EndgameDanger = 0f,
+    float EndgameDistanceToCenter = 0f,
+    float MainRouteLength = 0f,
+    int OptionalSites = 0,
+    int PublicEventSites = 0,
+    int DungeonEntrances = 0,
+    int EncounterLocations = 0,
+    int SpawnPoints = 0,
+    int CoastalLandings = 1,
+    int RegionalRoads = 0,
+    float RegionalLoopLength = 0f,
+    float ApproachTravelRatio = 1f);
 
 public sealed class GameplayWorld
 {
@@ -35,31 +72,97 @@ public sealed class GameplayWorld
         WorldRoute[] routes,
         List<WorldCrossing> crossings,
         byte[] reservations,
-        GameplayQualityReport quality)
+        GameplayQualityReport quality,
+        WorldLandmark[]? landmarks = null,
+        WorldSite[]? sites = null,
+        WorldEncounter[]? encounters = null,
+        WorldRoadNetwork? roadNetwork = null)
     {
         Regions = regions;
         Entry = entry;
         Landmark = landmark;
+        Landmarks = Array.AsReadOnly(landmarks ?? [landmark]);
+        Sites = Array.AsReadOnly(sites ?? []);
+        Encounters = Array.AsReadOnly(encounters ?? []);
         Routes = Array.AsReadOnly(routes);
         Crossings = crossings.AsReadOnly();
         _reservations = reservations;
         Quality = quality;
+        RoadNetwork = roadNetwork;
+        Landings = roadNetwork?.Landings ?? Array.AsReadOnly(new[]
+        {
+            new WorldLanding(1, 0, "Coastal landing", entry, regions.Traversal.Profile.MinimumRouteWidth * 2f,
+                routes.FirstOrDefault()?.TravelSeconds ?? 0f, regions.RegionAt(entry.X, entry.Y)),
+        });
     }
 
-    public const int LayoutVersion = 1;
+    public const int LayoutVersion = 6;
     public WorldMap Terrain => Regions.Traversal.Terrain;
     public GameplayProfile Profile => Regions.Traversal.Profile;
     public TraversalMap Traversal => Regions.Traversal;
     public RegionMap Regions { get; }
     public TilePosition Entry { get; }
     public WorldLandmark Landmark { get; }
+    public IReadOnlyList<WorldLandmark> Landmarks { get; }
+    public IReadOnlyList<WorldSite> Sites { get; }
+    public IReadOnlyList<WorldEncounter> Encounters { get; }
     public IReadOnlyList<WorldRoute> Routes { get; }
+    public WorldRoadNetwork? RoadNetwork { get; }
+    public IReadOnlyList<WorldLanding> Landings { get; }
     public IReadOnlyList<WorldCrossing> Crossings { get; }
     public GameplayQualityReport Quality { get; }
     public GameplayReservation ReservationAt(int x, int y) => Terrain.InBounds(x, y)
         ? (GameplayReservation)_reservations[y * Terrain.Width + x] : GameplayReservation.None;
     public bool CanSpawnAt(int x, int y) => Traversal.CanOccupy(x, y) && Regions.RegionAt(x, y) != 0 &&
         (ReservationAt(x, y) & GameplayReservation.NoSpawn) == 0;
+    public WorldLanding? LandingAt(int x, int y)
+    {
+        if (!Terrain.InBounds(x, y)) return null;
+        var position = new TilePosition(x, y);
+        foreach (var landing in Landings)
+            if (CrossingPlanner.SquaredDistance(position, landing.Center) * Traversal.Scale.TileSize * Traversal.Scale.TileSize <=
+                landing.SafeRadius * landing.SafeRadius) return landing;
+        return null;
+    }
+    public bool CanPlayerSpawnAt(int x, int y)
+    {
+        if (!Traversal.CanOccupy(x, y) || LandingAt(x, y) is not { } landing) return false;
+        float radius = Math.Max(0f, landing.SafeRadius - Profile.PlayerRadius);
+        return CrossingPlanner.SquaredDistance(new(x, y), landing.Center) * Traversal.Scale.TileSize * Traversal.Scale.TileSize <= radius * radius;
+    }
+    public WorldLandmark? LandmarkAt(int x, int y)
+    {
+        if (!Terrain.InBounds(x, y)) return null;
+        foreach (var landmark in Landmarks)
+        {
+            float deltaX = (x - landmark.Center.X) * Traversal.Scale.TileSize;
+            float deltaY = (y - landmark.Center.Y) * Traversal.Scale.TileSize;
+            if (deltaX * deltaX + deltaY * deltaY <= landmark.Radius * landmark.Radius) return landmark;
+        }
+        return null;
+    }
+    public WorldSite? SiteAt(int x, int y)
+    {
+        if ((ReservationAt(x, y) & GameplayReservation.OptionalSite) == 0) return null;
+        foreach (var site in Sites)
+        {
+            float deltaX = (x - site.Center.X) * Traversal.Scale.TileSize;
+            float deltaY = (y - site.Center.Y) * Traversal.Scale.TileSize;
+            if (deltaX * deltaX + deltaY * deltaY <= site.Radius * site.Radius) return site;
+        }
+        return null;
+    }
+    public WorldEncounter? EncounterAt(int x, int y)
+    {
+        if ((ReservationAt(x, y) & (GameplayReservation.Arena | GameplayReservation.OptionalSite)) == 0) return null;
+        foreach (var encounter in Encounters)
+        {
+            float deltaX = (x - encounter.Center.X) * Traversal.Scale.TileSize;
+            float deltaY = (y - encounter.Center.Y) * Traversal.Scale.TileSize;
+            if (deltaX * deltaX + deltaY * deltaY <= encounter.ClearRadius * encounter.ClearRadius) return encounter;
+        }
+        return null;
+    }
     internal ReadOnlySpan<byte> Reservations => _reservations;
 }
 

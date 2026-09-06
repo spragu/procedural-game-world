@@ -6,7 +6,7 @@ namespace ProceduralWorld.Core.World;
 
 public static class WorldFingerprint
 {
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 4;
 
     public static string Compute(WorldMap map, CancellationToken cancellationToken = default)
     {
@@ -51,6 +51,9 @@ public static class WorldFingerprint
                 writer.Write(gameplay.MinimumLandmarkDistance);
                 writer.Write(gameplay.MaximumStarterDanger);
                 writer.Write(gameplay.RegionCount);
+                writer.Write(gameplay.SitesPerRegion);
+                writer.Write(gameplay.MinimumSiteSpacing);
+                writer.Write(gameplay.CoastalLandingCount);
             }
         }
 

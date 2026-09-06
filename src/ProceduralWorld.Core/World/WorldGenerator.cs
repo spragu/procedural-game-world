@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using ProceduralWorld.Core.Noise;
 using ProceduralWorld.Core.Threading;
 using ProceduralWorld.Core.World.Gameplay;
+using ProceduralWorld.Core.World.Hydrology;
 
 namespace ProceduralWorld.Core.World;
 
@@ -13,10 +14,10 @@ namespace ProceduralWorld.Core.World;
 ///  2. Elevation           - domain-warped fBm plus a ridged mountain fractal biased inland.
 ///  3. Sea-level calibration - elevation is remapped so the target water fraction lands
 ///                            exactly on <see cref="WorldGenerationOptions.SeaLevel"/>.
-///  4. Slope + shore distance - chamfer distance transform from every water tile.
+///  4. Slope + shore distance - chamfer distance transform from boundary-connected ocean.
 ///  5. Temperature         - latitude banding, elevation lapse rate, maritime moderation.
 ///  6. Moisture            - billowed fBm, coastal humidity and a west-to-east rain shadow.
-///  7. Hydrology           - steepest-descent rivers with flow accumulation and lake basins.
+///  7. Hydrology           - watershed drainage, spill-contour lakes, and catchment-fed rivers.
 ///  8. Danger              - warped centre-proximity field driving the difficulty gradient.
 ///  9. Classification      - per-tile biome via <see cref="BiomeClassifier"/>.
 ///
@@ -25,15 +26,15 @@ namespace ProceduralWorld.Core.World;
 ///    uses dedicated threads rather than the thread pool. Noise sampling is pure and
 ///    each pass only writes its own row, so this is safe and scales with core count.
 ///    Note that generation must therefore be started off the WebAssembly main thread.
-///  * Scratch fields are quantised to the smallest type that carries enough precision,
-///    and one float buffer is recycled across passes, which keeps peak working set at
-///    roughly 21 bytes per tile instead of 40.
-///  * Smoothing runs in place off a three-row ring buffer, so it costs kilobytes
-///    rather than another full-map allocation.
+///  * Terrain fields are quantised where practical, and one float buffer is recycled
+///    across passes. Watershed drainage also requires temporary receiver, spill,
+///    catchment and basin layers; allocated bytes are not a peak-memory estimate.
+///  * Small-map smoothing uses row history. Larger elevation kernels reuse the
+///    existing scratch field with only a width-sized accumulator allocation.
 /// </summary>
 public static class WorldGenerator
 {
-    public const int AlgorithmVersion = 2;
+    public const int AlgorithmVersion = 7;
 
     /// <summary>
     /// Per-pass wall-clock timings from the most recent <see cref="Generate"/> call.
@@ -68,7 +69,6 @@ public static class WorldGenerator
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var fields = new Fields(w, h, execution.MaxDegreeOfParallelism, cancellationToken);
-        var seedRng = new SplitMix64((ulong)options.Seed * 0x2545F4914F6CDD1DUL + 11UL);
 
         int passCount = options.Gameplay is null ? 9 : 10;
         var timings = new List<GenerationPassTiming>(passCount);
@@ -93,8 +93,8 @@ public static class WorldGenerator
         Time("temperature", () => BuildTemperature(options, fields));
         Time("moisture", () => BuildMoisture(options, fields));
 
-        var rng = seedRng;
-        Time("hydrology", () => BuildHydrology(options, fields, ref rng));
+        WorldHydrology? hydrology = null;
+        Time("hydrology", () => hydrology = BuildHydrology(options, fields));
 
         Time("danger", () => BuildDanger(options, fields));
 
@@ -107,7 +107,7 @@ public static class WorldGenerator
             Time("gameplay", () => gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken));
 
         clock.Stop();
-        return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay);
+        return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology);
     }
 
     // ------------------------------------------------------------------ masks
@@ -171,7 +171,9 @@ public static class WorldGenerator
                     float fragments = SmoothStep(0.34f, 0.62f, blob);
                     if (o.Gameplay is { } gameplay)
                     {
-                        float requiredSpan = gameplay.MinimumLandmarkDistance * 2f + gameplay.ArenaRadius * 2f + gameplay.MinimumRouteWidth * 4f;
+                        float requiredSpan = gameplay.MinimumLandmarkDistance * 2f + gameplay.ArenaRadius * 4f +
+                            (gameplay.MinimumRouteWidth + gameplay.ArenaExitWidth) * 4f +
+                            gameplay.CoastalLandingCount * (gameplay.ArenaRadius + gameplay.MinimumRouteWidth * 2f);
                         float reach = Math.Clamp(requiredSpan / gameplay.WorldExtent, 0.22f, 0.6f);
                         float physicalX = nx * relativeWidth;
                         float physicalY = ny * relativeHeight;
@@ -247,7 +249,9 @@ public static class WorldGenerator
         });
 
         // Safe to clobber the mask now that every tile has consumed it.
-        SmoothInPlace(elevation, w, h, passes: 1, f.CancellationToken);
+        int smoothingRadius = ElevationSmoothing.RadiusFor(w, h);
+        if (smoothingRadius == 1) SmoothInPlace(elevation, w, h, passes: 1, f.CancellationToken);
+        else ElevationSmoothing.Apply(elevation, f.Scratch, w, h, smoothingRadius, f.CancellationToken);
     }
 
     /// <summary>
@@ -314,7 +318,7 @@ public static class WorldGenerator
 
     // --------------------------------------------------- slope + shore distance
 
-    private static void BuildSlopeAndShore(WorldGenerationOptions o, Fields f)
+    private static void BuildSlope(Fields f)
     {
         int w = f.Width, h = f.Height;
         var e = f.Elevation;
@@ -339,18 +343,27 @@ public static class WorldGenerator
             }
         });
 
-        // Two-pass 3-4 chamfer distance transform seeded from every water tile.
+    }
+
+    private static void BuildSlopeAndShore(WorldGenerationOptions o, Fields f)
+    {
+        BuildSlope(f);
+        int w = f.Width, h = f.Height;
+        var e = f.Elevation;
+
+        // Two-pass 3-4 chamfer distance transform seeded from boundary-connected ocean.
         // Inherently sequential in both sweeps, so it runs on the recycled float
         // buffer and is quantised down to ushort afterwards.
         var dist = f.Scratch;
         const float Far = 1e9f;
         float sea = o.SeaLevel;
+        var ocean = OceanMask.Build(w, h, e, sea, f.CancellationToken);
 
         f.ForEachRow(y =>
         {
             int row = y * w;
             for (int x = 0; x < w; x++)
-                dist[row + x] = e[row + x] < sea ? 0f : Far;
+                dist[row + x] = ocean[row + x] ? 0f : Far;
         });
 
         const float Ortho = 1f;
@@ -535,229 +548,13 @@ public static class WorldGenerator
 
     // --------------------------------------------------------------- hydrology
 
-    private static void BuildHydrology(WorldGenerationOptions o, Fields f, ref SplitMix64 rng)
+    private static WorldHydrology? BuildHydrology(WorldGenerationOptions options, Fields fields)
     {
-        if (o.RiverCount <= 0) return;
-
-        int w = f.Width, h = f.Height;
-        float sea = o.SeaLevel;
-        var elev = f.Elevation;
-        var flow = f.RiverFlow;
-        var shore = f.ShoreDistance;
-        var moisture = f.Moisture;
-
-        // Terrain is sampled in normalised map space, so larger dimensions increase
-        // raster resolution rather than geographic extent. Keep the requested river
-        // count fixed or high-resolution maps become crowded with duplicate streams.
-        long area = (long)w * h;
-        int riverCount = Math.Min(o.RiverCount, 20_000);
-
-        // Collecting every eligible tile would be tens of millions of ints on a large
-        // world. Stride-sampling keeps the candidate pool bounded while still spreading
-        // sources evenly across the map.
-        int candidateStride = Math.Max(1, (int)(area / 250_000));
-        var candidates = new List<int>(Math.Min(262_144, (int)(area / candidateStride) + 1));
-
-        float minShore = 6f;
-        for (long p = 0; p < area; p += candidateStride)
-        {
-            f.CancellationToken.ThrowIfCancellationRequested();
-            int i = (int)p;
-            int y = i / w;
-            int x = i - y * w;
-            if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) continue;
-            if (elev[i] < sea + 0.16f) continue;
-            if (shore[i] < minShore) continue;
-            if (moisture[i] < 76) continue; // ~0.30 in byte space
-            candidates.Add(i);
-        }
-
-        if (candidates.Count == 0) return;
-
-        int maxSteps = w + h;
-        int minRiverLength = Math.Max(12, Math.Min(w, h) / 40);
-        int sourceSpacing = Math.Max(8, (int)MathF.Sqrt((float)area / riverCount) / 2);
-        int sourceCellSize = Math.Max(1, sourceSpacing / 2);
-        int sourceCellRadius = (sourceSpacing + sourceCellSize - 1) / sourceCellSize;
-        int sourceGridWidth = (w + sourceCellSize - 1) / sourceCellSize;
-        int sourceGridHeight = (h + sourceCellSize - 1) / sourceCellSize;
-        var sourceGrid = new int[sourceGridWidth * sourceGridHeight];
-        Array.Fill(sourceGrid, -1);
-
-        var path = new List<int>(Math.Min(4096, maxSteps));
-        var visited = new HashSet<int>();
-        int acceptedRivers = 0;
-
-        // Shuffle lazily while scanning candidates. Rejected sources do not consume
-        // the river budget, but the candidate pool stays bounded on very large maps.
-        for (int candidateIndex = 0;
-             candidateIndex < candidates.Count && acceptedRivers < riverCount;
-             candidateIndex++)
-        {
-            f.CancellationToken.ThrowIfCancellationRequested();
-            int shuffledIndex = candidateIndex + (int)(rng.NextUInt() % (uint)(candidates.Count - candidateIndex));
-            (candidates[candidateIndex], candidates[shuffledIndex]) = (candidates[shuffledIndex], candidates[candidateIndex]);
-
-            int current = candidates[candidateIndex];
-            int sourceY = current / w;
-            int sourceX = current - sourceY * w;
-                        int sourceCellX = sourceX / sourceCellSize;
-                        int sourceCellY = sourceY / sourceCellSize;
-            bool sourceTooClose = false;
-
-                        for (int cellY = Math.Max(0, sourceCellY - sourceCellRadius);
-                                 cellY <= Math.Min(sourceGridHeight - 1, sourceCellY + sourceCellRadius) && !sourceTooClose;
-                                 cellY++)
-            {
-                int sourceGridRow = cellY * sourceGridWidth;
-                                for (int cellX = Math.Max(0, sourceCellX - sourceCellRadius);
-                     cellX <= Math.Min(sourceGridWidth - 1, sourceCellX + sourceCellRadius);
-                     cellX++)
-                {
-                    int other = sourceGrid[sourceGridRow + cellX];
-                    if (other < 0) continue;
-
-                    int otherY = other / w;
-                    int otherX = other - otherY * w;
-                    int deltaX = sourceX - otherX;
-                    int deltaY = sourceY - otherY;
-                    if (deltaX * deltaX + deltaY * deltaY < sourceSpacing * sourceSpacing)
-                    {
-                        sourceTooClose = true;
-                        break;
-                    }
-                }
-            }
-
-            if (sourceTooClose || flow[current] >= 128) continue;
-
-            path.Clear();
-            visited.Clear();
-            bool reachesDrainage = false;
-            int lakeSeed = -1;
-
-            for (int step = 0; step < maxSteps; step++)
-            {
-                if ((step & 127) == 0) f.CancellationToken.ThrowIfCancellationRequested();
-                if (!visited.Add(current)) break;
-                path.Add(current);
-
-                if (elev[current] < sea || f.Lake[current] || (path.Count > 1 && flow[current] >= 128))
-                {
-                    reachesDrainage = true;
-                    break;
-                }
-
-                int cy = current / w;
-                int cx = current - cy * w;
-
-                int best = -1;
-                float bestElev = elev[current];
-
-                for (int dy = -1; dy <= 1; dy++)
-                {
-                    int ny = cy + dy;
-                    if ((uint)ny >= (uint)h) continue;
-                    int nrow = ny * w;
-
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        if (dx == 0 && dy == 0) continue;
-                        int nx = cx + dx;
-                        if ((uint)nx >= (uint)w) continue;
-
-                        int ni = nrow + nx;
-                        if (elev[ni] < bestElev)
-                        {
-                            bestElev = elev[ni];
-                            best = ni;
-                        }
-                    }
-                }
-
-                if (best < 0)
-                {
-                    lakeSeed = current;
-                    reachesDrainage = true;
-                    break;
-                }
-
-                current = best;
-            }
-
-            if (!reachesDrainage || path.Count < minRiverLength) continue;
-
-            if (lakeSeed >= 0) FloodLake(f, lakeSeed, sea);
-
-            sourceGrid[sourceCellY * sourceGridWidth + sourceCellX] = path[0];
-            acceptedRivers++;
-
-            // Accumulate flow and carve a shallow channel.
-            float volume = 0f;
-            foreach (int i in path)
-            {
-                volume += 0.06f;
-                float v = MathF.Min(1f, flow[i] * (1f / 255f) + volume);
-                flow[i] = QuantiseUnit(v);
-                if (elev[i] > sea) elev[i] = MathF.Max(sea + 0.002f, elev[i] - 0.008f * MathF.Min(1f, volume));
-            }
-        }
-
-        // Thin, isolated flow specks read as noise rather than rivers; drop them.
-        const byte MinFlow = 36; // ~0.14
-        f.ForEachRow(y =>
-        {
-            int row = y * w;
-            for (int x = 0; x < w; x++)
-            {
-                int i = row + x;
-                if (flow[i] < MinFlow) flow[i] = 0;
-            }
-        });
-    }
-
-    private static void FloodLake(Fields f, int seed, float sea)
-    {
-        int w = f.Width, h = f.Height;
-        float level = f.Elevation[seed] + 0.004f;
-        if (level <= sea) return;
-
-        // Lowest-first expansion. A plain FIFO flood leaves a square frontier when
-        // the budget runs out on flat ground, which reads as an obvious artefact;
-        // filling the deepest cells first means truncation follows a contour.
-        var frontier = new PriorityQueue<int, float>();
-        frontier.Enqueue(seed, f.Elevation[seed]);
-        f.Lake[seed] = true;
-
-        int budget = 260;
-        while (frontier.TryDequeue(out int i, out _) && budget-- > 0)
-        {
-            f.CancellationToken.ThrowIfCancellationRequested();
-            int cy = i / w;
-            int cx = i - cy * w;
-
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                int ny = cy + dy;
-                if ((uint)ny >= (uint)h) continue;
-                int nrow = ny * w;
-
-                for (int dx = -1; dx <= 1; dx++)
-                {
-                    if (dx == 0 && dy == 0) continue;
-                    int nx = cx + dx;
-                    if ((uint)nx >= (uint)w) continue;
-
-                    int ni = nrow + nx;
-                    if (f.Lake[ni]) continue;
-                    if (f.Elevation[ni] > level) continue;
-                    if (f.Elevation[ni] < sea) continue;
-
-                    f.Lake[ni] = true;
-                    frontier.Enqueue(ni, f.Elevation[ni]);
-                }
-            }
-        }
+        if (options.RiverCount <= 0) return null;
+        var hydrology = HydrologyPlanner.Build(options, fields.Elevation, fields.Moisture,
+            fields.ShoreDistance, fields.RiverFlow, fields.Lake, fields.CancellationToken);
+        BuildSlope(fields);
+        return hydrology;
     }
 
     // ------------------------------------------------------------------ danger
