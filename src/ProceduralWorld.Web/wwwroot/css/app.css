@@ -180,6 +180,48 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .tabs button.active { background: var(--panel-2); color: var(--text); }
 
+.map-navigation {
+    display: grid;
+    grid-template-columns: 36px 36px minmax(48px, 160px) 76px 36px;
+    align-items: center;
+    gap: 4px;
+    width: min(100%, 360px);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.map-navigation .icon-button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 7px;
+}
+.icon-button svg { width: 20px; height: 20px; }
+.icon-button:hover:not(:disabled) { border-color: var(--accent); }
+.map-navigation input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
+.zoom-value { display: flex; align-items: center; color: var(--muted); font-size: 12px; }
+.zoom-value input {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 4px 2px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid transparent;
+    border-radius: 4px;
+    text-align: right;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    appearance: textfield;
+}
+.zoom-value input::-webkit-inner-spin-button { appearance: none; }
+.zoom-value input:hover { border-color: var(--line); }
+.map-navigation :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map-navigation:disabled { opacity: 0.5; }
+
 .canvas-wrap {
     position: relative;
     background: #05080d;

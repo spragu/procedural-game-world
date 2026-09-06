@@ -126,7 +126,7 @@ test('pointer drag converts CSS pixels to frame pixels and tags the gesture with
     canvas.listeners.get('pointerdown')(event);
     canvas.listeners.get('pointermove')({ ...event, clientX: 140, clientY: 120 });
     canvas.listeners.get('pointerup')({ ...event, clientX: 140, clientY: 120 });
-    assert.deepEqual(calls.find(call => call[0] === 'NavigateViewport'), ['NavigateViewport', 7, 'pan', 80, 40]);
+    assert.deepEqual(calls.find(call => call[0] === 'SetViewport'), ['SetViewport', 7, 2080, 1965, 4, 1]);
     renderer.disposeCanvas(canvas);
     assert.equal(canvas.listeners.size, 0);
 });
@@ -148,7 +148,7 @@ test('generation disables navigation and cancelled drags do not pan the map', as
     canvas.listeners.get('pointerdown')(event);
     canvas.listeners.get('pointermove')({ ...event, clientX: 140 });
     canvas.listeners.get('pointercancel')(event);
-    assert.equal(calls.filter(call => call[0] === 'NavigateViewport').length, 0);
+    assert.equal(calls.filter(call => call[0] === 'SetViewport').length, 0);
     renderer.disposeCanvas(canvas);
 });
 
@@ -167,10 +167,13 @@ test('a queued wheel event cannot navigate a replacement frame', async context =
     renderer.beginFrame(canvas, 2);
     await renderer.drawWorld(canvas, stream(30), 200, 150, frame(), 2);
     scheduled.shift()();
-    assert.equal(calls.filter(call => call[0] === 'NavigateViewport').length, 0);
+    assert.equal(calls.filter(call => call[0] === 'SetViewport').length, 0);
     canvas.listeners.get('wheel')(event);
     scheduled.shift()();
-    assert.deepEqual(calls.find(call => call[0] === 'NavigateViewport'), ['NavigateViewport', 2, 'zoom-in', 180, 160]);
+    const setCall = calls.find(call => call[0] === 'SetViewport');
+    assert.ok(setCall);
+    assert.equal(setCall[1], 2);
+    assert.ok(setCall[4] > 4);
     renderer.disposeCanvas(canvas);
 });
 
@@ -188,5 +191,136 @@ test('touch lift-off keeps inspection open while mouse leave dismisses it', asyn
     assert.deepEqual(calls.map(call => call[0]), ['InspectViewport']);
     canvas.listeners.get('pointerleave')({ pointerType: 'mouse' });
     assert.deepEqual(calls.map(call => call[0]), ['InspectViewport', 'ClearViewportInspection']);
+    renderer.disposeCanvas(canvas);
+});
+
+test('stageOverview renders overview background beneath the detailed crop', async () => {
+    const canvas = new Canvas();
+    renderer.beginFrame(canvas, 1);
+    const overviewFrame = {
+        canvasWidth: 320, canvasHeight: 320, displayScale: 1, offsetX: 0, offsetY: 0, zoom: -1,
+        mapWidth: 4096, mapHeight: 4096,
+        region: { x: 0, y: 0, width: 4096, height: 4096, stride: 13, pixelWidth: 316, pixelHeight: 316 }
+    };
+    const overviewStream = { arrayBuffer: async () => new Uint8Array(316 * 316 * 4).fill(10).buffer };
+    await renderer.stageOverview(canvas, overviewStream, 316, 316, overviewFrame, 1);
+    await renderer.drawWorld(canvas, stream(42), 200, 150, { ...frame(), mapWidth: 4096, mapHeight: 4096 }, 1);
+    assert.equal(canvas.draws.length, 2);
+    assert.equal(canvas.draws[0].color, 10);
+    assert.equal(canvas.draws[1].color, 42);
+    renderer.disposeCanvas(canvas);
+});
+
+test('arrow keys pan granularly and holding Shift moves farther', async () => {
+    const canvas = new Canvas();
+    const calls = [];
+    renderer.beginFrame(canvas, 1);
+    await renderer.drawWorld(canvas, stream(20), 200, 150, { ...frame(), mapWidth: 4096, mapHeight: 4096 }, 1);
+    renderer.attachViewport(canvas, { clientWidth: 800, clientHeight: 600 },
+        { invokeMethodAsync: (...args) => { calls.push(args); return Promise.resolve(); } });
+
+    canvas.listeners.get('keydown')({ key: 'ArrowRight', shiftKey: false, preventDefault() {} });
+    const normalPan = calls.find(call => call[0] === 'SetViewport');
+    assert.ok(normalPan);
+    assert.equal(normalPan[2], 2110);
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    calls.length = 0;
+    canvas.listeners.get('keydown')({ key: 'ArrowRight', shiftKey: true, preventDefault() {} });
+    const fastPan = calls.find(call => call[0] === 'SetViewport');
+    assert.ok(fastPan);
+    assert.equal(fastPan[2], 2160);
+    renderer.disposeCanvas(canvas);
+});
+
+test('toolbar navigation controls trigger granular zoom, fit, and input updates', async () => {
+    const canvas = new Canvas();
+    const calls = [];
+    renderer.beginFrame(canvas, 1);
+    await renderer.drawWorld(canvas, stream(20), 200, 150, { ...frame(), mapWidth: 4096, mapHeight: 4096 }, 1);
+
+    class FakeElement {
+        constructor() { this.listeners = new Map(); this.value = ''; }
+        addEventListener(name, handler) { this.listeners.set(name, handler); }
+        removeEventListener(name) { this.listeners.delete(name); }
+    }
+    const fitBtn = new FakeElement();
+    const zoomInBtn = new FakeElement();
+    const zoomOutBtn = new FakeElement();
+    const rangeInput = new FakeElement();
+    const numberInput = new FakeElement();
+    const controls = {
+        querySelector(selector) {
+            if (selector === '[data-map-action="fit"]') return fitBtn;
+            if (selector === '[data-map-action="zoom-in"]') return zoomInBtn;
+            if (selector === '[data-map-action="zoom-out"]') return zoomOutBtn;
+            if (selector === '[data-zoom-range]') return rangeInput;
+            if (selector === '[data-zoom-input]') return numberInput;
+            return null;
+        }
+    };
+
+    renderer.attachViewport(canvas, { clientWidth: 800, clientHeight: 600 },
+        { invokeMethodAsync: (...args) => { calls.push(args); return Promise.resolve(); } }, controls);
+
+    assert.equal(numberInput.value, '4.00');
+
+    zoomInBtn.listeners.get('click')({ preventDefault() {} });
+    const inCall = calls.find(call => call[0] === 'SetViewport');
+    assert.ok(inCall);
+    assert.equal(inCall[4], 5);
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    calls.length = 0;
+    fitBtn.listeners.get('click')({ preventDefault() {} });
+    const fitCall = calls.find(call => call[0] === 'SetViewport');
+    assert.ok(fitCall);
+    assert.equal(fitCall[4], -1);
+
+    await new Promise(resolve => setTimeout(resolve, 0));
+    calls.length = 0;
+    numberInput.value = '7.5';
+    numberInput.listeners.get('change')();
+    const exactCall = calls.find(call => call[0] === 'SetViewport');
+    assert.ok(exactCall);
+    assert.equal(exactCall[4], 7.5);
+
+    renderer.disposeCanvas(canvas);
+});
+
+test('dragging gesture continues smoothly across asynchronous frame arrival without snapping back', async () => {
+    const canvas = new Canvas();
+    const calls = [];
+    renderer.beginFrame(canvas, 1);
+    await renderer.drawWorld(canvas, stream(20), 200, 150, { ...frame(), mapWidth: 4096, mapHeight: 4096 }, 1);
+    renderer.attachViewport(canvas, { clientWidth: 800, clientHeight: 600 },
+        { invokeMethodAsync: (...args) => { calls.push(args); return Promise.resolve(); } });
+
+    const event = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100, preventDefault() {} };
+    canvas.listeners.get('pointerdown')(event);
+    canvas.listeners.get('pointermove')({ ...event, clientX: 140, clientY: 100 });
+
+    assert.equal(canvas.classList.hasPanning, undefined);
+
+    // Frame 2 arrives while drag is still active
+    renderer.beginFrame(canvas, 2);
+    const frame2 = {
+        ...frame(),
+        mapWidth: 4096, mapHeight: 4096,
+        centerX: 2080, centerY: 1975,
+        region: { x: 1980, y: 1900, width: 200, height: 150, stride: 1 }
+    };
+    await renderer.drawWorld(canvas, stream(25), 200, 150, frame2, 2, 1);
+
+    // Continue dragging further
+    canvas.listeners.get('pointermove')({ ...event, clientX: 180, clientY: 100 });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    canvas.listeners.get('pointerup')({ ...event, clientX: 180, clientY: 100 });
+
+    const lastCall = calls[calls.length - 1];
+    assert.ok(lastCall);
+    assert.equal(lastCall[0], 'SetViewport');
+    // Total drag was (180 - 100) * 2 = 160 CSS pixels = 40 tiles at zoom 4. CenterX started at 2100 -> 2060.
+    assert.equal(lastCall[2], 2060);
     renderer.disposeCanvas(canvas);
 });

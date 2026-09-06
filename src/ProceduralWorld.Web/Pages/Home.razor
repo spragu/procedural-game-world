@@ -361,12 +361,23 @@
                 }
             </div>
 
-            <div class="tabs" aria-label="Map zoom">
-                @foreach (var zoom in ZoomLevels)
-                {
-                    <button class="@(zoom == _zoom ? "active" : null)" aria-pressed="@(zoom == _zoom ? "true" : "false")" @onclick="_zoomActions[zoom]" disabled="@_busy">@ZoomLabel(zoom)</button>
-                }
-            </div>
+            <fieldset class="map-navigation" aria-label="Map navigation" @ref="_navigationControls"
+                disabled="@(_displayed is null || (_busy && !_navigating))">
+                <button type="button" class="secondary icon-button" data-map-action="fit" aria-label="Fit map" title="Fit map (Home)">
+                    <svg aria-hidden="true"><use href="icons/map-controls.svg#maximize"></use></svg>
+                </button>
+                <button type="button" class="secondary icon-button" data-map-action="zoom-out" aria-label="Zoom out" title="Zoom out (-)">
+                    <svg aria-hidden="true"><use href="icons/map-controls.svg#minus"></use></svg>
+                </button>
+                <input type="range" data-zoom-range min="0" max="1000" step="1" value="0" aria-label="Map zoom" />
+                <label class="zoom-value">
+                    <input type="number" data-zoom-input min="0.01" max="16" step="0.01" value="1" aria-label="Zoom level" title="Zoom level (pixels per tile)" />
+                    <span aria-hidden="true">x</span>
+                </label>
+                <button type="button" class="secondary icon-button" data-map-action="zoom-in" aria-label="Zoom in" title="Zoom in (+)">
+                    <svg aria-hidden="true"><use href="icons/map-controls.svg#plus"></use></svg>
+                </button>
+            </fieldset>
 
             @if (_displayed is { } preview)
             {
@@ -536,8 +547,8 @@
             <canvas @ref="_canvas"
                 tabindex="0" role="img" aria-label="World map" aria-busy="@(_busy ? "true" : "false")"
                 aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - Home"
-                title="Drag to pan; scroll or double-click to zoom; arrow keys to pan; Home to fit"
-                data-generating="@(_busy ? "true" : "false")"></canvas>
+                title="Drag to pan; scroll or pinch to zoom; arrow keys to pan (Shift for faster); Home to fit"
+                data-generating="@(_busy && !_navigating ? "true" : "false")"></canvas>
 
             @if (_hover is { } hover)
             {
@@ -618,10 +629,9 @@
         new("4096x4096", "4096 × 4096 — Extra large", 4096, 4096),
     ];
 
-    private static readonly int[] ZoomLevels = [-2, -1, 1, 2, 4, 8];
-
     private ElementReference _canvas;
     private ElementReference _viewport;
+    private ElementReference _navigationControls;
     private IJSObjectReference? _module;
     private DotNetObjectReference<Home>? _viewportReference;
     private WorldMap? _map;
@@ -636,7 +646,6 @@
     private long _nextFrameId;
     private bool _resizePending;
     private readonly Dictionary<MapView, Func<Task>> _viewActions = [];
-    private readonly Dictionary<int, Func<Task>> _zoomActions = [];
     private readonly Dictionary<WorldLandmark, Func<Task>> _landmarkActions = [];
     private readonly Dictionary<TilePosition, Func<Task>> _lakeOutletActions = [];
     private readonly Dictionary<int, Func<Task>> _landingActions = [];
@@ -675,8 +684,9 @@
     private int _coastalLandingCount = 4;
 
     private MapView _view = MapView.Roads;
-    private int _zoom = -1;
+    private double _zoom = -1;
     private bool _busy;
+    private bool _navigating;
     private bool _disposed;
     private CancellationTokenSource? _generationCancellation;
     private string? _errorMessage;
@@ -701,7 +711,6 @@
     protected override void OnInitialized()
     {
         foreach (MapView view in Enum.GetValues<MapView>()) _viewActions.Add(view, () => SetViewAsync(view));
-        foreach (int zoom in ZoomLevels) _zoomActions.Add(zoom, () => SetZoomAsync(zoom));
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -710,7 +719,7 @@
 
         _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/world-canvas.js");
         _viewportReference = DotNetObjectReference.Create(this);
-        var size = await _module.InvokeAsync<CanvasSize>("attachViewport", _canvas, _viewport, _viewportReference);
+        var size = await _module.InvokeAsync<CanvasSize>("attachViewport", _canvas, _viewport, _viewportReference, _navigationControls);
         _viewportWidth = size.Width;
         _viewportHeight = size.Height;
         await RegenerateAsync();
@@ -740,13 +749,6 @@
         if (_busy || _disposed) return;
         _view = view;
         await RedrawAsync();
-    }
-
-    private async Task SetZoomAsync(int zoom)
-    {
-        if (_busy || _disposed || _displayed is not { } displayed) return;
-        await RedrawAsync(MapViewport.Create(displayed.Map.Width, displayed.Map.Height,
-            _viewportWidth, _viewportHeight, displayed.Frame.CenterX, displayed.Frame.CenterY, zoom));
     }
 
     private ViewportFrame FocusFrame(TilePosition position) => MapViewport.Create(
@@ -840,13 +842,6 @@
         WorldSiteKind.Discovery => "Discovery",
         WorldSiteKind.PublicEvent => "Public event",
         _ => "Dungeon entrance",
-    };
-
-    private static string ZoomLabel(int zoom) => zoom switch
-    {
-        -1 => "Fit",
-        -2 => "Fit ½",
-        _ => $"{zoom}x",
     };
 
     private async Task RegenerateAsync()
@@ -991,10 +986,11 @@
         _busyMessage = "Cancelling...";
     }
 
-    private async Task RedrawAsync(ViewportFrame? requestedFrame = null)
+    private async Task RedrawAsync(ViewportFrame? requestedFrame = null, long navigationId = 0)
     {
         if (_busy || _disposed || _map is null) return;
         _busy = true;
+        _navigating = navigationId > 0;
         _busyMessage = "Drawing...";
         _errorMessage = null;
         _hover = null;
@@ -1003,8 +999,9 @@
             StateHasChanged();
             do
             {
-                await DrawAsync(requestedFrame: requestedFrame);
+                await DrawAsync(requestedFrame: requestedFrame, navigationId: navigationId);
                 requestedFrame = null;
+                navigationId = 0;
             } while (_resizePending && !_disposed);
         }
         catch (Exception exception)
@@ -1021,12 +1018,13 @@
         finally
         {
             _busy = false;
+            _navigating = false;
             if (!_disposed) StateHasChanged();
         }
     }
 
     private async Task DrawAsync(WorldMap? candidate = null, GameplayWorld? candidateGameplay = null,
-        ViewportFrame? requestedFrame = null)
+        ViewportFrame? requestedFrame = null, long navigationId = 0)
     {
         var map = candidate ?? _map;
         var gameplay = candidate is null ? _gameplay : candidateGameplay;
@@ -1055,6 +1053,16 @@
         };
         long requestId = ++_nextFrameId;
         await _module.InvokeVoidAsync("beginFrame", _canvas, requestId);
+        if (_displayed is not { } content || !ReferenceEquals(content.Map, map) ||
+            content.Options != (renderOptions with { Region = content.Options.Region }))
+        {
+            var overviewFrame = MapViewport.Create(map.Width, map.Height, 320, 320, map.Width * 0.5, map.Height * 0.5, -1);
+            var overviewPixels = await Task.Run(() => WorldRenderer.RenderRgba(map, renderOptions with { Region = overviewFrame.Region }));
+            using var overviewStream = new MemoryStream(overviewPixels);
+            using var overviewReference = new DotNetStreamReference(overviewStream, leaveOpen: true);
+            await _module.InvokeVoidAsync("stageOverview", _canvas, overviewReference,
+                overviewFrame.Region.PixelWidth, overviewFrame.Region.PixelHeight, overviewFrame, requestId);
+        }
         var pixels = await Task.Run(() => WorldRenderer.RenderRgba(map, renderOptions));
         long renderMs = started.ElapsedMilliseconds;
         if (_disposed) return;
@@ -1063,7 +1071,7 @@
         using var reference = new DotNetStreamReference(stream, leaveOpen: true);
 
         bool drawn = await _module.InvokeAsync<bool>(
-            "drawWorld", _canvas, reference, region.PixelWidth, region.PixelHeight, frame, requestId);
+            "drawWorld", _canvas, reference, region.PixelWidth, region.PixelHeight, frame, requestId, navigationId);
         if (_disposed) return;
         if (!drawn) throw new InvalidOperationException("The map frame was superseded before it could be displayed.");
 
@@ -1074,26 +1082,15 @@
     }
 
     [JSInvokable]
-    public async Task NavigateViewport(long frameId, string action, double canvasX, double canvasY)
+    public async Task<bool> SetViewport(long frameId, double centerX, double centerY, double zoom, long navigationId)
     {
         if (_busy || _disposed || _displayed is not { } displayed || displayed.Id != frameId ||
-            !double.IsFinite(canvasX) || !double.IsFinite(canvasY)) return;
+            !double.IsFinite(centerX) || !double.IsFinite(centerY) || !double.IsFinite(zoom) ||
+            (zoom <= 0 && zoom != -1) || zoom > MapViewport.MaxZoom || navigationId <= 0) return false;
         var map = displayed.Map;
-        var frame = displayed.Frame;
-        ViewportFrame next;
-        if (action == "pan") next = MapViewport.Pan(map.Width, map.Height, frame, canvasX, canvasY);
-        else if (action == "fit") next = MapViewport.Create(map.Width, map.Height,
-            _viewportWidth, _viewportHeight, frame.CenterX, frame.CenterY, -1);
-        else if (action is "zoom-in" or "zoom-out")
-        {
-            int index = Array.IndexOf(ZoomLevels, frame.Zoom);
-            int zoom = ZoomLevels[Math.Clamp(index + (action == "zoom-in" ? 1 : -1), 0, ZoomLevels.Length - 1)];
-            if (action == "zoom-in" && frame.Zoom < 0)
-                zoom = ZoomLevels.FirstOrDefault(value => value > 0 && value > frame.DisplayScale / frame.Region.Stride, 8);
-            next = MapViewport.ZoomAt(map.Width, map.Height, frame, canvasX, canvasY, zoom);
-        }
-        else return;
-        if (next != frame) await RedrawAsync(next);
+        var next = MapViewport.Create(map.Width, map.Height, _viewportWidth, _viewportHeight, centerX, centerY, zoom);
+        if (next != displayed.Frame) await RedrawAsync(next, navigationId);
+        return !_disposed && _displayed?.Frame == next;
     }
 
     [JSInvokable]
