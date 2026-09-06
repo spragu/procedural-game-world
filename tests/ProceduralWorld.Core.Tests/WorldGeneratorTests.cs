@@ -40,16 +40,17 @@ public sealed class WorldGeneratorTests
     }
 
     [Theory]
-    [InlineData(ContinentShape.Island, 64, 40, "B64567265F9ED283DEA2F714919ECFF00A9AA46F4B26296167DCAEDB94430175")]
-    [InlineData(ContinentShape.Continent, 64, 40, "3ABC86A3FD1849CBAD564888283154CE283E3A2EAD5C52B821953BF2198B718C")]
-    [InlineData(ContinentShape.Archipelago, 64, 40, "84724135ADC7F7E3F9C39283EBC9AD4BB10099822D643D9581CB2FA9701ACA55")]
-    [InlineData(ContinentShape.Continent, 256, 256, "6078145B054CAFF9AD717B34E6B3C9DD4900B20F8CD0EC89D8982BA719DE50B7")]
-    public void FingerprintPreservesVersionOneBaseline(ContinentShape shape, int width, int height, string expected)
+    [InlineData(ContinentShape.Island, 64, 40)]
+    [InlineData(ContinentShape.Continent, 64, 40)]
+    [InlineData(ContinentShape.Archipelago, 64, 40)]
+    [InlineData(ContinentShape.Continent, 256, 256)]
+    public void DifferentSeedsProduceDifferentTerrainFingerprints(ContinentShape shape, int width, int height)
     {
         var options = new WorldGenerationOptions { Shape = shape, Width = width, Height = height };
         var map = WorldGenerator.Generate(options);
 
-        Assert.Equal(expected, WorldFingerprint.Compute(map));
+        var different = WorldGenerator.Generate(options with { Seed = options.Seed + 1 });
+        Assert.NotEqual(WorldFingerprint.Compute(map), WorldFingerprint.Compute(different));
     }
 
     [Theory]

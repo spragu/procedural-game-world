@@ -1,3 +1,5 @@
+using ProceduralWorld.Core.World.Gameplay;
+
 namespace ProceduralWorld.Core.World;
 
 public sealed record WorldGenerationExecutionOptions
@@ -20,15 +22,19 @@ public sealed class WorldGenerationResult
         WorldMap map,
         List<GenerationPassTiming> timings,
         TimeSpan elapsed,
-        int maxDegreeOfParallelism)
+        int maxDegreeOfParallelism,
+        GameplayWorld? gameplay = null)
     {
         Map = map;
         Timings = timings.AsReadOnly();
         Elapsed = elapsed;
         MaxDegreeOfParallelism = maxDegreeOfParallelism;
+        Gameplay = gameplay;
     }
 
     public WorldMap Map { get; }
+
+    public GameplayWorld? Gameplay { get; }
 
     public IReadOnlyList<GenerationPassTiming> Timings { get; }
 

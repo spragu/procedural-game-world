@@ -1,5 +1,6 @@
 using ProceduralWorld.Core.Threading;
 using ProceduralWorld.Core.World;
+using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.Rendering;
 
@@ -10,6 +11,11 @@ public enum MapView
     Elevation,
     Temperature,
     Moisture,
+    Gameplay,
+    Regions,
+    Clearance,
+    Traversal,
+    Reservations,
 }
 
 /// <summary>
@@ -62,6 +68,8 @@ public sealed record RenderOptions
 
     /// <summary>Which slice of the map to draw. Defaults to the whole map at full detail.</summary>
     public RenderRegion? Region { get; init; }
+
+    public GameplayWorld? Gameplay { get; init; }
 }
 
 /// <summary>
@@ -71,6 +79,17 @@ public sealed record RenderOptions
 /// </summary>
 public static class WorldRenderer
 {
+    private static readonly Rgb[] RegionColors =
+    [
+        new(102, 179, 155), new(226, 158, 127), new(120, 169, 219), new(213, 191, 104),
+        new(180, 156, 195), new(166, 195, 111), new(218, 143, 164), new(127, 192, 200),
+        new(191, 181, 156), new(141, 161, 137), new(166, 182, 219), new(202, 167, 113),
+    ];
+
+    public static bool RequiresGameplay(MapView view) => view is MapView.Gameplay or MapView.Regions or MapView.Clearance or MapView.Traversal or MapView.Reservations;
+
+    public static Rgb RegionColor(ushort id) => id == 0 ? new Rgb(65, 72, 75) : RegionColors[(id - 1) % RegionColors.Length];
+
     /// <summary>Number of bytes <see cref="RenderRgba"/> will return for the given options.</summary>
     public static int BufferSize(WorldMap map, RenderOptions? options = null)
     {
@@ -83,6 +102,10 @@ public static class WorldRenderer
     {
         ArgumentNullException.ThrowIfNull(map);
         options ??= new RenderOptions();
+        if (RequiresGameplay(options.View) && options.Gameplay is null)
+            throw new ArgumentException("This view requires a generated gameplay layout.", nameof(options));
+        if (options.Gameplay is { } gameplay && !ReferenceEquals(gameplay.Terrain, map))
+            throw new ArgumentException("Gameplay data belongs to a different world.", nameof(options));
 
         var region = (options.Region ?? new RenderRegion(0, 0, map.Width, map.Height, 1)).Normalise(map);
 
@@ -104,7 +127,8 @@ public static class WorldRenderer
             for (int px = 0; px < pw; px++)
             {
                 int tx = region.X + px * stride;
-                var tile = SampleTile(map, tx, ty, stride, options.View, out int sampleX, out int sampleY);
+                var tile = SampleTile(map, tx, ty, stride, options.View, region.X + region.Width, region.Y + region.Height,
+                    out int sampleX, out int sampleY);
                 var color = ColorOf(map, tile, sampleX, sampleY, stride, sea, options);
 
                 buffer[o] = color.R;
@@ -118,12 +142,28 @@ public static class WorldRenderer
         return buffer;
     }
 
+    public static bool TryPick(WorldMap map, RenderOptions options, int pixelX, int pixelY, out TilePosition position, out WorldTile tile)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(options);
+        var region = (options.Region ?? new RenderRegion(0, 0, map.Width, map.Height, 1)).Normalise(map);
+        position = default;
+        tile = default;
+        if ((uint)pixelX >= (uint)region.PixelWidth || (uint)pixelY >= (uint)region.PixelHeight) return false;
+        tile = SampleTile(map, region.X + pixelX * region.Stride, region.Y + pixelY * region.Stride, region.Stride,
+            options.View, region.X + region.Width, region.Y + region.Height, out int sampleX, out int sampleY);
+        position = new(sampleX, sampleY);
+        return true;
+    }
+
     private static WorldTile SampleTile(
         WorldMap map,
         int x,
         int y,
         int stride,
         MapView view,
+        int limitX,
+        int limitY,
         out int sampleX,
         out int sampleY)
     {
@@ -131,30 +171,43 @@ public static class WorldRenderer
         sampleY = y;
         var tile = map.Clamped(x, y);
 
-        if (view != MapView.Biome || stride <= 1 || tile.Biome == BiomeId.River)
+        if (view is not (MapView.Biome or MapView.Gameplay) || stride <= 1)
             return tile;
 
-        int maxX = Math.Min(map.Width, x + stride);
-        int maxY = Math.Min(map.Height, y + stride);
+        int maxX = Math.Min(limitX, x + stride);
+        int maxY = Math.Min(limitY, y + stride);
+        int priority = FeaturePriority(tile.Biome);
 
         for (int candidateY = y; candidateY < maxY; candidateY++)
         {
             for (int candidateX = x; candidateX < maxX; candidateX++)
             {
                 var candidate = map[candidateX, candidateY];
-                if (candidate.Biome != BiomeId.River) continue;
+                int candidatePriority = FeaturePriority(candidate.Biome);
+                if (candidatePriority <= priority) continue;
 
                 sampleX = candidateX;
                 sampleY = candidateY;
-                return candidate;
+                tile = candidate;
+                priority = candidatePriority;
             }
         }
 
         return tile;
     }
 
+    private static int FeaturePriority(BiomeId biome) => biome switch
+    {
+        BiomeId.RiverBridge => 4,
+        BiomeId.RuinCourt => 3,
+        BiomeId.AncientRoad => 2,
+        BiomeId.River => 1,
+        _ => 0,
+    };
+
     private static Rgb ColorOf(WorldMap map, in WorldTile tile, int x, int y, int stride, float sea, RenderOptions options)
     {
+        if (RequiresGameplay(options.View)) return GameplayColor(tile, x, y, stride, sea, options);
         Rgb color = options.View switch
         {
             MapView.Danger => DangerRamp(tile),
@@ -189,6 +242,57 @@ public static class WorldRenderer
 
         if (options.ShowCoastline && IsCoastEdge(map, x, y, stride))
             color = color.Scale(0.62f);
+
+        return color;
+    }
+
+    private static Rgb GameplayColor(in WorldTile tile, int x, int y, int stride, float sea, RenderOptions options)
+    {
+        var gameplay = options.Gameplay!;
+        var reservation = gameplay.ReservationAt(x, y);
+        var traversal = gameplay.Traversal;
+        ushort region = gameplay.Regions.RegionAt(x, y);
+        var blocked = new Rgb(29, 44, 55);
+        Rgb color;
+
+        if (options.View == MapView.Regions)
+        {
+            color = region == 0 ? BiomeColor(tile, sea).Scale(0.45f) : RegionColor(region);
+            if (region != 0 && (gameplay.Regions.RegionAt(x + stride, y) != region || gameplay.Regions.RegionAt(x, y + stride) != region))
+                color = color.Scale(0.55f);
+        }
+        else if (options.View == MapView.Traversal)
+        {
+            color = !traversal.CanOccupy(x, y) ? blocked : region == 0 ? new Rgb(223, 172, 102) : new Rgb(102, 181, 146);
+        }
+        else if (options.View == MapView.Clearance)
+        {
+            float clearance = traversal.ClearanceAt(x, y);
+            color = clearance < gameplay.Profile.PlayerRadius ? blocked :
+                Rgb.Lerp(new Rgb(220, 131, 100), new Rgb(118, 221, 197), clearance / (gameplay.Profile.ArenaRadius + gameplay.Profile.PlayerRadius));
+        }
+        else if (options.View == MapView.Reservations)
+        {
+            color = (reservation & GameplayReservation.NoSpawn) != 0 ? new Rgb(225, 125, 143) :
+                gameplay.CanSpawnAt(x, y) ? new Rgb(110, 164, 132) : blocked;
+        }
+        else
+        {
+            color = BiomeColor(tile, sea).Scale(0.85f);
+            if ((reservation & GameplayReservation.AlternateRoute) != 0) color = new Rgb(235, 135, 157);
+            if ((reservation & GameplayReservation.PrimaryRoute) != 0) color = new Rgb(231, 198, 119);
+            if ((reservation & GameplayReservation.Arena) != 0) color = new Rgb(86, 205, 210);
+            if (tile.Biome == BiomeId.RiverBridge) color = new Rgb(227, 231, 231);
+        }
+
+        if (options.View is MapView.Gameplay or MapView.Regions)
+        {
+            int markerRadius = Math.Max(2, stride * 3);
+            int entryDistance = Math.Abs(x - gameplay.Entry.X) + Math.Abs(y - gameplay.Entry.Y);
+            int courtDistance = Math.Abs(x - gameplay.Landmark.Center.X) + Math.Abs(y - gameplay.Landmark.Center.Y);
+            if (entryDistance <= markerRadius) return entryDistance >= markerRadius - stride ? new Rgb(20, 57, 44) : new Rgb(44, 241, 177);
+            if (courtDistance <= markerRadius) return courtDistance >= markerRadius - stride ? new Rgb(20, 56, 68) : new Rgb(233, 251, 249);
+        }
 
         return color;
     }

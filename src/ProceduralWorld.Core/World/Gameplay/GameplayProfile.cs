@@ -1,0 +1,62 @@
+namespace ProceduralWorld.Core.World.Gameplay;
+
+public sealed record GameplayProfile
+{
+    public float WorldExtent { get; init; } = 1024f;
+    public float PlayerRadius { get; init; } = 1f;
+    public float MovementSpeed { get; init; } = 6f;
+    public float MinimumRouteWidth { get; init; } = 6f;
+    public float ArenaRadius { get; init; } = 24f;
+    public float ArenaExitWidth { get; init; } = 8f;
+    public float MinimumLandmarkDistance { get; init; } = 80f;
+    public float MaximumStarterDanger { get; init; } = 0.16f;
+    public int RegionCount { get; init; } = 12;
+
+    public WorldScale GetScale(WorldMap map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return GetScale(map.Width, map.Height);
+    }
+
+    internal WorldScale GetScale(int width, int height)
+    {
+        Validate();
+        float tileSize = WorldExtent / Math.Max(width, height);
+        if (tileSize > PlayerRadius * 2f)
+            throw new ArgumentException("Gameplay cells must be no larger than the player diameter. Increase map resolution or reduce world extent.");
+        return new WorldScale(tileSize, width * tileSize, height * tileSize);
+    }
+
+    public void Validate()
+    {
+        Positive(WorldExtent, nameof(WorldExtent));
+        Positive(PlayerRadius, nameof(PlayerRadius));
+        Positive(MovementSpeed, nameof(MovementSpeed));
+        Positive(MinimumRouteWidth, nameof(MinimumRouteWidth));
+        Positive(ArenaRadius, nameof(ArenaRadius));
+        Positive(ArenaExitWidth, nameof(ArenaExitWidth));
+        Positive(MinimumLandmarkDistance, nameof(MinimumLandmarkDistance));
+        if (!float.IsFinite(MaximumStarterDanger) || MaximumStarterDanger is < 0f or > 0.34f)
+            throw new ArgumentOutOfRangeException(nameof(MaximumStarterDanger));
+        if (MinimumRouteWidth < PlayerRadius * 2f || MinimumRouteWidth > WorldExtent)
+            throw new ArgumentOutOfRangeException(nameof(MinimumRouteWidth));
+        if (ArenaExitWidth < MinimumRouteWidth || ArenaExitWidth > ArenaRadius * 2f)
+            throw new ArgumentOutOfRangeException(nameof(ArenaExitWidth));
+        if (ArenaRadius < PlayerRadius || ArenaRadius > WorldExtent / 2f)
+            throw new ArgumentOutOfRangeException(nameof(ArenaRadius));
+        if (MinimumLandmarkDistance > WorldExtent)
+            throw new ArgumentOutOfRangeException(nameof(MinimumLandmarkDistance));
+        if (RegionCount is < 1 or > 64)
+            throw new ArgumentOutOfRangeException(nameof(RegionCount));
+    }
+
+    private static void Positive(float value, string parameterName)
+    {
+        if (!float.IsFinite(value) || value <= 0f)
+            throw new ArgumentOutOfRangeException(parameterName, value, "Value must be positive and finite.");
+    }
+}
+
+public readonly record struct WorldScale(float TileSize, float Width, float Height);
+
+public readonly record struct TilePosition(int X, int Y);

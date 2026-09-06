@@ -160,7 +160,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-.tabs { display: flex; gap: 4px; background: var(--panel); padding: 4px; border-radius: 8px; }
+.tabs { display: flex; flex-wrap: wrap; max-width: 100%; gap: 4px; background: var(--panel); padding: 4px; border-radius: 8px; }
 
 .tabs button {
     flex: none;
@@ -186,7 +186,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
 
 .tooltip {
-    position: absolute;
+    position: fixed;
+    width: min(300px, calc(100vw - 16px));
     pointer-events: none;
     background: rgba(13, 17, 23, 0.96);
     border: 1px solid var(--line);
@@ -196,22 +197,34 @@ canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
     z-index: 20;
 }
 
-.tooltip .name { font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.tooltip .name { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .tooltip .desc { color: var(--muted); font-size: 12px; margin: 5px 0 7px; max-width: 236px; }
 
 .tooltip dl {
     display: grid;
-    grid-template-columns: auto auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
     gap: 2px 14px;
     margin: 0;
     font-size: 12px;
 }
 
 .tooltip dt { color: var(--muted); }
-.tooltip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.tooltip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .status { color: var(--muted); font-size: 12px; }
 .status.error { color: #f1a7a7; }
+
+.quality-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; font-size: 12px; }
+.quality-summary dt { color: var(--muted); }
+.quality-summary dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.region-list { font-size: 12px; margin: 14px 0; }
+.region-list summary { cursor: pointer; margin-bottom: 10px; }
+.region-list .legend-row { margin: 6px 0; }
+.world-summary, .map-key { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12px; }
+.world-summary span, .map-key { color: var(--muted); }
+.world-summary strong { color: var(--text); }
+.map-key span { display: inline-flex; align-items: center; gap: 6px; }
+.map-key i { width: 10px; height: 10px; border: 1px solid var(--line); }
 
 .danger-pill {
     font-size: 11px;

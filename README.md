@@ -22,6 +22,8 @@ WebAssembly with multithreading enabled so large worlds stay interactive.
 - Map sizes from 512×320 up to 4096×4096
 - Per-call generation timings, pass progress, cooperative cancellation, and worker limits
 - Versioned world fingerprints and fixed-seed regression tests
+- Terrain-integrated safe landings, stone crossings, two approach routes, and landmark courts
+- Physical player clearance, contiguous regions, spawn reservations, and gameplay inspection views
 
 ## Layout
 
@@ -98,20 +100,48 @@ benchmark timings are not browser timings. Ctrl+C requests cancellation.
 dotnet test tests/ProceduralWorld.Core.Tests/ProceduralWorld.Core.Tests.csproj -c Release
 ```
 
-The fast suite covers 24 seeds across all three shapes, small/rectangular maps,
+The fast suite covers 24 terrain seeds across all three shapes, small/rectangular maps,
 invalid options, disabled hydrology/danger, explicit field-wise fingerprints,
-serial/parallel equivalence, cancellation, and independent concurrent jobs.
+serial/parallel equivalence, cancellation, independent concurrent jobs, and
+gameplay clearance, construction, routing, regions, spawn exclusions, and picking.
 Tests requiring multiple workers are skipped on single-core environments.
 The [validation workflow](.github/workflows/validate.yml) runs the suite and quick
-benchmark on Windows with .NET 10. Exact baseline hashes currently target native
-Windows x64; native/WASM or cross-platform byte equivalence is not yet a guarantee.
+terrain/gameplay benchmarks on Windows with .NET 10. Version-1 seed layouts are
+not preserved; tests check current-version repeatability and gameplay invariants.
+Native/WASM or cross-platform byte equivalence is not yet a guarantee.
+
+### Gameplay quality
+
+The atlas enables **Construct playable world** by default. Generation now shapes
+terrain around a safe landing, broad road approaches, short river crossings, and
+an open landmark court. The Gameplay, Regions, Clearance, Traversal, and
+Reservations views expose the resulting spatial data.
+
+```powershell
+dotnet run --project src/ProceduralWorld.Bench -c Release -- --gameplay --quick
+dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality
+```
+
+`--gameplay` includes construction and gameplay rendering in timing/allocation
+measurements. `--quality` measures 100 seeds per shape at 512x320 without silently
+rerolling rejected layouts; add `--quick` for ten seeds per shape.
+
+The Windows .NET 10 sweep of seeds 0-99 accepted 100/100 continents,
+100/100 islands, and 92/100 archipelagos. Every accepted world passed final route
+and arena clearance checks and had a river crossing. **Archipelago layout remains
+experimental:** some seeds still fail the route requirements. These are
+generation checks, not combat playtests or a guarantee for other profiles.
+
+See [gameplay generation](docs/gameplay-generation.md) for the API, physical-scale
+contract, measured limits, and the next improvements.
 
 ## Generation API
 
-`WorldGenerator.Generate(options)` remains available and produces the same
-terrain as before. `GenerateDetailed` additionally accepts execution settings,
+`WorldGenerator.Generate(options)` remains available. Add a `GameplayProfile` to
+`WorldGenerationOptions.Gameplay` to include playable-world construction; the
+profile affects terrain and is part of world identity. `GenerateDetailed` also accepts execution settings,
 progress, and cancellation and returns a `WorldGenerationResult` containing the
-map and that call's diagnostics. The atlas and benchmark use this per-call API
+map, optional gameplay metadata, and that call's diagnostics. The atlas and benchmark use this per-call API
 instead of shared `LastTimings` state.
 
 `WorldFingerprint.Compute(map)` hashes the generator version, all generation
@@ -120,9 +150,9 @@ timings, and struct padding, and does not allocate a second map-sized buffer.
 The [generator documentation](docs/generator-parameters.md) includes an example
 and the versioning/cancellation contract.
 
-This is the foundation increment of the gameplay-first overworld work. Connected
-regions, movement clearance, landmarks, and encounter reservations are next;
-this increment deliberately preserves existing terrain output.
+This is the first playable-world slice, not a complete MMO content generator.
+Region-specific landmark families, stronger archipelago route planning, coherent
+drainage, and engine-ready world archives remain future work.
 
 ## Notes
 

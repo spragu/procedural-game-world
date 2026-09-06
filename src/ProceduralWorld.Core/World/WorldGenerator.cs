@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using ProceduralWorld.Core.Noise;
 using ProceduralWorld.Core.Threading;
+using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.World;
 
@@ -32,7 +33,7 @@ namespace ProceduralWorld.Core.World;
 /// </summary>
 public static class WorldGenerator
 {
-    public const int AlgorithmVersion = 1;
+    public const int AlgorithmVersion = 2;
 
     /// <summary>
     /// Per-pass wall-clock timings from the most recent <see cref="Generate"/> call.
@@ -69,19 +70,19 @@ public static class WorldGenerator
         var fields = new Fields(w, h, execution.MaxDegreeOfParallelism, cancellationToken);
         var seedRng = new SplitMix64((ulong)options.Seed * 0x2545F4914F6CDD1DUL + 11UL);
 
-        const int PassCount = 9;
-        var timings = new List<GenerationPassTiming>(PassCount);
+        int passCount = options.Gameplay is null ? 9 : 10;
+        var timings = new List<GenerationPassTiming>(passCount);
 
         void Time(string name, Action pass)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            progress?.Report(new WorldGenerationProgress(name, timings.Count, PassCount));
+            progress?.Report(new WorldGenerationProgress(name, timings.Count, passCount));
             cancellationToken.ThrowIfCancellationRequested();
             long from = clock.ElapsedMilliseconds;
             pass();
             cancellationToken.ThrowIfCancellationRequested();
             timings.Add(new GenerationPassTiming(name, clock.ElapsedMilliseconds - from));
-            progress?.Report(new WorldGenerationProgress(name, timings.Count, PassCount));
+            progress?.Report(new WorldGenerationProgress(name, timings.Count, passCount));
             cancellationToken.ThrowIfCancellationRequested();
         }
 
@@ -100,8 +101,13 @@ public static class WorldGenerator
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
         Time("classify", () => Classify(options, fields, tiles));
 
+        var map = new WorldMap(options, tiles);
+        GameplayWorld? gameplay = null;
+        if (options.Gameplay is { } profile)
+            Time("gameplay", () => gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken));
+
         clock.Stop();
-        return new WorldGenerationResult(new WorldMap(options, tiles), timings, clock.Elapsed, fields.MaxDegreeOfParallelism);
+        return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay);
     }
 
     // ------------------------------------------------------------------ masks
@@ -124,6 +130,8 @@ public static class WorldGenerator
 
         float invW = 1f / (w - 1);
         float invH = 1f / (h - 1);
+        float relativeWidth = w / (float)Math.Max(w, h);
+        float relativeHeight = h / (float)Math.Max(w, h);
 
         // Scratch doubles as the continent mask; it is consumed by BuildElevation
         // and then recycled as a working buffer by later passes.
@@ -160,7 +168,17 @@ public static class WorldGenerator
                 if (o.Shape == ContinentShape.Archipelago)
                 {
                     float blob = islands.Sample01(wx * 1.7f, wy * 1.7f);
-                    m *= SmoothStep(0.34f, 0.62f, blob);
+                    float fragments = SmoothStep(0.34f, 0.62f, blob);
+                    if (o.Gameplay is { } gameplay)
+                    {
+                        float requiredSpan = gameplay.MinimumLandmarkDistance * 2f + gameplay.ArenaRadius * 2f + gameplay.MinimumRouteWidth * 4f;
+                        float reach = Math.Clamp(requiredSpan / gameplay.WorldExtent, 0.22f, 0.6f);
+                        float physicalX = nx * relativeWidth;
+                        float physicalY = ny * relativeHeight;
+                        float expeditionIsland = 1f - SmoothStep(reach * 0.6f, reach, MathF.Sqrt(physicalX * physicalX + physicalY * physicalY));
+                        fragments = Lerp(fragments, 1f, expeditionIsland);
+                    }
+                    m *= fragments;
                 }
 
                 // Hard guarantee: the outer rim is always open ocean, no matter what

@@ -34,6 +34,10 @@ public enum BiomeId : byte
     AshWaste,
     Volcanic,
     Blightlands,
+
+    AncientRoad,
+    RiverBridge,
+    RuinCourt,
 }
 
 /// <summary>
@@ -117,6 +121,9 @@ public static class Biomes
                 BiomeId.AshWaste => new(id, "Ash Waste", "Grey drifts of cinder where nothing takes root.", false, true, DangerTier.Severe),
                 BiomeId.Volcanic => new(id, "Volcanic Wastes", "Cracked basalt bleeding molten light.", false, true, DangerTier.Lethal),
                 BiomeId.Blightlands => new(id, "Blightlands", "The corrupted heart of the world. The air itself is hostile.", false, true, DangerTier.Lethal),
+                BiomeId.AncientRoad => new(id, "Meridian Causeway", "Surviving stonework of the old realm's road network.", false, true, DangerTier.Low),
+                BiomeId.RiverBridge => new(id, "River Crossing", "A broad stone span joining the old riverbanks.", false, true, DangerTier.Low),
+                BiomeId.RuinCourt => new(id, "Meridian Court", "An open court at a surviving landmark of the old realm.", false, true, DangerTier.Moderate),
                 _ => new(id, id.ToString(), string.Empty, false, true, DangerTier.Safe),
             };
         }

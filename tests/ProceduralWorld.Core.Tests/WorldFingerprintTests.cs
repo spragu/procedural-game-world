@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using ProceduralWorld.Core.World;
+using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.Tests;
 
@@ -31,12 +32,13 @@ public sealed class WorldFingerprintTests
         var original = new WorldGenerationOptions { Width = 16, Height = 16 };
         var changed = original with { };
         var property = typeof(WorldGenerationOptions).GetProperty(propertyName)!;
-        object value = property.GetValue(changed)!;
+        object? value = property.GetValue(changed);
         property.SetValue(changed, value switch
         {
             int integer => integer + 1,
             float number => number + 0.005f,
             ContinentShape => ContinentShape.Island,
+            null when property.PropertyType == typeof(GameplayProfile) => new GameplayProfile { WorldExtent = 16f },
             _ => throw new InvalidOperationException($"Missing fingerprint test value for {propertyName}."),
         });
 

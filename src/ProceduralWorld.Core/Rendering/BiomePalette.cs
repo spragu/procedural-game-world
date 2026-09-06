@@ -66,6 +66,9 @@ public static class BiomePalette
                 BiomeId.AshWaste => (new Rgb(58, 54, 56), new Rgb(78, 72, 74), new Rgb(102, 96, 96)),
                 BiomeId.Volcanic => (new Rgb(48, 26, 24), new Rgb(84, 34, 26), new Rgb(150, 58, 28)),
                 BiomeId.Blightlands => (new Rgb(48, 26, 58), new Rgb(72, 36, 82), new Rgb(104, 54, 112)),
+                BiomeId.AncientRoad => (new Rgb(142, 140, 122), new Rgb(174, 171, 151), new Rgb(202, 199, 180)),
+                BiomeId.RiverBridge => (new Rgb(158, 159, 152), new Rgb(195, 196, 184), new Rgb(224, 223, 208)),
+                BiomeId.RuinCourt => (new Rgb(137, 133, 125), new Rgb(177, 172, 159), new Rgb(208, 202, 184)),
                 _ => (new Rgb(120, 120, 120), new Rgb(150, 150, 150), new Rgb(180, 180, 180)),
             };
 

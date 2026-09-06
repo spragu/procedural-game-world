@@ -1,6 +1,7 @@
 @page "/"
 @implements IAsyncDisposable
 @using Microsoft.Extensions.Logging
+@using ProceduralWorld.Core.World.Gameplay
 @inject IJSRuntime JS
 @inject ILogger<Home> Logger
 
@@ -118,6 +119,31 @@
         <div class="divider"></div>
 
         <label class="checkbox">
+            <input type="checkbox" @bind="_buildGameplay" /> Construct playable world
+        </label>
+        @if (_buildGameplay)
+        {
+            <div class="field">
+                <label for="world-extent">World extent <span class="value">units</span></label>
+                <input id="world-extent" type="number" min="32" max="8192" step="32" @bind="_worldExtent" />
+            </div>
+            <div class="field-pair">
+                <div class="field">
+                    <label for="player-radius">Player radius</label>
+                    <input id="player-radius" type="number" min="0.25" max="3" step="0.25" @bind="_playerRadius" />
+                </div>
+                <div class="field">
+                    <label for="arena-radius">Arena radius</label>
+                    <input id="arena-radius" type="number" min="4" max="128" step="2" @bind="_arenaRadius" />
+                </div>
+            </div>
+            <div class="field">
+                <label for="region-count">Regions</label>
+                <input id="region-count" type="number" min="1" max="64" @bind="_regionCount" />
+            </div>
+        }
+
+        <label class="checkbox">
             <input type="checkbox" @bind="_relief" /> Hillshading
         </label>
         <label class="checkbox">
@@ -135,6 +161,31 @@
                 <button class="secondary" @onclick="CancelGeneration" disabled="@cancellation.IsCancellationRequested">Cancel</button>
             }
         </div>
+
+        @if (_gameplay is { } playable)
+        {
+            <div class="divider"></div>
+            <div class="section-title">Playable world</div>
+            <dl class="quality-summary">
+                <dt>Physical size</dt><dd>@playable.Traversal.Scale.Width.ToString("0") x @playable.Traversal.Scale.Height.ToString("0")</dd>
+                <dt>Tile size</dt><dd>@playable.Traversal.Scale.TileSize.ToString("0.##") units</dd>
+                <dt>Connected land</dt><dd>@((100f * playable.Quality.PlayableTiles / playable.Quality.WalkableTiles).ToString("0.0"))%</dd>
+                <dt>Other land areas</dt><dd>@playable.Quality.DisconnectedAreas</dd>
+                <dt>Crossings</dt><dd>@playable.Quality.CrossingCount</dd>
+                <dt>Route clearance</dt><dd>@playable.Quality.MinimumRouteClearance.ToString("0.0") units</dd>
+                <dt>Arena clearance</dt><dd>@playable.Quality.ArenaClearance.ToString("0.0") units</dd>
+            </dl>
+            <details class="region-list">
+                <summary>Regions (@playable.Regions.Regions.Count)</summary>
+                @foreach (var region in playable.Regions.Regions)
+                {
+                    <div class="legend-row">
+                        <span class="swatch" style="background:@WorldRenderer.RegionColor(region.Id).ToHex()"></span>
+                        <span>@region.Name</span>
+                    </div>
+                }
+            </details>
+        }
 
         @if (_biomeShares.Count > 0)
         {
@@ -173,16 +224,16 @@
     <main class="stage">
         <div class="toolbar">
             <div class="tabs">
-                @foreach (var view in Enum.GetValues<MapView>())
+                @foreach (var view in Enum.GetValues<MapView>().Where(view => _gameplay is not null || !WorldRenderer.RequiresGameplay(view)))
                 {
-                    <button class="@(view == _view ? "active" : null)" @onclick="() => SetViewAsync(view)" disabled="@_busy">@view</button>
+                    <button class="@(view == _view ? "active" : null)" @onclick="_viewActions[view]" disabled="@_busy">@view</button>
                 }
             </div>
 
             <div class="tabs">
                 @foreach (var z in ZoomLevels)
                 {
-                    <button class="@(z == _zoom ? "active" : null)" @onclick="() => SetZoomAsync(z)" disabled="@_busy">@ZoomLabel(z)</button>
+                    <button class="@(z == _zoom ? "active" : null)" @onclick="_zoomActions[z]" disabled="@_busy">@ZoomLabel(z)</button>
                 }
             </div>
 
@@ -216,6 +267,51 @@
             </span>
         </div>
 
+        @if (_gameplay is { } world)
+        {
+            <div class="world-summary">
+                <strong>@world.Landmark.Name</strong>
+                <span>Entry @world.Entry.X, @world.Entry.Y</span>
+                <span>Court @world.Landmark.Center.X, @world.Landmark.Center.Y</span>
+                @foreach (var route in world.Routes)
+                {
+                    <span>@route.Name: @route.TravelSeconds.ToString("0") s</span>
+                }
+            </div>
+            @if (_view == MapView.Gameplay)
+            {
+                <div class="map-key">
+                    <span><i style="background:#2cf1b1"></i>Entry</span>
+                    <span><i style="background:#e7c677"></i>Meridian approach</span>
+                    <span><i style="background:#eb879d"></i>Outer approach</span>
+                    <span><i style="background:#56cdd2"></i>Court</span>
+                    <span><i style="background:#e3e7e7"></i>Crossing</span>
+                </div>
+            }
+            else if (_view == MapView.Traversal)
+            {
+                <div class="map-key">
+                    <span><i style="background:#66b592"></i>Connected land</span>
+                    <span><i style="background:#dfac66"></i>Isolated land</span>
+                    <span><i style="background:#1d2c37"></i>Blocked</span>
+                </div>
+            }
+            else if (_view == MapView.Reservations)
+            {
+                <div class="map-key">
+                    <span><i style="background:#e17d8f"></i>No spawning</span>
+                    <span><i style="background:#6ea484"></i>Spawn-eligible land</span>
+                </div>
+            }
+            else if (_view == MapView.Clearance)
+            {
+                <div class="map-key">
+                    <span><i style="background:#dc8364"></i>Player clearance</span>
+                    <span><i style="background:#76ddc5"></i>Arena clearance</span>
+                </div>
+            }
+        }
+
         @if (_errorMessage is not null)
         {
             <div class="status error" role="alert">@_errorMessage</div>
@@ -229,7 +325,7 @@
             @if (_hover is { } hover)
             {
                 var info = Biomes.Get(hover.Biome);
-                <div class="tooltip" style="left:@(_tooltipX)px; top:@(_tooltipY)px">
+                <div class="tooltip" style="left:clamp(8px, @(_tooltipX)px, calc(100vw - 308px)); top:clamp(8px, @(_tooltipY)px, calc(100vh - 360px))">
                     <div class="name">
                         <span class="swatch" style="background:@BiomePalette.HexOf(hover.Biome)"></span>
                         @info.Name
@@ -246,6 +342,14 @@
                         <dt>Moisture</dt><dd>@((hover.Moisture * 100f).ToString("0"))%</dd>
                         <dt>Shore distance</dt><dd>@hover.ShoreDistance.ToString("0") tiles</dd>
                         <dt>Passable</dt><dd>@(info.IsPassable ? "yes" : "no")</dd>
+                        @if (_gameplay is { } inspected)
+                        {
+                            ushort regionId = inspected.Regions.RegionAt(_hoverX, _hoverY);
+                            <dt>Region</dt><dd>@(regionId == 0 ? "Outside connected land" : inspected.Regions.Regions[regionId - 1].Name)</dd>
+                            <dt>Clearance</dt><dd>@inspected.Traversal.ClearanceAt(_hoverX, _hoverY).ToString("0.0") units</dd>
+                            <dt>Player fits</dt><dd>@(inspected.Traversal.CanOccupy(_hoverX, _hoverY) ? "yes" : "no")</dd>
+                            <dt>Spawn eligible</dt><dd>@(inspected.CanSpawnAt(_hoverX, _hoverY) ? "yes" : "no")</dd>
+                        }
                     </dl>
                 </div>
             }
@@ -276,6 +380,10 @@
     private ElementReference _canvas;
     private IJSObjectReference? _module;
     private WorldMap? _map;
+    private GameplayWorld? _gameplay;
+    private RenderOptions? _displayedRenderOptions;
+    private readonly Dictionary<MapView, Func<Task>> _viewActions = [];
+    private readonly Dictionary<int, Func<Task>> _zoomActions = [];
 
     private string _sizePreset = "512x320";
     private int _width = 512;
@@ -298,7 +406,13 @@
     private bool _dangerTint = true;
     private bool _coastline = true;
 
-    private MapView _view = MapView.Biome;
+    private bool _buildGameplay = true;
+    private float _worldExtent = 1024f;
+    private float _playerRadius = 1f;
+    private float _arenaRadius = 24f;
+    private int _regionCount = 12;
+
+    private MapView _view = MapView.Gameplay;
     private int _zoom = -1;
     private bool _busy;
     private bool _disposed;
@@ -312,8 +426,6 @@
 
     // Mapping from canvas pixels back to tile coordinates.
     private int _stride = 1;
-    private int _regionX;
-    private int _regionY;
     private double _displayScale = 1;
 
     private WorldTile? _hover;
@@ -326,7 +438,13 @@
     private List<KeyValuePair<DangerTier, float>> _dangerShares = [];
 
     /// <summary>Rough peak managed footprint, used to warn before a heavy build.</summary>
-    private double _estimatedMb => (long)_width * _height * 32.0 / (1024 * 1024);
+    private double _estimatedMb => (long)_width * _height * (_buildGameplay ? 56.0 : 32.0) / (1024 * 1024);
+
+    protected override void OnInitialized()
+    {
+        foreach (MapView view in Enum.GetValues<MapView>()) _viewActions.Add(view, () => SetViewAsync(view));
+        foreach (int zoom in ZoomLevels) _zoomActions.Add(zoom, () => SetZoomAsync(zoom));
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -399,6 +517,13 @@
             DifficultyCurve = _difficultyCurve,
             DifficultyWarp = _difficultyWarp,
             RiverCount = _rivers,
+            Gameplay = _buildGameplay ? new GameplayProfile
+            {
+                WorldExtent = _worldExtent,
+                PlayerRadius = _playerRadius,
+                ArenaRadius = _arenaRadius,
+                RegionCount = _regionCount,
+            } : null,
         };
 
         using var cancellation = new CancellationTokenSource();
@@ -448,9 +573,10 @@
                 .OrderBy(kv => kv.Key)
                 .ToList();
 
-            await DrawAsync(result.Map);
+            await DrawAsync(result.Map, result.Gameplay);
             if (_disposed) return;
             _map = result.Map;
+            _gameplay = result.Gameplay;
             _generationMs = (long)result.Elapsed.TotalMilliseconds;
             _diagnostics = diagnostics;
             _biomeShares = biomeShares;
@@ -463,6 +589,14 @@
         catch (OutOfMemoryException)
         {
             _errorMessage = "Out of memory. Try a smaller world.";
+        }
+        catch (GameplayGenerationException exception)
+        {
+            _errorMessage = exception.Message;
+        }
+        catch (ArgumentException exception)
+        {
+            _errorMessage = exception.Message;
         }
         catch (Exception exception)
         {
@@ -505,9 +639,10 @@
         }
     }
 
-    private async Task DrawAsync(WorldMap? candidate = null)
+    private async Task DrawAsync(WorldMap? candidate = null, GameplayWorld? candidateGameplay = null)
     {
         var map = candidate ?? _map;
+        var gameplay = candidate is null ? _gameplay : candidateGameplay;
         if (_module is null || map is null || _disposed) return;
 
         // Decide how much of the map each canvas pixel represents. Anything above
@@ -542,14 +677,16 @@
 
         // Same reasoning as generation: rasterising 16.7M tiles parallelises only
         // when it runs off the main thread.
-        var pixels = await Task.Run(() => WorldRenderer.RenderRgba(map, new RenderOptions
+        var renderOptions = new RenderOptions
         {
-            View = _view,
+            View = WorldRenderer.RequiresGameplay(_view) && gameplay is null ? MapView.Biome : _view,
             Relief = _relief ? 1f : 0f,
             ShowDangerTint = _dangerTint,
             ShowCoastline = _coastline,
             Region = region,
-        }));
+            Gameplay = gameplay,
+        };
+        var pixels = await Task.Run(() => WorldRenderer.RenderRgba(map, renderOptions));
         long renderMs = started.ElapsedMilliseconds;
         if (_disposed) return;
 
@@ -561,38 +698,30 @@
 
         _renderMs = renderMs;
         _stride = stride;
-        _regionX = region.X;
-        _regionY = region.Y;
         _displayScale = displayScale;
+        _displayedRenderOptions = renderOptions;
+        _view = renderOptions.View;
     }
 
     private void OnMouseMove(MouseEventArgs e)
     {
-        if (_map is null || _busy) return;
+        if (_map is null || _displayedRenderOptions is null || _busy) return;
 
         // Canvas pixel -> sampled pixel -> tile.
         int px = (int)(e.OffsetX / _displayScale);
         int py = (int)(e.OffsetY / _displayScale);
-        int x = _regionX + px * _stride;
-        int y = _regionY + py * _stride;
-
-        if (!_map.TryGet(x, y, out var tile))
+        if (!WorldRenderer.TryPick(_map, _displayedRenderOptions, px, py, out var position, out var tile))
         {
             _hover = null;
             return;
         }
 
         _hover = tile;
-        _hoverX = x;
-        _hoverY = y;
+        _hoverX = position.X;
+        _hoverY = position.Y;
 
-        // Flip the tooltip to the other side of the cursor near the right/bottom
-        // edge so it never runs off the map.
-        bool flipX = px > _map.Width / (double)_stride * 0.62;
-        bool flipY = py > _map.Height / (double)_stride * 0.68;
-
-        _tooltipX = 10 + e.OffsetX + (flipX ? -276 : 18);
-        _tooltipY = 10 + e.OffsetY + (flipY ? -196 : 14);
+        _tooltipX = e.ClientX + 18;
+        _tooltipY = e.ClientY + 14;
     }
 
     private void OnMouseLeave() => _hover = null;

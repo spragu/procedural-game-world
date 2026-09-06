@@ -1,0 +1,161 @@
+namespace ProceduralWorld.Core.World.Gameplay;
+
+public enum RegionTheme : byte
+{
+    TidalFoundry,
+    GlassBarrens,
+    RootboundArchive,
+    HighlandRemnant,
+}
+
+public sealed record WorldRegion(
+    ushort Id,
+    string Name,
+    RegionTheme Theme,
+    TilePosition Anchor,
+    int TileCount,
+    float AverageDanger,
+    IReadOnlyList<ushort> Neighbors);
+
+public sealed class RegionMap
+{
+    private readonly ushort[] _regions;
+
+    internal RegionMap(TraversalMap traversal, ConnectivityMap connectivity, int playableAreaId, ushort[] regions, List<WorldRegion> definitions)
+    {
+        Traversal = traversal;
+        Connectivity = connectivity;
+        PlayableAreaId = playableAreaId;
+        _regions = regions;
+        Regions = definitions.AsReadOnly();
+    }
+
+    public TraversalMap Traversal { get; }
+    public ConnectivityMap Connectivity { get; }
+    public int PlayableAreaId { get; }
+    public IReadOnlyList<WorldRegion> Regions { get; }
+    public ushort RegionAt(int x, int y) => Traversal.Terrain.InBounds(x, y) ? _regions[y * Traversal.Terrain.Width + x] : (ushort)0;
+    internal ReadOnlySpan<ushort> Labels => _regions;
+}
+
+public static class RegionPlanner
+{
+    public static RegionMap Build(TraversalMap traversal, TilePosition entry, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(traversal);
+        var connectivity = ConnectivityMap.Build(traversal, traversal.Profile.PlayerRadius, cancellationToken);
+        int playableArea = connectivity.AreaAt(entry.X, entry.Y);
+        if (playableArea == 0) throw new ArgumentException("Entry must have player clearance.", nameof(entry));
+
+        var terrain = traversal.Terrain;
+        int width = terrain.Width;
+        var anchors = new List<int> { terrain.Index(entry.X, entry.Y) };
+        int minimumSpacing = Math.Max(2, (int)(traversal.Profile.ArenaRadius / traversal.Scale.TileSize));
+        while (anchors.Count < traversal.Profile.RegionCount)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int best = -1;
+            long bestDistance = (long)minimumSpacing * minimumSpacing;
+            foreach (int candidate in CandidateGrid.Indices(width, terrain.Height, 4096, cancellationToken))
+            {
+                if (connectivity.Labels[candidate] != playableArea) continue;
+                long nearest = long.MaxValue;
+                foreach (int anchor in anchors)
+                {
+                    long deltaX = candidate % width - anchor % width;
+                    long deltaY = candidate / width - anchor / width;
+                    nearest = Math.Min(nearest, deltaX * deltaX + deltaY * deltaY);
+                }
+                if (nearest <= bestDistance) continue;
+                bestDistance = nearest;
+                best = candidate;
+            }
+            if (best < 0) break;
+            anchors.Add(best);
+        }
+
+        var labels = new ushort[terrain.TileCount];
+        var frontier = new Queue<int>();
+        for (int region = 0; region < anchors.Count; region++)
+        {
+            labels[anchors[region]] = (ushort)(region + 1);
+            frontier.Enqueue(anchors[region]);
+        }
+        int visited = 0;
+        while (frontier.TryDequeue(out int current))
+        {
+            if ((visited++ & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+            int column = current % width;
+            int row = current / width;
+            Grow(column - 1, row);
+            Grow(column + 1, row);
+            Grow(column, row - 1);
+            Grow(column, row + 1);
+
+            void Grow(int nextX, int nextY)
+            {
+                if (connectivity.AreaAt(nextX, nextY) != playableArea) return;
+                int next = nextY * width + nextX;
+                if (labels[next] != 0) return;
+                labels[next] = labels[current];
+                frontier.Enqueue(next);
+            }
+        }
+
+        var counts = new int[anchors.Count + 1];
+        var dangerTotals = new double[counts.Length];
+        var themeCounts = new int[counts.Length, 4];
+        var neighbors = new SortedSet<ushort>[counts.Length];
+        for (int region = 0; region < counts.Length; region++) neighbors[region] = [];
+        for (int index = 0; index < labels.Length; index++)
+        {
+            if (index % width == 0) cancellationToken.ThrowIfCancellationRequested();
+            ushort region = labels[index];
+            if (region == 0) continue;
+            counts[region]++;
+            var tile = terrain.Tiles[index];
+            dangerTotals[region] += tile.Danger;
+            themeCounts[region, (int)ThemeOf(tile, traversal.Scale.TileSize)]++;
+            if (index % width + 1 < width) AddNeighbor(labels[index + 1]);
+            if (index + width < labels.Length) AddNeighbor(labels[index + width]);
+
+            void AddNeighbor(ushort adjacent)
+            {
+                if (adjacent == 0 || adjacent == region) return;
+                neighbors[region].Add(adjacent);
+                neighbors[adjacent].Add(region);
+            }
+        }
+
+        var regions = new List<WorldRegion>();
+        for (ushort region = 1; region < counts.Length; region++)
+        {
+            int theme = 0;
+            for (int candidate = 1; candidate < 4; candidate++)
+                if (themeCounts[region, candidate] > themeCounts[region, theme]) theme = candidate;
+            var identity = (RegionTheme)theme;
+            int anchor = anchors[region - 1];
+            regions.Add(new WorldRegion(region, $"{ThemeName(identity)} {region:00}", identity,
+                new(anchor % width, anchor / width), counts[region], (float)(dangerTotals[region] / counts[region]),
+                Array.AsReadOnly(neighbors[region].ToArray())));
+        }
+
+        return new RegionMap(traversal, connectivity, playableArea, labels, regions);
+    }
+
+    internal static RegionTheme ThemeOf(WorldTile tile, float tileSize)
+    {
+        if (tile.ShoreDistance * tileSize < 32f) return RegionTheme.TidalFoundry;
+        if (tile.Temperature < 0.3f || tile.Biome is BiomeId.RockyMountain or BiomeId.SnowPeak or BiomeId.AlpineMeadow)
+            return RegionTheme.HighlandRemnant;
+        return tile.Moisture < 0.4f ? RegionTheme.GlassBarrens : RegionTheme.RootboundArchive;
+    }
+
+    public static string ThemeName(RegionTheme theme) => theme switch
+    {
+        RegionTheme.TidalFoundry => "Tidal Foundry",
+        RegionTheme.GlassBarrens => "Glass Barrens",
+        RegionTheme.RootboundArchive => "Rootbound Archive",
+        _ => "Highland Remnant",
+    };
+}

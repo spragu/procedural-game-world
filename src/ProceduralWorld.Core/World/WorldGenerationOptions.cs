@@ -1,3 +1,5 @@
+using ProceduralWorld.Core.World.Gameplay;
+
 namespace ProceduralWorld.Core.World;
 
 /// <summary>
@@ -29,6 +31,8 @@ public sealed record WorldGenerationOptions
     public int Height { get; init; } = 320;
 
     public ContinentShape Shape { get; init; } = ContinentShape.Continent;
+
+    public GameplayProfile? Gameplay { get; init; }
 
     /// <summary>
     /// Normalised distance from each map edge reserved as guaranteed open ocean.
@@ -129,6 +133,8 @@ public sealed record WorldGenerationOptions
 
         if (DifficultyWarp is < 0f or > 1f)
             throw new ArgumentOutOfRangeException(nameof(DifficultyWarp), DifficultyWarp, "Difficulty warp must be within [0, 1].");
+
+        Gameplay?.GetScale(Width, Height);
     }
 
     private static void RequireFinite(float value, string parameterName)

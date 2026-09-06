@@ -1,6 +1,6 @@
 # World generator parameters
 
-`WorldGenerationOptions` is the complete input to `WorldGenerator.Generate`.
+`WorldGenerationOptions`, including its optional `Gameplay` profile, is the complete input to `WorldGenerator.Generate`.
 Within a supported generator version and runtime, the same options produce the same tile data. Rendering
 options such as hillshading, danger tint, coastline outlines, view mode, and zoom do
 not change the generated world.
@@ -45,7 +45,8 @@ Console.WriteLine($"Generator {world.GeneratorVersion}: {fingerprint}");
 - Execution settings do not change the world recipe. A worker limit must be positive
   and is capped to available processors; small maps remain serial. The result reports
   the effective upper limit, not a promise that every pass uses that many workers.
-- Progress reports the start and completion of each of nine passes. Pass counts are
+- Progress reports the start and completion of each of nine terrain passes, plus
+  a tenth `gameplay` pass when a profile is supplied. Pass counts are
   not a wall-clock percentage. `Progress<T>` dispatches callbacks through the captured
   synchronization context, so consumers should ignore callbacks from finished jobs.
 - `CancellationTokenSource.Cancel()` requests cancellation. Checks occur before
@@ -63,13 +64,14 @@ Console.WriteLine($"Generator {world.GeneratorVersion}: {fingerprint}");
   successful calls to the original `Generate` method.
 
 `WorldGenerator.AlgorithmVersion` and `WorldMap.GeneratorVersion` currently equal
-`1`. Intentional terrain-output changes require an algorithm-version change and
-review of the baseline fixtures. A version identifies behavior; it does not retain
-old generator implementations automatically.
+`2`. Version 1 layouts are intentionally not preserved. Intentional terrain-output
+changes require an algorithm-version change and review of repeatability and quality
+tests. A version identifies behavior; it does not retain old generator implementations.
 
-`WorldFingerprint.FormatVersion` is independently versioned and currently `1`.
+`WorldFingerprint.FormatVersion` is independently versioned and currently `2`.
 Its SHA-256 input contains a binary header with the format version, generator
-version, and every generation option, followed by row-major tile data. Each tile
+version, and every generation option, including the presence of gameplay, its
+layout version and all physical/profile settings, followed by row-major tile data. Each tile
 is encoded as biome, temperature, moisture, river flow, and danger bytes, followed
 by little-endian elevation, shore distance, and slope unsigned 16-bit values.
 This is 11 serialized bytes per tile, rather than the in-memory 12-byte struct
@@ -77,7 +79,7 @@ with padding. Hashing uses a small reusable block buffer and excludes diagnostic
 thread count, timestamps, and rendering choices. It is an identity/checking format,
 not yet a world archive or network protocol.
 
-Fixed baselines are currently verified on native Windows x64 with .NET 10.
+Current-version repeatability is verified on native Windows x64 with .NET 10.
 Do not assume native, other-platform, and WebAssembly regeneration are byte-identical
 until their fingerprints have been compared for the supported runtime versions.
 
@@ -102,6 +104,14 @@ later systems.
 8. **Danger** builds a warped coast-to-interior difficulty field.
 9. **Biome classification** combines elevation, coast distance, slope, climate,
    freshwater, danger, and `TransitionSoftness`.
+10. **Gameplay construction**, when requested, builds river crossings, selects a
+  broad coastal landing and a reachable court, routes two separate approaches,
+  reshapes their surfaces, reserves spawning exclusions, refreshes final slopes,
+  labels connected regions, and validates the finished layout before publishing it.
+
+The gameplay profile also affects the archipelago mask: expedition land is reserved
+in physical proportions to support the requested travel distance and arena size.
+See [gameplay generation](gameplay-generation.md) for the profile and validation rules.
 
 ## Range conventions
 

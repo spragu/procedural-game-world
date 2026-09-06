@@ -2,25 +2,30 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using ProceduralWorld.Core.Rendering;
 using ProceduralWorld.Core.World;
+using ProceduralWorld.Core.World.Gameplay;
 
-if (args.Any(argument => argument is not ("--quick" or "--help")))
+if (args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
 {
-    Console.Error.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--help]");
+    Console.Error.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest] [--help]");
     return 1;
 }
 
 if (args.Contains("--help"))
 {
-    Console.WriteLine("Usage: ProceduralWorld.Bench [--quick]");
+    Console.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest]");
     Console.WriteLine("Default: four map sizes, three fixed seeds, three measured runs after warm-up.");
     Console.WriteLine("--quick: 512x320, two fixed seeds, two measured runs after warm-up.");
+    Console.WriteLine("--gameplay: include terrain construction, routes, regions, and gameplay rendering.");
+    Console.WriteLine("--quality: measure accepted/rejected gameplay layouts for 100 seeds per shape at 512x320; --quick uses 10 seeds.");
+    Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
     return 0;
 }
 
 bool quick = args.Contains("--quick");
+bool gameplay = args.Contains("--gameplay");
 int repetitions = quick ? 2 : 3;
 int[] seeds = quick ? [1337, 42] : [1337, 42, 8128];
-int[][] sizes = quick ? [[512, 320]] :
+int[][] sizes = args.Contains("--largest") ? [[4096, 4096]] : quick ? [[512, 320]] :
 [
     [512, 320],
     [1024, 1024],
@@ -35,6 +40,16 @@ Console.CancelKeyPress += (_, eventArgs) =>
     cancellation.Cancel();
 };
 
+if (args.Contains("--quality"))
+{
+    try { return QualitySweep(quick ? 10 : 100, cancellation.Token); }
+    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+    {
+        Console.Error.WriteLine("Quality sweep cancelled.");
+        return 130;
+    }
+}
+
 Console.WriteLine($"{RuntimeInformation.FrameworkDescription}; {RuntimeInformation.OSArchitecture}; cores: {Environment.ProcessorCount}");
 Console.WriteLine($"Generator v{WorldGenerator.AlgorithmVersion}; fingerprint v{WorldFingerprint.FormatVersion}; median of {repetitions} runs after one warm-up per size.");
 Console.WriteLine("Allocated MiB = total managed allocation during generation, including workers; not peak or retained memory.");
@@ -45,7 +60,7 @@ try
 {
     foreach (var size in sizes)
     {
-        var options = new WorldGenerationOptions { Width = size[0], Height = size[1] };
+        var options = new WorldGenerationOptions { Width = size[0], Height = size[1], Gameplay = gameplay ? new GameplayProfile() : null };
         Measure(options, cancellation.Token);
 
         foreach (int seed in seeds)
@@ -67,6 +82,10 @@ try
             Console.WriteLine("  Pass medians: " + string.Join(", ", samples[0].Timings.Select(timing =>
                 $"{timing.Pass} {Median(samples.Select(sample => (double)sample.Timings.Single(pass => pass.Pass == timing.Pass).Milliseconds)):F1} ms")));
             Console.WriteLine($"  SHA-256: {samples[0].Fingerprint}");
+            if (samples[0].Quality is { } quality)
+                Console.WriteLine($"  Gameplay: {quality.RegionCount} regions, {quality.CrossingCount} crossings; " +
+                    $"connected {100.0 * quality.PlayableTiles / quality.WalkableTiles:F1}% of walkable land; " +
+                    $"route clearance {quality.MinimumRouteClearance:F1}, arena clearance {quality.ArenaClearance:F1} world units.");
         }
     }
 }
@@ -93,13 +112,52 @@ static BenchmarkSample Measure(WorldGenerationOptions options, CancellationToken
     var pixels = WorldRenderer.RenderRgba(result.Map, new RenderOptions
     {
         Region = RenderRegion.Overview(result.Map),
+        View = result.Gameplay is null ? MapView.Biome : MapView.Gameplay,
+        Gameplay = result.Gameplay,
     });
     clock.Stop();
 
     string fingerprint = WorldFingerprint.Compute(result.Map, cancellationToken);
     GC.KeepAlive(pixels);
     return new BenchmarkSample(result.Elapsed.TotalMilliseconds, clock.Elapsed.TotalMilliseconds,
-        allocated, result.MaxDegreeOfParallelism, result.Timings, fingerprint);
+        allocated, result.MaxDegreeOfParallelism, result.Timings, fingerprint, result.Gameplay?.Quality);
+}
+
+static int QualitySweep(int seedCount, CancellationToken cancellationToken)
+{
+    Console.WriteLine($"Gameplay layout v{GameplayWorld.LayoutVersion}; generator v{WorldGenerator.AlgorithmVersion}; " +
+        $"default profile at 512x320; seeds 0..{seedCount - 1}.");
+    Console.WriteLine("Rejected seeds are reported, never silently replaced. Connected share is measured over walkable land.");
+    foreach (ContinentShape shape in Enum.GetValues<ContinentShape>())
+    {
+        var accepted = new List<GameplayQualityReport>();
+        var failures = new List<(int Seed, string Reason)>();
+        for (int seed = 0; seed < seedCount; seed++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions
+                {
+                    Seed = seed, Shape = shape, Gameplay = new GameplayProfile(),
+                }, cancellationToken: cancellationToken);
+                accepted.Add(result.Gameplay!.Quality);
+            }
+            catch (GameplayGenerationException exception)
+            {
+                failures.Add((seed, exception.Message));
+            }
+        }
+        Console.WriteLine($"{shape}: accepted {accepted.Count}/{seedCount} ({100.0 * accepted.Count / seedCount:F1}%); rejected {failures.Count}.");
+        if (accepted.Count > 0)
+            Console.WriteLine($"  Connected land median {Median(accepted.Select(report => 100.0 * report.PlayableTiles / report.WalkableTiles)):F1}%; " +
+                $"minimum route clearance {accepted.Min(report => report.MinimumRouteClearance):F1}; " +
+                $"minimum arena clearance {accepted.Min(report => report.ArenaClearance):F1}; " +
+                $"worlds with crossings {accepted.Count(report => report.CrossingCount > 0)}/{accepted.Count}.");
+        foreach (var failure in failures.Take(5)) Console.WriteLine($"  Rejected seed {failure.Seed}: {failure.Reason}");
+        if (failures.Count > 5) Console.WriteLine($"  Additional rejected seeds: {string.Join(", ", failures.Skip(5).Select(failure => failure.Seed))}");
+    }
+    return 0;
 }
 
 static double Median(IEnumerable<double> values)
@@ -115,4 +173,5 @@ sealed record BenchmarkSample(
     long AllocatedBytes,
     int Workers,
     IReadOnlyList<GenerationPassTiming> Timings,
-    string Fingerprint);
+    string Fingerprint,
+    GameplayQualityReport? Quality);

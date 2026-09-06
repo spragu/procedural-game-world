@@ -1,11 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
+using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.World;
 
 public static class WorldFingerprint
 {
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
 
     public static string Compute(WorldMap map, CancellationToken cancellationToken = default)
     {
@@ -37,6 +38,20 @@ public static class WorldFingerprint
             writer.Write(options.DifficultyStrength);
             writer.Write(options.DifficultyCurve);
             writer.Write(options.DifficultyWarp);
+            writer.Write(options.Gameplay is not null);
+            if (options.Gameplay is { } gameplay)
+            {
+                writer.Write(GameplayWorld.LayoutVersion);
+                writer.Write(gameplay.WorldExtent);
+                writer.Write(gameplay.PlayerRadius);
+                writer.Write(gameplay.MovementSpeed);
+                writer.Write(gameplay.MinimumRouteWidth);
+                writer.Write(gameplay.ArenaRadius);
+                writer.Write(gameplay.ArenaExitWidth);
+                writer.Write(gameplay.MinimumLandmarkDistance);
+                writer.Write(gameplay.MaximumStarterDanger);
+                writer.Write(gameplay.RegionCount);
+            }
         }
 
         hash.AppendData(header.GetBuffer().AsSpan(0, (int)header.Length));
