@@ -1,0 +1,74 @@
+using System.Security.Cryptography;
+using ProceduralWorld.Core.World;
+using ProceduralWorld.Core.World.Gameplay;
+using ProceduralWorld.Core.World.Hydrology;
+
+namespace ProceduralWorld.Core.Archive;
+
+public sealed class WorldArchivePackage
+{
+    private readonly Dictionary<(int X, int Y), WorldArchiveChunk> _chunks;
+
+    public WorldArchiveManifest Manifest { get; }
+    public WorldMap Map { get; }
+    public GameplayWorld? Gameplay { get; }
+    public WorldHydrology? Hydrology { get; }
+
+    public IReadOnlyDictionary<(int X, int Y), WorldArchiveChunk> Chunks => _chunks;
+
+    public WorldArchivePackage(
+        WorldArchiveManifest manifest,
+        WorldMap map,
+        GameplayWorld? gameplay,
+        WorldHydrology? hydrology,
+        Dictionary<(int X, int Y), WorldArchiveChunk> chunks)
+    {
+        Manifest = manifest ?? throw new ArgumentNullException(nameof(manifest));
+        Map = map ?? throw new ArgumentNullException(nameof(map));
+        Gameplay = gameplay;
+        Hydrology = hydrology;
+        _chunks = chunks ?? throw new ArgumentNullException(nameof(chunks));
+    }
+
+    public WorldArchiveChunk? GetChunk(int chunkX, int chunkY) =>
+        _chunks.TryGetValue((chunkX, chunkY), out var chunk) ? chunk : null;
+
+    public WorldGenerationResult ToGenerationResult() => new(
+        Map,
+        [],
+        TimeSpan.Zero,
+        Environment.ProcessorCount,
+        Gameplay,
+        Hydrology);
+
+    public bool VerifyIntegrity(out string? error)
+    {
+        string currentFingerprint = WorldFingerprint.Compute(Map);
+        if (!string.Equals(currentFingerprint, Manifest.Fingerprint, StringComparison.OrdinalIgnoreCase))
+        {
+            error = $"Fingerprint mismatch: expected '{Manifest.Fingerprint}', computed '{currentFingerprint}'.";
+            return false;
+        }
+
+        if (Map.Width != Manifest.Dimensions.Width || Map.Height != Manifest.Dimensions.Height)
+        {
+            error = $"Dimension mismatch: map is {Map.Width}x{Map.Height}, manifest says {Manifest.Dimensions.Width}x{Manifest.Dimensions.Height}.";
+            return false;
+        }
+
+        if (Manifest.Layers.HasGameplay && Gameplay is null)
+        {
+            error = "Manifest indicates gameplay layer, but gameplay world is null.";
+            return false;
+        }
+
+        if (Manifest.Layers.HasHydrology && Hydrology is null)
+        {
+            error = "Manifest indicates hydrology layer, but hydrology is null.";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+}

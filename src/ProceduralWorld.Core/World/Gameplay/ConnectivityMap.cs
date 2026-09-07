@@ -8,7 +8,7 @@ public sealed class ConnectivityMap
     private readonly int _width;
     private readonly int _height;
 
-    private ConnectivityMap(TraversalMap traversal, int[] labels, List<ConnectedArea> areas)
+    internal ConnectivityMap(TraversalMap traversal, int[] labels, List<ConnectedArea> areas)
     {
         _width = traversal.Terrain.Width;
         _height = traversal.Terrain.Height;

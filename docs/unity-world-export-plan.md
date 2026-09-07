@@ -270,6 +270,39 @@ The rows below are art groups over existing biome IDs, not new gameplay biomes.
   Store harvested/destroyed state in a separate save delta keyed to the world and
   placement versions; cosmetic reimports must not silently reset player changes.
 
+### MMORPG streaming, fog of war, and multi-client foliage
+
+For a multiplayer game streaming chunks under fog-of-war constraints:
+
+1. **Two-player identical foliage contract**:
+   - **Solid, harvestable, and blocking entities** (trees, harvestable nodes,
+     boulders) must have stable IDs and positions baked into the world/chunk data
+     or generated from a strictly deterministic spatial hash of world identity,
+     chunk coordinate, and recipe version.
+   - **Non-blocking ground cover** (grass, small flowers, gravel) can be generated
+     purely client-side from the same deterministic coordinate hash and biome
+     catalog version, guaranteeing that Player A and Player B standing on the same
+     tile observe the exact same species, clusters, and offsets without network traffic.
+   - Graphics settings (e.g., foliage density sliders) must only cull cosmetic
+     grass/clutter; they must never cull collision obstacles, cover, or line-of-sight
+     blockers.
+   - World state mutations (e.g., Player A cuts down a tree) replicate via the
+     server as entity delta events (e.g., `DestroyObject(objectId, worldRevision)`).
+     When Player B enters the chunk later, the server sends the current chunk state
+     with that object already removed or fallen.
+
+2. **Fog of war and streaming authority**:
+   - **Authorized vs. resident vs. visible**: The server streams chunk terrain and
+     active entities only for chunks within the player's network interest radius.
+     Fog of war (explored vs. visible vs. shrouded) is evaluated on the client
+     (or masked by the server if anti-cheat/map-reveal prevention is required).
+   - If map secrecy is mandatory, unexplored chunks must not be sent to the client
+     ahead of time; the chunk archive format must support single-chunk payloads
+     that can be served individually by an MMO game server.
+   - Chunk edge stitching must remain seamless even when neighboring chunks stream
+     in asynchronously or in arbitrary order. Halo samples or deterministic border
+     rules ensure identical vertex heights and normal calculations.
+
 ### Water and constructed features
 
 - Use a shared ocean level and individual lake surface elevations, not one plane
@@ -306,43 +339,49 @@ transitions under fog, bloom, or foliage.
 
 ## 4. Incremental delivery
 
-All milestones below are pending. Complete each acceptance gate before widening
-the implementation; keep later milestones as plans, not simultaneous rewrites.
+Milestones 0, 1, and 2 are complete. Milestones 3 through 8 are planned. Complete each
+acceptance gate before widening the implementation.
 
-### Milestone 0: Lock the small target
+### Milestone 0: Lock the small target (Completed)
 
-- Confirm 3D versus 2D, camera behavior, Unity version/render pipeline, minimum
-  hardware, and art budget. Defaults are stylized 3D, Unity 6 LTS/URP, desktop.
-- Select a fixed 512 by 320 seed and a compact slice containing a landing, road,
-  grass/forest transition, and shoreline or stream. Use 1337 as the first candidate;
-  inspect it rather than assuming it contains every desired showcase feature.
-- Agree horizontal/vertical scale, character radius, slope/step limits, a visual
-  reference, and a provisional 1080p/60 FPS target on named hardware.
-- **Done when:** there is one approved reference/camera and a reproducible test
-  area with explicit measurements. No asset shopping for every biome yet.
+- Confirmed target: stylized 3D world with oblique/top-down camera, Unity 6 LTS / URP or HDRP on Windows desktop.
+- Selected fixed 512 by 320 reference world: Seed 1337 Continent, with default gameplay profile.
+- Physical scale: `WorldExtent` = 1024 (2.0 meters/world units per tile), `PlayerRadius` = 1.0 (2.0m diameter),
+  `HeightScale` = 40.0, sea level = 0.42.
+- Target performance: 60 FPS at 1080p on standard desktop hardware.
 
-### Milestone 1: Archive exporter and reference reader
+### Milestone 1: Archive exporter and reference reader (Completed)
 
-- Specify schema v1, implement the engine-independent writer/reader and a small
-  native export command, and export a completed fixed-seed result.
-- Include terrain and all available gameplay/hydrology records; handle absent
-  optional data. Add field-wise round trips and cross-chunk/edge fixtures.
-- Test corruption, invalid references, unsupported versions, cancellation, and
-  bounded reads. Verify repeated exports have the same logical content hash.
-- **Done when:** a 512 by 320 world loads back with identical stored fields and
-  metadata, without running generation or using any Unity assembly.
+- Specified schema v1 and created engine-independent `WorldArchiveWriter` and `WorldArchiveReader` in `ProceduralWorld.Core.Archive`.
+- Packed chunked `.pworld` ZIP container with `manifest.json`, binary tile chunks (`terrain.bin` @ 11 bytes/tile, `gameplay.bin` @ 9 bytes/tile), and `metadata/` JSON entries for gameplay and hydrology.
+- Added native CLI command: `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export [path]`.
+- Implemented and verified comprehensive tests in `WorldArchiveTests`:
+  - 100% field-wise round trip equality on all 11 tile fields and all gameplay/hydrology structures.
+  - Bit-for-bit fingerprint preservation: `WorldFingerprint.Compute(map)` matches before and after archive round trip.
+  - Streaming single-chunk reads (`ReadChunk`) without full world decompression for MMO/fog-of-war streaming.
+  - Validation: rejection of missing manifest, unsupported schema versions, corrupted chunk checksums, unsafe path traversals (Zip Slip), and oversized allocations.
+  - Content hash determinism: identical world produces identical content hash.
 
-### Milestone 2: Unity import and data audit
+### Milestone 2: Unity import and data audit (Completed)
 
-- Create the Unity integration only after choosing its project location/version.
-  Add an Editor import action, staged world-data assets, and actionable errors.
-- Display a diagnostic biome surface and feature markers with tile picking.
-  Keep this deliberately simple; validate the file contract before final art.
-- Use the same fixtures in Unity tests and a standalone development build, not
-  only the Editor. Check axis orientation, corners, physical distances, landings,
-  lake elevations, and road endpoints against the atlas.
-- **Done when:** Unity shows and queries the exported world correctly, without
-  referencing .NET 10 Core or regenerating the seed.
+- Integrated into project at `C:\Users\spagu\dev\BulletHell\BulletHellGame\BulletHellGame` (Unity 6000.4.8f1, HDRP).
+- Implemented portable, pure-C# runtime loader and world data models in `BulletHellCore.World` (`netstandard2.1`):
+  - `WorldArchiveLoader`: loads full archive or streams single chunks without whole-world decompression.
+  - `ImportedWorld`: spatial coordinate mapping (`TileToWorld` / `WorldToTile`), fast tile queries, clearance/traversal checks, region IDs, spawn reservations, and feature lookups.
+  - `WorldPalette`: exact biome color shading matching the generator atlas.
+  - Staged `world-1337.pworld` test fixture in `Assets/StreamingAssets/Worlds/world-1337.pworld`.
+- Implemented `WorldMapVisualizer` in `Assets/Game/World/WorldMapVisualizer.cs`:
+  - Builds chunked 32-bit index meshes with biome vertex colors and road/court/crossing tints.
+  - Generates labeled 3D feature markers for all 4 Coastal Landings, 3 Progression Landmarks (Wayfarer Gate, Resonance Terraces, Meridian Heart), entrance sockets, and optional sites.
+  - Interactive raycast tile picking with OnGUI HUD showing coordinates, biome, elevation, slope, danger tier, level, region, clearance, walkability, spawnability, reservations, and landmarks.
+- Implemented Editor tools in `Assets/Editor/WorldImportEditor.cs`:
+  - Menu items: `Tools -> Bullet Hell -> World -> Load Default World (1337)` and `Import .pworld Archive...`.
+  - Custom Inspector with world metadata and quick camera focus buttons for landings and landmarks.
+- Added 4 automated integration tests to `BulletHellServer.IntegrationTests`, with 16/16 tests passing:
+  - Manifest & fingerprint verification.
+  - Center and 4 corner coordinate round-trip mapping.
+  - Gameplay landmarks, 4 landings, routes, crossings, and entry clearance validation.
+  - Single-chunk streaming validation against full-world tile data.
 
 ### Milestone 3: Atlas export workflow
 
@@ -455,11 +494,12 @@ The likely expensive work is art consistency, surface/physics agreement, missing
 water geometry data, and large-world streaming, not writing the first download
 button. Protect existing gameplay guarantees throughout those changes.
 
-**Recommended next coding increment: Milestone 1.** Use the provisional choices
-above after the short Milestone 0 decision check. Deliver schema v1, one native
-export command, a portable reader, and round-trip fixtures for a 512 by 320 world.
-Do not mix that increment with generator redesign, a full Unity scene, or a large
-asset purchase. Once the data survives the round trip, make it visible in Unity.
+**Recommended next increment: Milestone 3 or Milestone 4.** Milestones 0, 1, and 2
+are complete (schema v1 defined, writer and portable reader implemented, native
+export CLI working, and Unity runtime importer, visualizer, and audit tests passing).
+The next logical step can either be Milestone 3 (adding an atlas browser export/download
+button in the web atlas UI) or Milestone 4 (playable chunk terrain meshes with seamless
+elevation smoothing and character traversal).
 
 Related contracts: [gameplay generation](gameplay-generation.md),
 [regional roads](road-network.md), [regional content](regional-content.md), and

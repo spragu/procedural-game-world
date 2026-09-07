@@ -1,0 +1,372 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ProceduralWorld.Core.Archive;
+using ProceduralWorld.Core.World;
+using ProceduralWorld.Core.World.Gameplay;
+using Xunit;
+
+namespace ProceduralWorld.Core.Tests;
+
+public sealed class WorldArchiveTests
+{
+    private static readonly JsonSerializerOptions TestJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    [Fact]
+    public void FullWorldRoundTripPreservesAllFieldsAndMetadataAndMatchesFingerprint()
+    {
+        var options = new WorldGenerationOptions
+        {
+            Seed = 1337,
+            Width = 512,
+            Height = 320,
+            Gameplay = new GameplayProfile
+            {
+                WorldExtent = 1024f,
+                CoastalLandingCount = 4,
+            },
+        };
+
+        var original = WorldGenerator.GenerateDetailed(options);
+        string originalFingerprint = WorldFingerprint.Compute(original.Map);
+
+        using var memoryStream = new MemoryStream();
+        WorldArchiveWriter.Write(original, memoryStream, new WorldArchiveExportOptions
+        {
+            ChunkSize = 128,
+            HeightScale = 40f,
+        });
+
+        memoryStream.Position = 0;
+        var package = WorldArchiveReader.Read(memoryStream, new WorldArchiveReadOptions
+        {
+            ValidateChecksums = true,
+            LoadAllChunks = true,
+        });
+
+        Assert.True(package.VerifyIntegrity(out string? error), error);
+
+        // 1. Manifest checks
+        Assert.Equal(WorldArchiveManifest.CurrentSchemaVersion, package.Manifest.SchemaVersion);
+        Assert.Equal(options.Width, package.Manifest.Dimensions.Width);
+        Assert.Equal(options.Height, package.Manifest.Dimensions.Height);
+        Assert.Equal(4, package.Manifest.Dimensions.ChunksX);
+        Assert.Equal(3, package.Manifest.Dimensions.ChunksY);
+        Assert.Equal(12, package.Manifest.Chunks.Count);
+        Assert.True(package.Manifest.Layers.HasTerrain);
+        Assert.True(package.Manifest.Layers.HasGameplay);
+        Assert.True(package.Manifest.Layers.HasHydrology);
+
+        // 2. Fingerprint check
+        string restoredFingerprint = WorldFingerprint.Compute(package.Map);
+        Assert.Equal(originalFingerprint, restoredFingerprint);
+        Assert.Equal(originalFingerprint, package.Manifest.Fingerprint);
+
+        // 3. Tile-by-tile equality
+        var origTiles = original.Map.Tiles;
+        var restTiles = package.Map.Tiles;
+        Assert.Equal(origTiles.Length, restTiles.Length);
+
+        Span<byte> origBuf = stackalloc byte[WorldTile.CanonicalSize];
+        Span<byte> restBuf = stackalloc byte[WorldTile.CanonicalSize];
+        for (int i = 0; i < origTiles.Length; i++)
+        {
+            origTiles[i].WriteCanonical(origBuf);
+            restTiles[i].WriteCanonical(restBuf);
+            Assert.True(origBuf.SequenceEqual(restBuf), $"Tile mismatch at index {i}");
+        }
+
+        // 4. Gameplay equality
+        Assert.NotNull(package.Gameplay);
+        var origGp = original.Gameplay!;
+        var restGp = package.Gameplay!;
+
+        Assert.Equal(origGp.Entry, restGp.Entry);
+        Assert.Equal(origGp.Landmarks.Count, restGp.Landmarks.Count);
+        Assert.Equal(origGp.Routes.Count, restGp.Routes.Count);
+        Assert.Equal(origGp.Crossings.Count, restGp.Crossings.Count);
+        Assert.Equal(origGp.Landings.Count, restGp.Landings.Count);
+        Assert.Equal(origGp.Sites.Count, restGp.Sites.Count);
+        Assert.Equal(origGp.Encounters.Count, restGp.Encounters.Count);
+        Assert.Equal(origGp.Regions.Regions.Count, restGp.Regions.Regions.Count);
+
+        // Test reservations & traversal at strategic points
+        Assert.Equal(origGp.CanPlayerSpawnAt(origGp.Entry.X, origGp.Entry.Y), restGp.CanPlayerSpawnAt(restGp.Entry.X, restGp.Entry.Y));
+        for (int y = 0; y < options.Height; y += 32)
+        {
+            for (int x = 0; x < options.Width; x += 32)
+            {
+                Assert.Equal(origGp.ReservationAt(x, y), restGp.ReservationAt(x, y));
+                Assert.Equal(origGp.CanSpawnAt(x, y), restGp.CanSpawnAt(x, y));
+                Assert.Equal(origGp.Traversal.ClearanceAt(x, y), restGp.Traversal.ClearanceAt(x, y));
+                Assert.Equal(origGp.Regions.RegionAt(x, y), restGp.Regions.RegionAt(x, y));
+            }
+        }
+
+        // 5. Hydrology equality
+        Assert.NotNull(package.Hydrology);
+        var origHydro = original.Hydrology!;
+        var restHydro = package.Hydrology!;
+
+        Assert.Equal(origHydro.OceanTiles, restHydro.OceanTiles);
+        Assert.Equal(origHydro.RiverTiles, restHydro.RiverTiles);
+        Assert.Equal(origHydro.LakeTiles, restHydro.LakeTiles);
+        Assert.Equal(origHydro.Lakes.Count, restHydro.Lakes.Count);
+        Assert.Equal(origHydro.Headwaters.Count, restHydro.Headwaters.Count);
+        Assert.Equal(origHydro.Confluences.Count, restHydro.Confluences.Count);
+    }
+
+    [Fact]
+    public void TerrainOnlyWorldRoundTripPreservesMapAndOmitsGameplay()
+    {
+        var options = new WorldGenerationOptions
+        {
+            Seed = 42,
+            Width = 128,
+            Height = 128,
+            Gameplay = null,
+        };
+
+        var original = WorldGenerator.GenerateDetailed(options);
+        string originalFingerprint = WorldFingerprint.Compute(original.Map);
+
+        using var memoryStream = new MemoryStream();
+        WorldArchiveWriter.Write(original, memoryStream, new WorldArchiveExportOptions
+        {
+            ChunkSize = 64,
+        });
+
+        memoryStream.Position = 0;
+        var package = WorldArchiveReader.Read(memoryStream);
+
+        Assert.True(package.VerifyIntegrity(out _));
+        Assert.False(package.Manifest.Layers.HasGameplay);
+        Assert.Null(package.Gameplay);
+        Assert.Equal(originalFingerprint, WorldFingerprint.Compute(package.Map));
+    }
+
+    [Fact]
+    public void DisabledHydrologyWorldRoundTripOmitsHydrology()
+    {
+        var options = new WorldGenerationOptions
+        {
+            Seed = 99,
+            Width = 128,
+            Height = 128,
+            RiverCount = 0,
+            Gameplay = null,
+        };
+
+        var original = WorldGenerator.GenerateDetailed(options);
+        using var memoryStream = new MemoryStream();
+        WorldArchiveWriter.Write(original, memoryStream, new WorldArchiveExportOptions
+        {
+            ChunkSize = 64,
+        });
+
+        memoryStream.Position = 0;
+        var package = WorldArchiveReader.Read(memoryStream);
+
+        Assert.False(package.Manifest.Layers.HasHydrology);
+        Assert.Null(package.Hydrology);
+    }
+
+    [Fact]
+    public void ReadChunkIndependentlyStreamsSingleChunkWithoutFullDecode()
+    {
+        var options = new WorldGenerationOptions
+        {
+            Seed = 1337,
+            Width = 256,
+            Height = 256,
+            Gameplay = null,
+        };
+
+        var original = WorldGenerator.GenerateDetailed(options);
+
+        using var memoryStream = new MemoryStream();
+        WorldArchiveWriter.Write(original, memoryStream, new WorldArchiveExportOptions
+        {
+            ChunkSize = 64,
+        });
+
+        memoryStream.Position = 0;
+        using var zip = new ZipArchive(memoryStream, ZipArchiveMode.Read);
+
+        var manifestEntry = zip.GetEntry("manifest.json")!;
+        WorldArchiveManifest manifest;
+        using (var stream = manifestEntry.Open())
+        {
+            manifest = JsonSerializer.Deserialize<WorldArchiveManifest>(stream, TestJsonOptions)!;
+        }
+
+        // Read single chunk (1, 2)
+        var chunk = WorldArchiveReader.ReadChunk(zip, manifest, 1, 2, validateChecksum: true);
+
+        Assert.Equal(1, chunk.IndexX);
+        Assert.Equal(2, chunk.IndexY);
+        Assert.Equal(64, chunk.TileX);
+        Assert.Equal(128, chunk.TileY);
+        Assert.Equal(64, chunk.Width);
+        Assert.Equal(64, chunk.Height);
+
+        // Verify tile sample in this chunk matches world map
+        var chunkTile = chunk.GetTile(10, 15);
+        var worldTile = original.Map[64 + 10, 128 + 15];
+
+        Span<byte> bufA = stackalloc byte[WorldTile.CanonicalSize];
+        Span<byte> bufB = stackalloc byte[WorldTile.CanonicalSize];
+        chunkTile.WriteCanonical(bufA);
+        worldTile.WriteCanonical(bufB);
+        Assert.True(bufA.SequenceEqual(bufB));
+    }
+
+    [Fact]
+    public void ExportDeterminismSameWorldProducesSameContentHash()
+    {
+        var options = new WorldGenerationOptions
+        {
+            Seed = 1337,
+            Width = 512,
+            Height = 320,
+            Gameplay = new GameplayProfile(),
+        };
+
+        var world = WorldGenerator.GenerateDetailed(options);
+
+        using var stream1 = new MemoryStream();
+        WorldArchiveWriter.Write(world, stream1, new WorldArchiveExportOptions { ChunkSize = 128 });
+        stream1.Position = 0;
+        var package1 = WorldArchiveReader.Read(stream1);
+
+        using var stream2 = new MemoryStream();
+        WorldArchiveWriter.Write(world, stream2, new WorldArchiveExportOptions { ChunkSize = 128 });
+        stream2.Position = 0;
+        var package2 = WorldArchiveReader.Read(stream2);
+
+        Assert.Equal(package1.Manifest.ContentHash, package2.Manifest.ContentHash);
+    }
+
+    [Fact]
+    public void ReaderRejectsMissingManifest()
+    {
+        using var memoryStream = new MemoryStream();
+        using (var zip = new ZipArchive(memoryStream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var entry = zip.CreateEntry("dummy.txt");
+            using var writer = new StreamWriter(entry.Open());
+            writer.Write("hello");
+        }
+
+        memoryStream.Position = 0;
+        Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(memoryStream));
+    }
+
+    [Fact]
+    public void ReaderRejectsNewerSchemaVersion()
+    {
+        var options = new WorldGenerationOptions { Width = 64, Height = 64, Gameplay = null };
+        var world = WorldGenerator.GenerateDetailed(options);
+
+        using var memoryStream = new MemoryStream();
+        WorldArchiveWriter.Write(world, memoryStream, new WorldArchiveExportOptions { ChunkSize = 64 });
+
+        // Modify manifest in-place to schema version 99
+        memoryStream.Position = 0;
+        using (var zip = new ZipArchive(memoryStream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var manifestEntry = zip.GetEntry("manifest.json")!;
+            WorldArchiveManifest manifest;
+            using (var stream = manifestEntry.Open())
+            {
+                manifest = JsonSerializer.Deserialize<WorldArchiveManifest>(stream, TestJsonOptions)!;
+            }
+
+            manifest.SchemaVersion = 99;
+            manifestEntry.Delete();
+
+            var newEntry = zip.CreateEntry("manifest.json");
+            using (var stream = newEntry.Open())
+            {
+                JsonSerializer.Serialize(stream, manifest, TestJsonOptions);
+            }
+        }
+
+        memoryStream.Position = 0;
+        Assert.Throws<NotSupportedException>(() => WorldArchiveReader.Read(memoryStream));
+    }
+
+    [Fact]
+    public void ReaderRejectsCorruptedChunkChecksum()
+    {
+        var options = new WorldGenerationOptions { Width = 64, Height = 64, Gameplay = null };
+        var world = WorldGenerator.GenerateDetailed(options);
+
+        using var memoryStream = new MemoryStream();
+        WorldArchiveWriter.Write(world, memoryStream, new WorldArchiveExportOptions { ChunkSize = 64 });
+
+        // Tamper with chunk 0000_0000/terrain.bin
+        memoryStream.Position = 0;
+        using (var zip = new ZipArchive(memoryStream, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var chunkEntry = zip.GetEntry("chunks/0000_0000/terrain.bin")!;
+            byte[] bytes = new byte[chunkEntry.Length];
+            using (var stream = chunkEntry.Open())
+            {
+                stream.ReadExactly(bytes);
+            }
+
+            bytes[0] ^= 0xFF; // flip bits
+            chunkEntry.Delete();
+
+            var tamperedEntry = zip.CreateEntry("chunks/0000_0000/terrain.bin");
+            using (var stream = tamperedEntry.Open())
+            {
+                stream.Write(bytes);
+            }
+        }
+
+        memoryStream.Position = 0;
+        Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(memoryStream, new WorldArchiveReadOptions { ValidateChecksums = true }));
+    }
+
+    [Fact]
+    public void ReaderRejectsUnsafePathTraversal()
+    {
+        var manifest = new WorldArchiveManifest
+        {
+            SchemaVersion = 1,
+            Dimensions = new WorldArchiveDimensions { Width = 64, Height = 64, ChunkSize = 64, ChunksX = 1, ChunksY = 1 },
+            Chunks =
+            [
+                new WorldArchiveChunkInfo
+                {
+                    IndexX = 0,
+                    IndexY = 0,
+                    Width = 64,
+                    Height = 64,
+                    TerrainEntry = "../../unsafe_path/terrain.bin",
+                }
+            ],
+        };
+
+        using var memoryStream = new MemoryStream();
+        using (var zip = new ZipArchive(memoryStream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var manifestEntry = zip.CreateEntry("manifest.json");
+            using var stream = manifestEntry.Open();
+            JsonSerializer.Serialize(stream, manifest, TestJsonOptions);
+        }
+
+        memoryStream.Position = 0;
+        Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(memoryStream));
+    }
+}
+

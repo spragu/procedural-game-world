@@ -1,24 +1,28 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using ProceduralWorld.Core.Archive;
 using ProceduralWorld.Core.Rendering;
 using ProceduralWorld.Core.World;
 using ProceduralWorld.Core.World.Gameplay;
 using ProceduralWorld.Core.World.Hydrology;
 
-if (args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
+bool isExport = args.Contains("--export");
+if (!isExport && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
 {
-    Console.Error.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest] [--help]");
+    Console.Error.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest] [--export <path>] [--help]");
     return 1;
 }
 
 if (args.Contains("--help"))
 {
-    Console.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest]");
+    Console.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest] [--export [path]]");
     Console.WriteLine("Default: four map sizes, three fixed seeds, three measured runs after warm-up.");
     Console.WriteLine("--quick: 512x320, two fixed seeds, two measured runs after warm-up.");
     Console.WriteLine("--gameplay: include terrain construction, routes, regions, and gameplay rendering.");
     Console.WriteLine("--quality: measure accepted/rejected gameplay layouts for 100 seeds per shape at 512x320; --quick uses 10 seeds.");
     Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
+    Console.WriteLine("--export [path]: export a generated world to a .pworld archive file (default: world.pworld).");
+    Console.WriteLine("  Export options: --seed <int>, --size <WxH>, --shape <Shape>, --chunk <int>, --height-scale <float>, --no-gameplay, --no-hydro.");
     return 0;
 }
 
@@ -40,6 +44,16 @@ Console.CancelKeyPress += (_, eventArgs) =>
     eventArgs.Cancel = true;
     cancellation.Cancel();
 };
+
+if (isExport)
+{
+    try { return ExportWorld(args, cancellation.Token); }
+    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+    {
+        Console.Error.WriteLine("Export cancelled.");
+        return 130;
+    }
+}
 
 if (args.Contains("--quality"))
 {
@@ -191,6 +205,92 @@ static double Median(IEnumerable<double> values)
     var sorted = values.Order().ToArray();
     int middle = sorted.Length / 2;
     return sorted.Length % 2 == 0 ? (sorted[middle - 1] + sorted[middle]) / 2.0 : sorted[middle];
+}
+
+static int ExportWorld(string[] args, CancellationToken cancellationToken)
+{
+    string exportPath = "world.pworld";
+    int exportIndex = Array.IndexOf(args, "--export");
+    if (exportIndex >= 0 && exportIndex + 1 < args.Length && !args[exportIndex + 1].StartsWith("--", StringComparison.Ordinal))
+        exportPath = args[exportIndex + 1];
+
+    int seed = 1337;
+    int seedIndex = Array.IndexOf(args, "--seed");
+    if (seedIndex >= 0 && seedIndex + 1 < args.Length && int.TryParse(args[seedIndex + 1], out int parsedSeed))
+        seed = parsedSeed;
+
+    int width = 512;
+    int height = 320;
+    int sizeIndex = Array.IndexOf(args, "--size");
+    if (sizeIndex >= 0 && sizeIndex + 1 < args.Length)
+    {
+        string[] parts = args[sizeIndex + 1].Split('x', 'X');
+        if (parts.Length == 2 && int.TryParse(parts[0], out int w) && int.TryParse(parts[1], out int h))
+        {
+            width = w;
+            height = h;
+        }
+    }
+
+    var shape = ContinentShape.Continent;
+    int shapeIndex = Array.IndexOf(args, "--shape");
+    if (shapeIndex >= 0 && shapeIndex + 1 < args.Length && Enum.TryParse<ContinentShape>(args[shapeIndex + 1], true, out var parsedShape))
+        shape = parsedShape;
+
+    int chunkSize = 128;
+    int chunkIndex = Array.IndexOf(args, "--chunk");
+    if (chunkIndex >= 0 && chunkIndex + 1 < args.Length && int.TryParse(args[chunkIndex + 1], out int parsedChunk))
+        chunkSize = parsedChunk;
+
+    float heightScale = 40f;
+    int hsIndex = Array.IndexOf(args, "--height-scale");
+    if (hsIndex >= 0 && hsIndex + 1 < args.Length && float.TryParse(args[hsIndex + 1], out float parsedHs))
+        heightScale = parsedHs;
+
+    bool includeGameplay = !args.Contains("--no-gameplay");
+    bool includeHydro = !args.Contains("--no-hydro");
+
+    var options = new WorldGenerationOptions
+    {
+        Seed = seed,
+        Width = width,
+        Height = height,
+        Shape = shape,
+        RiverCount = includeHydro ? 42 : 0,
+        Gameplay = includeGameplay ? new GameplayProfile() : null,
+    };
+
+    Console.WriteLine($"Generating world (seed {seed}, {shape}, {width}x{height})...");
+    var stopwatch = Stopwatch.StartNew();
+    var result = WorldGenerator.GenerateDetailed(options, cancellationToken: cancellationToken);
+    stopwatch.Stop();
+    Console.WriteLine($"Generation finished in {stopwatch.ElapsedMilliseconds} ms.");
+
+    Console.WriteLine($"Writing archive to '{exportPath}' (chunk size {chunkSize}, height scale {heightScale})...");
+    var exportOptions = new WorldArchiveExportOptions
+    {
+        ChunkSize = chunkSize,
+        HeightScale = heightScale,
+        IncludeGameplay = includeGameplay,
+        IncludeHydrology = includeHydro,
+    };
+
+    WorldArchiveWriter.WriteToFile(result, exportPath, exportOptions, cancellationToken);
+    var fileInfo = new FileInfo(exportPath);
+    Console.WriteLine($"Archive written successfully: {fileInfo.Length / 1024.0:F1} KB ({fileInfo.FullName})");
+
+    var package = WorldArchiveReader.ReadFromFile(exportPath, cancellationToken: cancellationToken);
+    if (!package.VerifyIntegrity(out string? error))
+    {
+        Console.Error.WriteLine($"Verification failed: {error}");
+        return 1;
+    }
+
+    Console.WriteLine("Verification: PASS");
+    Console.WriteLine($"Fingerprint: {package.Manifest.Fingerprint}");
+    Console.WriteLine($"ContentHash: {package.Manifest.ContentHash}");
+    Console.WriteLine($"Chunks: {package.Manifest.Chunks.Count} ({package.Manifest.Dimensions.ChunksX}x{package.Manifest.Dimensions.ChunksY})");
+    return 0;
 }
 
 sealed record BenchmarkSample(

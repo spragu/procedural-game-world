@@ -1,0 +1,276 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ProceduralWorld.Core.World;
+using ProceduralWorld.Core.World.Gameplay;
+using ProceduralWorld.Core.World.Hydrology;
+
+namespace ProceduralWorld.Core.Archive;
+
+public static class WorldArchiveWriter
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static void WriteToFile(
+        WorldGenerationResult result,
+        string filePath,
+        WorldArchiveExportOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        string? directory = Path.GetDirectoryName(filePath);
+        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+            Directory.CreateDirectory(directory);
+
+        using var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None);
+        Write(result, fileStream, options, cancellationToken);
+    }
+
+    public static void Write(
+        WorldGenerationResult result,
+        Stream outputStream,
+        WorldArchiveExportOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(outputStream);
+        options ??= new WorldArchiveExportOptions();
+        options.Validate();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var map = result.Map;
+        var gameplay = options.IncludeGameplay ? result.Gameplay : null;
+        var hydrology = options.IncludeHydrology ? result.Hydrology : null;
+
+        int width = map.Width;
+        int height = map.Height;
+        int chunkSize = options.ChunkSize;
+        int chunksX = (width + chunkSize - 1) / chunkSize;
+        int chunksY = (height + chunkSize - 1) / chunkSize;
+
+        float extent = gameplay?.Profile.WorldExtent ?? 1024f;
+        float tileSize = extent / Math.Max(width, height);
+
+        var manifest = new WorldArchiveManifest
+        {
+            SchemaVersion = WorldArchiveManifest.CurrentSchemaVersion,
+            ExporterVersion = WorldArchiveManifest.CurrentExporterVersion,
+            GeneratorVersion = map.GeneratorVersion,
+            GameplayLayoutVersion = gameplay is not null ? GameplayWorld.LayoutVersion : null,
+            FingerprintFormatVersion = WorldFingerprint.FormatVersion,
+            Fingerprint = WorldFingerprint.Compute(map, cancellationToken),
+            Dimensions = new WorldArchiveDimensions
+            {
+                Width = width,
+                Height = height,
+                WorldExtent = extent,
+                TileSize = tileSize,
+                HeightScale = options.HeightScale,
+                SeaLevel = map.Options.SeaLevel,
+                ChunkSize = chunkSize,
+                ChunksX = chunksX,
+                ChunksY = chunksY,
+            },
+            Layers = new WorldArchiveLayers
+            {
+                HasTerrain = true,
+                HasGameplay = gameplay is not null,
+                HasHydrology = hydrology is not null,
+            },
+            Options = map.Options,
+        };
+
+        using var zip = new ZipArchive(outputStream, ZipArchiveMode.Create, leaveOpen: true);
+        using var hashAggregator = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        // Chunks
+        for (int cy = 0; cy < chunksY; cy++)
+        {
+            for (int cx = 0; cx < chunksX; cx++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int tileX = cx * chunkSize;
+                int tileY = cy * chunkSize;
+                int chunkW = Math.Min(chunkSize, width - tileX);
+                int chunkH = Math.Min(chunkSize, height - tileY);
+
+                // 1. Terrain chunk
+                string terrainEntryPath = $"chunks/{cx:D4}_{cy:D4}/terrain.bin";
+                byte[] terrainBytes = EncodeTerrainChunk(map, tileX, tileY, chunkW, chunkH);
+                string terrainSha = ComputeSha256(terrainBytes);
+                hashAggregator.AppendData(Encoding.UTF8.GetBytes(terrainSha));
+
+                var terrainEntry = zip.CreateEntry(terrainEntryPath, options.CompressionLevel);
+                using (var entryStream = terrainEntry.Open())
+                {
+                    entryStream.Write(terrainBytes);
+                }
+
+                // 2. Gameplay chunk (if present)
+                string? gameplayEntryPath = null;
+                long? gameplayBytesLength = null;
+                string? gameplaySha = null;
+
+                if (gameplay is not null)
+                {
+                    gameplayEntryPath = $"chunks/{cx:D4}_{cy:D4}/gameplay.bin";
+                    byte[] gameplayBytes = EncodeGameplayChunk(gameplay, tileX, tileY, chunkW, chunkH, width);
+                    gameplayBytesLength = gameplayBytes.Length;
+                    gameplaySha = ComputeSha256(gameplayBytes);
+                    hashAggregator.AppendData(Encoding.UTF8.GetBytes(gameplaySha));
+
+                    var gameplayEntry = zip.CreateEntry(gameplayEntryPath, options.CompressionLevel);
+                    using (var entryStream = gameplayEntry.Open())
+                    {
+                        entryStream.Write(gameplayBytes);
+                    }
+                }
+
+                manifest.Chunks.Add(new WorldArchiveChunkInfo
+                {
+                    IndexX = cx,
+                    IndexY = cy,
+                    TileX = tileX,
+                    TileY = tileY,
+                    Width = chunkW,
+                    Height = chunkH,
+                    TerrainEntry = terrainEntryPath,
+                    TerrainBytes = terrainBytes.Length,
+                    TerrainSha256 = terrainSha,
+                    GameplayEntry = gameplayEntryPath,
+                    GameplayBytes = gameplayBytesLength,
+                    GameplaySha256 = gameplaySha,
+                });
+            }
+        }
+
+        // Gameplay metadata
+        if (gameplay is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var gameplayDto = new GameplayMetadataDto
+            {
+                PlayableAreaId = gameplay.Regions.PlayableAreaId,
+                Entry = gameplay.Entry,
+                Landmark = gameplay.Landmark,
+                Landmarks = gameplay.Landmarks.ToList(),
+                Routes = gameplay.Routes.ToList(),
+                Crossings = gameplay.Crossings.ToList(),
+                Landings = gameplay.Landings.ToList(),
+                RoadNetwork = gameplay.RoadNetwork,
+                Regions = gameplay.Regions.Regions.ToList(),
+                ConnectedAreas = gameplay.Regions.Connectivity.Areas.ToList(),
+                Sites = gameplay.Sites.ToList(),
+                Encounters = gameplay.Encounters.ToList(),
+                Quality = gameplay.Quality,
+            };
+
+            byte[] gameplayMetaBytes = JsonSerializer.SerializeToUtf8Bytes(gameplayDto, JsonOptions);
+            hashAggregator.AppendData(gameplayMetaBytes);
+
+            var metaEntry = zip.CreateEntry("metadata/gameplay.json", options.CompressionLevel);
+            using var metaStream = metaEntry.Open();
+            metaStream.Write(gameplayMetaBytes);
+        }
+
+        // Hydrology metadata
+        if (hydrology is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            byte[] hydroBytes = JsonSerializer.SerializeToUtf8Bytes(hydrology, JsonOptions);
+            hashAggregator.AppendData(hydroBytes);
+
+            var hydroEntry = zip.CreateEntry("metadata/hydrology.json", options.CompressionLevel);
+            using var hydroStream = hydroEntry.Open();
+            hydroStream.Write(hydroBytes);
+        }
+
+        // Finalize content hash and manifest
+        manifest.ContentHash = Convert.ToHexString(hashAggregator.GetHashAndReset());
+
+        var manifestEntry = zip.CreateEntry("manifest.json", options.CompressionLevel);
+        using (var manifestStream = manifestEntry.Open())
+        {
+            JsonSerializer.Serialize(manifestStream, manifest, JsonOptions);
+        }
+    }
+
+    private static byte[] EncodeTerrainChunk(WorldMap map, int tileX, int tileY, int width, int height)
+    {
+        byte[] buffer = new byte[width * height * WorldTile.CanonicalSize];
+        int offset = 0;
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                var tile = map[tileX + x, tileY + y];
+                tile.WriteCanonical(buffer.AsSpan(offset, WorldTile.CanonicalSize));
+                offset += WorldTile.CanonicalSize;
+            }
+        }
+        return buffer;
+    }
+
+    private const int GameplayTileSize = 9;
+
+    private static byte[] EncodeGameplayChunk(GameplayWorld gameplay, int tileX, int tileY, int width, int height, int mapWidth)
+    {
+        byte[] buffer = new byte[width * height * GameplayTileSize];
+        int offset = 0;
+        var clearance = gameplay.Traversal.ClearanceSteps;
+        var regions = gameplay.Regions.Labels;
+        var reservations = gameplay.Reservations;
+        var connectivity = gameplay.Regions.Connectivity;
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                int mapIndex = (tileY + y) * mapWidth + (tileX + x);
+                ushort clear = clearance[mapIndex];
+                int area = connectivity.AreaAt(tileX + x, tileY + y);
+                ushort reg = regions[mapIndex];
+                byte res = reservations[mapIndex];
+
+                BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(offset, 2), clear);
+                BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(offset + 2, 4), area);
+                BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(offset + 6, 2), reg);
+                buffer[offset + 8] = res;
+                offset += GameplayTileSize;
+            }
+        }
+        return buffer;
+    }
+
+    private static string ComputeSha256(byte[] data)
+    {
+        Span<byte> hash = stackalloc byte[32];
+        SHA256.HashData(data, hash);
+        return Convert.ToHexString(hash);
+    }
+}
+
+public sealed class GameplayMetadataDto
+{
+    public int PlayableAreaId { get; set; }
+    public TilePosition Entry { get; set; }
+    public WorldLandmark Landmark { get; set; } = null!;
+    public List<WorldLandmark> Landmarks { get; set; } = [];
+    public List<WorldRoute> Routes { get; set; } = [];
+    public List<WorldCrossing> Crossings { get; set; } = [];
+    public List<WorldLanding> Landings { get; set; } = [];
+    public WorldRoadNetwork? RoadNetwork { get; set; }
+    public List<WorldRegion> Regions { get; set; } = [];
+    public List<ConnectedArea> ConnectedAreas { get; set; } = [];
+    public List<WorldSite> Sites { get; set; } = [];
+    public List<WorldEncounter> Encounters { get; set; } = [];
+    public GameplayQualityReport Quality { get; set; } = null!;
+}
