@@ -226,6 +226,10 @@ instances. See [regional content](docs/regional-content.md) for placement rules,
 encounter metadata, and measured density. Runtime encounters, authored building
 assets, and engine-ready world archives remain future work.
 
+The [Unity export and visual production plan](docs/unity-world-export-plan.md)
+breaks map archives, Unity import, biome rendering, and environment polish into
+incremental milestones. It is a proposed roadmap, not an implemented integration.
+
 ## Watersheds
 
 Drainage now follows a deterministic Priority-Flood surface, with catchment area
