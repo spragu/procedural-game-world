@@ -502,9 +502,12 @@ What the two projects agree on: movement rules, sight limits, the archive format
     landings, and legacy flags and speeds outside the table matched. The two traversal integration tests
     passed, covering the real archive pair and rejection of malformed or unsupported tables.
   - After P3-3 and P3-5. Review [6.5], [10.2]. Update `GameData/README.md`.
-- [ ] **P3-7 Game: enemies and deep water.** Enemies follow the same water rule as players. An encounter
+- [x] **P3-7 Game: enemies and deep water.** (game `be934304`) Enemies follow the same water rule as players. An encounter
   marked `AllowWater` spawns only in shallows, reef and streams.
   - Done when: tests cover an enemy at a river bank and an `AllowWater` spawn.
+  - Checked: an authored enemy crossed the legacy river and stopped at the same river bank with the
+    traversal table. The live spawn director spawned packs in shallows, reef and streams and excluded
+    deep water, dry ground, glacier and walking-blocked stream tiles. Both integration tests passed.
   - After P3-5. Review [10.2], [10.3].
 - [ ] **P3-8 Game: saved positions.** Choose and build the rule for a player whose saved position is in deep
   water or belongs to the old archive. `ServerWorld.PrepareResourceAdmissionAsync` admits a player only if
