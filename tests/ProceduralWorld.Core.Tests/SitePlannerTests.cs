@@ -16,7 +16,9 @@ public sealed class SitePlannerTests
         var world = result.Gameplay!;
         string before = WorldFingerprint.Compute(result.Map);
         var sites = world.Sites;
-        var withoutSites = WorldGenerator.GenerateDetailed(options with { Gameplay = options.Gameplay with { SitesPerRegion = 0 } }).Gameplay!;
+        // Site placement is evaluated before obstacles. Use the same pre-obstacle terrain for this comparison.
+        var withoutSites = WorldGenerator.GenerateDetailed(options with { Gameplay = options.Gameplay with { SitesPerRegion = 0 } },
+            new WorldGenerationExecutionOptions { ObstacleRules = [] }).Gameplay!;
 
         Assert.NotEmpty(sites);
         Assert.Contains(sites, site => site.Kind == WorldSiteKind.Discovery);

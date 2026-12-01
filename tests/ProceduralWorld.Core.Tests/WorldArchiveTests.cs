@@ -64,7 +64,8 @@ public sealed class WorldArchiveTests
         Assert.All(package.Manifest.Chunks, chunk => Assert.Equal(9L * chunk.Width * chunk.Height, chunk.GameplayBytes));
         string[] passNames = ["mask", "elevation", "sea level", "slope+shore", "temperature",
             "moisture", "hydrology", "danger", "classify", "gameplay crossings", "gameplay progression",
-            "gameplay construction", "gameplay regions", "gameplay sites and encounters"];
+            "gameplay construction", "gameplay regions", "gameplay sites and encounters", "gameplay obstacles",
+            "gameplay final traversal"];
         Assert.NotNull(package.Manifest.GenerationPasses);
         Assert.Equal(passNames.Select(name => new GenerationPassVersion(name,
                 name switch { "classify" => 4, "moisture" or "hydrology" => 2, _ => 1 })),

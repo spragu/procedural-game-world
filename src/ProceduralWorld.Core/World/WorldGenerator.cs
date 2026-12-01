@@ -109,7 +109,7 @@ public static class WorldGenerator
         var map = new WorldMap(options, tiles);
         GameplayWorld? gameplay = null;
         if (options.Gameplay is { } profile)
-            gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken, Time);
+            gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken, Time, execution.ObstacleRules);
 
         clock.Stop();
         return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology, generationPasses);

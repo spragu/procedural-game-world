@@ -127,7 +127,11 @@ internal static partial class GameplayPlanner
         }
     }
 
-    private static ValidatedLayout ValidateTerrain(ConstructedLayout construction, GameplayPassContext context)
+    private static ValidatedLayout ValidateTerrain(ConstructedLayout construction, GameplayPassContext context) =>
+        ValidateTerrain(construction, context, default, null);
+
+    private static ValidatedLayout ValidateTerrain(ConstructedLayout construction, GameplayPassContext context,
+        ReadOnlyMemory<WorldTileCollision> collision, RegionMap? previousRegions)
     {
         var layout = construction.Layout;
         var (terrain, _, profile) = layout.Input;
@@ -136,8 +140,9 @@ internal static partial class GameplayPlanner
         var roadNetwork = construction.RoadNetwork;
         var cancellationToken = context.CancellationToken;
         float routeRadius = RouteRadius(profile);
-        var traversal = TraversalPlanner.Build(terrain, profile, cancellationToken);
-        var regions = RegionPlanner.Build(traversal, entry, cancellationToken);
+        var traversal = TraversalPlanner.BuildWithObstacles(terrain, profile, collision, cancellationToken);
+        var regions = previousRegions is null ? RegionPlanner.Build(traversal, entry, cancellationToken)
+            : RegionPlanner.RebuildAfterObstacles(previousRegions, traversal, entry, cancellationToken);
         if (roadNetwork is not null)
         {
             roadNetwork = roadNetwork with

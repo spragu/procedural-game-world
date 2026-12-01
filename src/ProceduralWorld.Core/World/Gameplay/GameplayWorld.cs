@@ -65,6 +65,7 @@ public sealed record GameplayQualityReport(
 public sealed class GameplayWorld
 {
     private readonly GameplayReservation[] _reservations;
+    private readonly WorldTileCollision[]? _collision;
 
     internal GameplayWorld(
         RegionMap regions,
@@ -77,7 +78,9 @@ public sealed class GameplayWorld
         WorldLandmark[]? landmarks = null,
         WorldSite[]? sites = null,
         WorldEncounter[]? encounters = null,
-        WorldRoadNetwork? roadNetwork = null)
+        WorldRoadNetwork? roadNetwork = null,
+        WorldTileCollision[]? collision = null,
+        WorldObstacle[]? obstacles = null)
     {
         Regions = regions;
         Entry = entry;
@@ -88,6 +91,8 @@ public sealed class GameplayWorld
         Routes = Array.AsReadOnly(routes);
         Crossings = crossings.AsReadOnly();
         _reservations = reservations;
+        _collision = collision;
+        Obstacles = Array.AsReadOnly(obstacles ?? []);
         Quality = quality;
         RoadNetwork = roadNetwork;
         Landings = roadNetwork?.Landings ?? Array.AsReadOnly(new[]
@@ -97,7 +102,7 @@ public sealed class GameplayWorld
         });
     }
 
-    public const int LayoutVersion = 8;
+    public const int LayoutVersion = 9;
     public WorldMap Terrain => Regions.Traversal.Terrain;
     public GameplayProfile Profile => Regions.Traversal.Profile;
     public TraversalMap Traversal => Regions.Traversal;
@@ -107,6 +112,7 @@ public sealed class GameplayWorld
     public IReadOnlyList<WorldLandmark> Landmarks { get; }
     public IReadOnlyList<WorldSite> Sites { get; }
     public IReadOnlyList<WorldEncounter> Encounters { get; }
+    public IReadOnlyList<WorldObstacle> Obstacles { get; }
     public IReadOnlyList<WorldRoute> Routes { get; }
     public WorldRoadNetwork? RoadNetwork { get; }
     public IReadOnlyList<WorldLanding> Landings { get; }
@@ -114,6 +120,8 @@ public sealed class GameplayWorld
     public GameplayQualityReport Quality { get; }
     public GameplayReservation ReservationAt(int x, int y) => Terrain.InBounds(x, y)
         ? _reservations[y * Terrain.Width + x] : GameplayReservation.None;
+    public WorldTileCollision CollisionAt(int x, int y) => _collision is not null && Terrain.InBounds(x, y)
+        ? _collision[Terrain.Index(x, y)] : WorldTileCollision.None;
     public bool CanSpawnAt(int x, int y) => Traversal.CanOccupy(x, y) && Regions.RegionAt(x, y) != 0 &&
         (ReservationAt(x, y) & GameplayReservation.NoSpawn) == 0;
     public WorldLanding? LandingAt(int x, int y)

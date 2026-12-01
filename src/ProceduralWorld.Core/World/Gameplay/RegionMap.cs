@@ -102,6 +102,33 @@ public static class RegionPlanner
             }
         }
 
+        var regions = DescribeRegions(traversal, labels, anchors, null, cancellationToken);
+        return new RegionMap(traversal, connectivity, playableArea, labels, regions);
+    }
+
+    internal static RegionMap RebuildAfterObstacles(RegionMap before, TraversalMap traversal, TilePosition entry,
+        CancellationToken cancellationToken)
+    {
+        var connectivity = ConnectivityMap.Build(traversal, traversal.Profile.PlayerRadius, cancellationToken);
+        int playableArea = connectivity.AreaAt(entry.X, entry.Y);
+        if (playableArea == 0) throw new GameplayGenerationException("Obstacles blocked the primary landing.");
+        var labels = before.Labels.ToArray();
+        for (int index = 0; index < labels.Length; index++)
+        {
+            if (index % traversal.Terrain.Width == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (connectivity.Labels[index] != playableArea) labels[index] = 0;
+        }
+
+        var anchors = before.Regions.Select(region => traversal.Terrain.Index(region.Anchor.X, region.Anchor.Y)).ToArray();
+        var regions = DescribeRegions(traversal, labels, anchors, before.Regions, cancellationToken);
+        return new RegionMap(traversal, connectivity, playableArea, labels, regions);
+    }
+
+    private static List<WorldRegion> DescribeRegions(TraversalMap traversal, ushort[] labels, IReadOnlyList<int> anchors,
+        IReadOnlyList<WorldRegion>? previous, CancellationToken cancellationToken)
+    {
+        var terrain = traversal.Terrain;
+        int width = terrain.Width;
         var counts = new int[anchors.Count + 1];
         var dangerTotals = new double[counts.Length];
         var themeCounts = new int[counts.Length, 4];
@@ -115,7 +142,7 @@ public static class RegionPlanner
             counts[region]++;
             var tile = terrain.Tiles[index];
             dangerTotals[region] += tile.Danger;
-            themeCounts[region, (int)ThemeOf(tile, traversal.Scale.TileSize)]++;
+            if (previous is null) themeCounts[region, (int)ThemeOf(tile, traversal.Scale.TileSize)]++;
             if (index % width + 1 < width) AddNeighbor(labels[index + 1]);
             if (index + width < labels.Length) AddNeighbor(labels[index + width]);
 
@@ -130,6 +157,18 @@ public static class RegionPlanner
         var regions = new List<WorldRegion>();
         for (ushort region = 1; region < counts.Length; region++)
         {
+            if (previous is not null)
+            {
+                if (counts[region] == 0 || labels[anchors[region - 1]] != region)
+                    throw new GameplayGenerationException("Obstacles blocked an existing region anchor.");
+                regions.Add(previous[region - 1] with
+                {
+                    TileCount = counts[region],
+                    AverageDanger = (float)(dangerTotals[region] / counts[region]),
+                    Neighbors = Array.AsReadOnly(neighbors[region].ToArray()),
+                });
+                continue;
+            }
             int theme = 0;
             for (int candidate = 1; candidate < 4; candidate++)
                 if (themeCounts[region, candidate] > themeCounts[region, theme]) theme = candidate;
@@ -140,7 +179,7 @@ public static class RegionPlanner
                 Array.AsReadOnly(neighbors[region].ToArray())));
         }
 
-        return new RegionMap(traversal, connectivity, playableArea, labels, regions);
+        return regions;
     }
 
     internal static RegionTheme ThemeOf(WorldTile tile, float tileSize)

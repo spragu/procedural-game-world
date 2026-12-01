@@ -1,4 +1,4 @@
 namespace ProceduralWorld.Core.World.Gameplay.Obstacles;
 
 internal sealed record ObstacleCandidate(string RuleId, int LayerIndex, int CellX, int CellY, ObstacleArchetype Archetype,
-    float WorldX, float WorldY, float Scale, int Variant, float RotationDegrees);
+    float WorldX, float WorldY, float Scale, int Variant, float RotationDegrees, float MinimumSpacing);

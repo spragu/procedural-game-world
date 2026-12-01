@@ -23,4 +23,11 @@ cell uses the world seed, rule ID, layer, and coordinates to choose its position
 archetype, scale, variant, and rotation. Patch noise and local terrain then
 determine whether that candidate is eligible for placement.
 
+The obstacle pass places the largest footprints first. A footprint keeps at
+least two world units from protected clearance around routes, landmarks,
+landings, sites, and spawn points. Its occupied tiles keep at least three world
+units from water, the map edge, and other blockers. The minimum increases to
+twice the larger of the configured player radius and one world unit, plus two
+tiles, whenever that requires more space.
+
 See [temperate-forest.yaml](scatter/temperate-forest.yaml) for both layer types.

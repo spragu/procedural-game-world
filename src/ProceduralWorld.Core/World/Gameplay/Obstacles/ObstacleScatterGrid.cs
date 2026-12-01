@@ -73,6 +73,6 @@ internal sealed class ObstacleScatterGrid
             ObstacleRotation.Free => random.NextFloat() * 360f,
             _ => 0f,
         };
-        return new(_ruleId, _layerIndex, x, y, archetype, worldX, worldY, scale, variant, rotation);
+        return new(_ruleId, _layerIndex, x, y, archetype, worldX, worldY, scale, variant, rotation, _layer.MinimumSpacing);
     }
 }

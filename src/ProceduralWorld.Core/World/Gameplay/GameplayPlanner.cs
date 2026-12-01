@@ -1,8 +1,10 @@
+using ProceduralWorld.Core.World.Gameplay.Obstacles;
+
 namespace ProceduralWorld.Core.World.Gameplay;
 
 internal static partial class GameplayPlanner
 {
-    internal const int PassCount = 5;
+    internal const int PassCount = 7;
 
     private static readonly GameplayPass<GameplayInput, CrossingLayout> Crossings =
         new("gameplay crossings", 1, 0x43524F5353494E47UL, PrepareCrossings);
@@ -12,18 +14,24 @@ internal static partial class GameplayPlanner
         new("gameplay construction", 1, 0x434F4E5354525543UL, ConstructTerrain);
     private static readonly GameplayPass<ConstructedLayout, ValidatedLayout> Regions =
         new("gameplay regions", 1, 0x524547494F4E5321UL, ValidateTerrain);
-    private static readonly GameplayPass<ValidatedLayout, GameplayWorld> SitesAndEncounters =
+    private static readonly GameplayPass<ValidatedLayout, PlannedActivities> SitesAndEncounters =
         new("gameplay sites and encounters", 1, SitePlanner.SeedSalt, PopulateSitesAndEncounters);
+    private static readonly GameplayPass<(PlannedActivities Planned, IReadOnlyList<ScatterRule> Rules), ObstructedLayout> Obstacles =
+        new("gameplay obstacles", 1, 0x4F42535441434C45UL, PlaceObstacles);
+    private static readonly GameplayPass<ObstructedLayout, GameplayWorld> Finalize =
+        new("gameplay final traversal", 1, 0x46494E414C495A45UL, FinalizeGameplay);
 
     public static GameplayWorld Build(WorldMap terrain, WorldTile[] tiles, GameplayProfile profile,
-        CancellationToken cancellationToken, Action<string, int, Action>? time = null)
+        CancellationToken cancellationToken, Action<string, int, Action>? time = null, IReadOnlyList<ScatterRule>? obstacleRules = null)
     {
         uint worldSeed = unchecked((uint)terrain.Options.Seed);
         var crossings = Run(Crossings, new GameplayInput(terrain, tiles, profile));
         var progression = Run(Progression, crossings);
         var construction = Run(Construction, progression);
         var regions = Run(Regions, construction);
-        return Run(SitesAndEncounters, regions);
+        var activities = Run(SitesAndEncounters, regions);
+        var obstructed = Run(Obstacles, (activities, obstacleRules ?? ScatterCatalogue.BuiltIn));
+        return Run(Finalize, obstructed);
 
         TOutput Run<TInput, TOutput>(GameplayPass<TInput, TOutput> pass, TInput input)
         {
@@ -48,18 +56,45 @@ internal static partial class GameplayPlanner
         return new(input, crossings, TraversalPlanner.Build(terrain, profile, cancellationToken));
     }
 
-    private static GameplayWorld PopulateSitesAndEncounters(ValidatedLayout validated, GameplayPassContext context)
+    private static PlannedActivities PopulateSitesAndEncounters(ValidatedLayout validated, GameplayPassContext context)
     {
         var layout = validated.Layout;
-        var (terrain, tiles, profile) = layout.Input;
+        var cancellationToken = context.CancellationToken;
+        var sites = SitePlanner.Build(validated.Regions, layout.Input.Tiles, validated.Reservations, layout.Entry, context.Seed,
+            cancellationToken);
+        var encounters = EncounterPlanner.Build(validated.Regions, validated.Reservations, layout.Landmarks, sites, cancellationToken);
+        return new(validated, sites, encounters);
+    }
+
+    private static ObstructedLayout PlaceObstacles((PlannedActivities Planned, IReadOnlyList<ScatterRule> Rules) input,
+        GameplayPassContext context)
+    {
+        var planned = input.Planned;
+        var validated = planned.Layout;
+        var candidates = ObstacleCandidatePlanner.Build(validated.Regions, validated.Reservations, input.Rules,
+            context.Seed, context.CancellationToken);
+        var obstacles = candidates.Count == 0 ? new ObstaclePlacementResult([], []) :
+            ObstaclePlacement.Place(validated.Regions.Traversal, ProtectObstacleClearance(planned, context.CancellationToken),
+                candidates, context.CancellationToken);
+        return new(planned, obstacles);
+    }
+
+    private static GameplayWorld FinalizeGameplay(ObstructedLayout output, GameplayPassContext context)
+    {
+        var planned = output.Activities;
+        var before = planned.Layout;
+        var placement = output.Placement;
+        var validated = placement.Obstacles.Length == 0 ? before : ValidateTerrain(
+            new(before.Layout, before.Reservations, before.RoadNetwork), context, placement.Collision, before.Regions);
+        var layout = validated.Layout;
+        var (terrain, _, profile) = layout.Input;
         var scale = profile.GetScale(terrain);
         var (entry, primary, arena, landmarks) = (layout.Entry, layout.Primary, layout.Arena, layout.Landmarks);
         var crossings = layout.Crossings;
         int placementAttempts = layout.PlacementAttempts;
         var (_, reservations, regions, roadNetwork, routes, minimumClearance, arenaClearance) = validated;
-        var cancellationToken = context.CancellationToken;
-        var sites = SitePlanner.Build(regions, tiles, reservations, entry, context.Seed, cancellationToken);
-        var encounters = EncounterPlanner.Build(regions, reservations, landmarks, sites, cancellationToken);
+        var sites = planned.Sites;
+        var encounters = planned.Encounters;
         int playableTiles = regions.Regions.Sum(region => region.TileCount);
         var quality = new GameplayQualityReport(regions.Connectivity.WalkableTiles, playableTiles,
             regions.Connectivity.Areas.Count - 1, regions.Regions.Count, crossings.Count,
@@ -70,7 +105,8 @@ internal static partial class GameplayPlanner
             encounters.Length, encounters.Sum(encounter => encounter.SpawnPoints.Count),
             roadNetwork?.Landings.Count ?? 1, roadNetwork?.Roads.Count ?? 0,
             roadNetwork?.RegionalLoop.Length ?? 0f, roadNetwork?.ApproachTravelRatio ?? 1f);
-        return new GameplayWorld(regions, entry, landmarks[^1], routes, crossings, reservations, quality, landmarks, sites, encounters, roadNetwork);
+        return new GameplayWorld(regions, entry, landmarks[^1], routes, crossings, reservations, quality, landmarks, sites,
+            encounters, roadNetwork, placement.Collision.Length == 0 ? null : placement.Collision, placement.Obstacles);
     }
 
     private static float RouteRadius(GameplayProfile profile) =>
@@ -91,4 +127,6 @@ internal static partial class GameplayPlanner
     private sealed record ConstructedLayout(ProgressionLayout Layout, GameplayReservation[] Reservations, WorldRoadNetwork? RoadNetwork);
     private sealed record ValidatedLayout(ProgressionLayout Layout, GameplayReservation[] Reservations, RegionMap Regions,
         WorldRoadNetwork? RoadNetwork, WorldRoute[] Routes, float MinimumClearance, float ArenaClearance);
+    private sealed record PlannedActivities(ValidatedLayout Layout, WorldSite[] Sites, WorldEncounter[] Encounters);
+    private sealed record ObstructedLayout(PlannedActivities Activities, ObstaclePlacementResult Placement);
 }

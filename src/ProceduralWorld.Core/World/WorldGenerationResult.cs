@@ -1,4 +1,5 @@
 using ProceduralWorld.Core.World.Gameplay;
+using ProceduralWorld.Core.World.Gameplay.Obstacles;
 using ProceduralWorld.Core.World.Hydrology;
 
 namespace ProceduralWorld.Core.World;
@@ -6,6 +7,7 @@ namespace ProceduralWorld.Core.World;
 public sealed record WorldGenerationExecutionOptions
 {
     public int MaxDegreeOfParallelism { get; init; } = Environment.ProcessorCount;
+    internal IReadOnlyList<ScatterRule>? ObstacleRules { get; init; }
 
     public void Validate()
     {
