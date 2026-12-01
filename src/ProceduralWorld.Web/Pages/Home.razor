@@ -265,6 +265,15 @@
                 <dt>Connected land</dt><dd>@((100f * playable.Quality.PlayableTiles / playable.Quality.WalkableTiles).ToString("0.0"))%</dd>
                 <dt>Other land areas</dt><dd>@playable.Quality.DisconnectedAreas</dd>
                 <dt>Crossings</dt><dd>@playable.Quality.CrossingCount</dd>
+                @if (playable.Quality.CrossingSpacing is { RiverTiles: > 0 } spacing)
+                {
+                    @if (spacing.MedianDistance is { } median)
+                    {
+                        <dt>Bank distance to crossing</dt>
+                        <dd>@median.ToString("0.#") median, @spacing.NinetiethPercentileDistance?.ToString("0.#") 90th percentile, @spacing.LongestDistance?.ToString("0.#") max units</dd>
+                    }
+                    <dt>River tiles without a crossing</dt><dd>@spacing.ShareWithoutCrossing.ToString("0.0%")</dd>
+                }
                 <dt>Placement attempts</dt><dd>@playable.Quality.PlacementAttempts</dd>
                 <dt>Route repairs</dt><dd>@playable.Quality.RouteRepairCrossings</dd>
                 <dt>Route clearance</dt><dd>@playable.Quality.MinimumRouteClearance.ToString("0.0") units</dd>

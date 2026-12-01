@@ -54,6 +54,14 @@ and rivers. Shallows, coral reefs, streams, and glaciers allow walking at 65%, 6
 speeds. Landing pads and landmark footprints are selected using dry-ground
 clearance, while roads can cross ice.
 
+The quality report measures bank distance from each river tile to the nearest
+bridge or wadeable stream tile. The search takes eight-direction steps along
+river tiles and their immediate banks and multiplies the step count by the
+tile size. It reports the median, 90th percentile, and longest distance among
+reachable samples, plus the share of river tiles on stretches without a crossing.
+Use `dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality-archive world.pworld`
+to measure an existing archive.
+
 `GameplayGenerationException` means a valid profile could not be satisfied by the
 chosen terrain within bounded placement attempts. No partial world is returned and
 the seed is never silently replaced. Invalid physical inputs fail before allocation.

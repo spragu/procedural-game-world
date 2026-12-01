@@ -7,7 +7,8 @@ using ProceduralWorld.Core.World.Gameplay;
 using ProceduralWorld.Core.World.Hydrology;
 
 bool isExport = args.Contains("--export");
-if (!isExport && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
+bool isArchiveQuality = args is ["--quality-archive", _];
+if (!isExport && !isArchiveQuality && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
 {
     Console.Error.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest] [--export <path>] [--help]");
     return 1;
@@ -20,6 +21,7 @@ if (args.Contains("--help"))
     Console.WriteLine("--quick: 512x320, two fixed seeds, two measured runs after warm-up.");
     Console.WriteLine("--gameplay: include terrain construction, routes, regions, and gameplay rendering.");
     Console.WriteLine("--quality: measure accepted/rejected gameplay layouts for 100 seeds per shape at 512x320; --quick uses 10 seeds.");
+    Console.WriteLine("--quality-archive <path>: measure the crossing spacing of a saved world.");
     Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
     Console.WriteLine("--export [path]: export a generated world to a .pworld archive file (default: world.pworld).");
     Console.WriteLine("  Export options: --seed <int>, --world-size <WxH in world units> --tile-size <units>, --size <WxH tiles>, --shape <Shape>, --chunk <int>, --height-scale <float>, --no-gameplay, --no-hydro.");
@@ -70,6 +72,28 @@ if (args.Contains("--quality"))
     }
 }
 
+if (isArchiveQuality)
+{
+    try
+    {
+        var archive = WorldArchiveReader.ReadFromFile(args[1], cancellationToken: cancellation.Token);
+        if (!archive.VerifyIntegrity(out string? error))
+        {
+            Console.Error.WriteLine(error);
+            return 1;
+        }
+        var spacing = archive.Gameplay?.Quality.CrossingSpacing ??
+            CrossingSpacingReport.Measure(archive.Map, archive.Manifest.Dimensions.TileSize, cancellation.Token);
+        Console.WriteLine(DescribeCrossingSpacing(spacing));
+        return 0;
+    }
+    catch (Exception exception) when (exception is IOException or InvalidDataException or NotSupportedException)
+    {
+        Console.Error.WriteLine(exception.Message);
+        return 1;
+    }
+}
+
 Console.WriteLine($"{RuntimeInformation.FrameworkDescription}; {RuntimeInformation.OSArchitecture}; cores: {Environment.ProcessorCount}");
 Console.WriteLine($"Generator v{WorldGenerator.AlgorithmVersion}; fingerprint v{WorldFingerprint.FormatVersion}; median of {repetitions} runs after one warm-up per size.");
 Console.WriteLine("Allocated MiB = total managed allocation during generation, including workers; not peak or retained memory.");
@@ -109,6 +133,7 @@ try
                     $"largest lake {water.Lakes.Select(lake => lake.TileCount).DefaultIfEmpty().Max()} tiles, " +
                     $"largest river catchment {water.LargestCatchmentTiles} tiles.");
             if (samples[0].Quality is { } quality)
+            {
                 Console.WriteLine($"  Gameplay: {quality.RegionCount} regions, {quality.CrossingCount} crossings; " +
                     $"connected {100.0 * quality.PlayableTiles / quality.WalkableTiles:F1}% of walkable land; " +
                     $"route clearance {quality.MinimumRouteClearance:F1}, arena clearance {quality.ArenaClearance:F1} world units; " +
@@ -119,6 +144,8 @@ try
                     $"{quality.EncounterLocations} encounter locations, {quality.SpawnPoints} spawn points; " +
                     $"{quality.CoastalLandings} coastal landings, {quality.RegionalRoads} network roads, " +
                     $"regional circuit {quality.RegionalLoopLength:F1} units, approach travel ratio {quality.ApproachTravelRatio:F2}.");
+                if (quality.CrossingSpacing is { } spacing) Console.WriteLine($"  {DescribeCrossingSpacing(spacing)}");
+            }
         }
     }
 }
@@ -129,6 +156,14 @@ catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
 }
 
 return 0;
+
+static string DescribeCrossingSpacing(CrossingSpacingReport report)
+{
+    string distances = report.MedianDistance is { } median
+        ? $"median {median:0.##}, p90 {report.NinetiethPercentileDistance:0.##}, longest {report.LongestDistance:0.##} units"
+        : "no measured distances";
+    return $"Crossing spacing: {distances}; {report.RiverTilesWithoutCrossing}/{report.RiverTiles} river tiles without a crossing ({report.ShareWithoutCrossing:P1}).";
+}
 
 static BenchmarkSample Measure(WorldGenerationOptions options, CancellationToken cancellationToken)
 {
@@ -215,6 +250,18 @@ static int QualitySweep(int seedCount, CancellationToken cancellationToken)
                 $"minimum landings {landings}, " +
                 $"minimum circuit {accepted.Min(report => report.RegionalLoopLength):F1} units, " +
                 $"maximum approach ratio {accepted.Max(report => report.ApproachTravelRatio):F2}.");
+            var spacing = accepted.Select(report => report.CrossingSpacing).OfType<CrossingSpacingReport>().ToArray();
+            int riverTiles = spacing.Sum(report => report.RiverTiles);
+            if (riverTiles > 0)
+            {
+                var withCrossings = spacing.Where(report => report.MedianDistance.HasValue).ToArray();
+                string distances = withCrossings.Length == 0 ? "no measured distances" :
+                    $"median of world medians {Median(withCrossings.Select(report => (double)report.MedianDistance!.Value)):0.##}, " +
+                    $"median of world p90s {Median(withCrossings.Select(report => (double)report.NinetiethPercentileDistance!.Value)):0.##}, " +
+                    $"longest {withCrossings.Max(report => report.LongestDistance):0.##} units";
+                int withoutCrossing = spacing.Sum(report => report.RiverTilesWithoutCrossing);
+                Console.WriteLine($"  Crossing spacing: {distances}; {withoutCrossing / (double)riverTiles:P1} of river tiles without a crossing.");
+            }
             if (!(routeClearance >= requiredRouteClearance && arenaClearance >= requiredArenaClearance &&
                   landmarks >= minimumLandmarks && landings >= profile.CoastalLandingCount))
             {

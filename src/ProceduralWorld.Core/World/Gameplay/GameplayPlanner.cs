@@ -109,7 +109,10 @@ internal static partial class GameplayPlanner
             sites.Count(site => site.Kind == WorldSiteKind.PublicEvent), sites.Count(site => site.Kind == WorldSiteKind.DungeonEntrance),
             encounters.Length, encounters.Sum(encounter => encounter.SpawnPoints.Count),
             roadNetwork?.Landings.Count ?? 1, roadNetwork?.Roads.Count ?? 0,
-            roadNetwork?.RegionalLoop.Length ?? 0f, roadNetwork?.ApproachTravelRatio ?? 1f);
+            roadNetwork?.RegionalLoop.Length ?? 0f, roadNetwork?.ApproachTravelRatio ?? 1f)
+        {
+            CrossingSpacing = CrossingSpacingReport.Measure(terrain, scale.TileSize, context.CancellationToken),
+        };
         return new GameplayWorld(regions, entry, landmarks[^1], routes, crossings, reservations, quality, landmarks, sites,
             encounters, roadNetwork, placement.Obstacles.Length == 0 ? null : placement.Collision, placement.Obstacles);
     }

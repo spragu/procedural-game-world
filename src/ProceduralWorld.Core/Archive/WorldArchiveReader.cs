@@ -173,7 +173,7 @@ public static class WorldArchiveReader
                 gameplayDto.Routes.ToArray(),
                 gameplayDto.Crossings,
                 reservationArray,
-                gameplayDto.Quality,
+                gameplayDto.Quality with { CrossingSpacing = CrossingSpacingReport.Measure(map, worldScale.TileSize, cancellationToken) },
                 gameplayDto.Landmarks.ToArray(),
                 gameplayDto.Sites.ToArray(),
                 gameplayDto.Encounters.ToArray(),

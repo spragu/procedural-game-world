@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ProceduralWorld.Core.World.Gameplay.Obstacles;
 
 namespace ProceduralWorld.Core.World.Gameplay;
@@ -62,7 +63,12 @@ public sealed record GameplayQualityReport(
     int CoastalLandings = 1,
     int RegionalRoads = 0,
     float RegionalLoopLength = 0f,
-    float ApproachTravelRatio = 1f);
+    float ApproachTravelRatio = 1f)
+{
+    // Derived from terrain when the report is built. Version 1 archive metadata retains its original shape.
+    [JsonIgnore]
+    public CrossingSpacingReport? CrossingSpacing { get; init; }
+}
 
 public sealed class GameplayWorld
 {
