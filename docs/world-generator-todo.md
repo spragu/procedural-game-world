@@ -438,10 +438,13 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     solution built with zero errors and the fixed-outworld filter passed 14/14. The generator's archive
     mapped all 386 blockers, preserving every ground biome and landing.
   - After P2-12. Review [5.6] stage 1. Update `GameData/README.md`.
-- [ ] **P2-15 Game: play a world with obstacles and tune the rules.** Pin an archive with obstacles in a
+- [x] **P2-15 Game: play a world with obstacles and tune the rules.** `4443fb7` Pin an archive with obstacles in a
   local fixed-outworld manifest. The prototype shows that the approach is safe and cheap, not that its
   densities play well: about 15 obstacles per screen, on 1.41% of playable tiles.
   - Done when: spacing and coverage for the first catalogue are settled and written into the scatter rules.
+  - Checked: local manifests and a replay log are in `artifacts/obstacle-pilot`. A loopback avatar flanked
+    cover at both resolutions. All 935 and 5,524 road steps passed game collision, respectively. The rules
+    retain the tested spacing and patch coverage at 1.97 and 5.11 obstacles per camera area.
   - After P2-11 and P2-14. Review [5.4], [11.2].
 
 ## Phase 3: Contract
