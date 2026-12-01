@@ -218,7 +218,7 @@ older archives keep verifying and Elderglen's continent stays repeatable.
 
 ### Biome variety
 
-- [ ] **P1-14 Measure the danger-biome lines from the strength.** `BiomeClassifier` puts the Blightlands line
+- [x] **P1-14 Measure the danger-biome lines from the strength.** `f83fb55` `BiomeClassifier` puts the Blightlands line
   at `1 - 0.16 * DifficultyStrength`, and `BuildDanger` multiplies danger by the same strength, so at the
   default of 0.85 no land can reach the line. Compare `danger / strength` with the lines, or scale the lines.
   Better still, give these biomes area targets: the top 4% of land by danger is Blightlands, the next 6%
@@ -226,6 +226,7 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: Blightlands covers at least 0.5% of land in each of the 120 worlds measured in [4.2]. Today
     it does in 21.
   - Changes output. Review [4.2] fix 1.
+  - All 120 worlds reached the 4% Blightlands target within one tile. The additional volcanic and ash share reached 6% within one tile.
 - [ ] **P1-15 Calibrate climate by percentile.** Remap land temperature and moisture so each world spans the
   whole Whittaker diagram, the way `CalibrateSeaLevel` already calibrates elevation. Today desert needs
   moisture under about 0.19 against a floor near 0.20, and rainforest needs warm land above 0.72 to 0.78,
