@@ -18,4 +18,9 @@ and `distanceToRoad` ranges accept `min` and `max` bounds. Slope is measured per
 world unit. Moisture, danger, and coverage range from zero to one. A structure
 layer specifies a structure ID and the density per 10,000 square world units.
 
+An archetype layer samples one jittered candidate per world-space cell. Each
+cell uses the world seed, rule ID, layer, and coordinates to choose its position,
+archetype, scale, variant, and rotation. Patch noise and local terrain then
+determine whether that candidate is eligible for placement.
+
 See [temperate-forest.yaml](scatter/temperate-forest.yaml) for both layer types.
