@@ -96,7 +96,7 @@ A clean working tree and a known starting point. Nothing here changes generated 
   - Done when: `dotnet build Probe\Probe.csproj -c Release --artifacts-path` with a folder outside both
     repositories succeeds from the new place.
   - Review [11.1].
-- [ ] **P0-5 Record a baseline.** Run both test suites and the benchmarks (`--quick`, `--gameplay --quick`
+- [x] **P0-5 Record a baseline.** `3cecaad` Run both test suites and the benchmarks (`--quick`, `--gameplay --quick`
   and `--quality`) once. The review ran none of them.
   - Done when: the results are noted here, and each failure is a new task in this phase.
   - After P0-1. Review [11.2].
@@ -108,7 +108,7 @@ A clean working tree and a known starting point. Nothing here changes generated 
   - `--quality` accepted 100/100 worlds for each shape. Median connected walkable land was 98.9%
     for islands, 99.7% for continents and 90.1% for archipelagos. Minimum route and arena clearance
     were 5 and 25 world units across all shapes. `--quality --quick` accepted 30/30 worlds.
-- [ ] **P0-6 Refresh the documents that have drifted.** `docs/unity-world-export-plan.md` describes
+- [x] **P0-6 Refresh the documents that have drifted.** `99428f6` `docs/unity-world-export-plan.md` describes
   `WorldArchiveLoader`, `ImportedWorld`, `WorldPalette`, `WorldMapVisualizer` and `WorldImportEditor`, none of
   which exist in the game, and a 512 x 320 reference world where the game ships 2048 x 2048. `README.md`
   still lists engine-ready archives as future work. Add what [6.1] measured: the browser and native builds
