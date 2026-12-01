@@ -109,7 +109,7 @@ internal static partial class GameplayPlanner
             roadNetwork?.Landings.Count ?? 1, roadNetwork?.Roads.Count ?? 0,
             roadNetwork?.RegionalLoop.Length ?? 0f, roadNetwork?.ApproachTravelRatio ?? 1f);
         return new GameplayWorld(regions, entry, landmarks[^1], routes, crossings, reservations, quality, landmarks, sites,
-            encounters, roadNetwork, placement.Collision.Length == 0 ? null : placement.Collision, placement.Obstacles);
+            encounters, roadNetwork, placement.Obstacles.Length == 0 ? null : placement.Collision, placement.Obstacles);
     }
 
     private static float RouteRadius(GameplayProfile profile) =>

@@ -22,6 +22,20 @@ try {
     try {
         $manifest = $reader.ReadToEnd() | ConvertFrom-Json
     } finally { $reader.Dispose() }
+
+    if ($null -ne $fixture.collisionSha256) {
+        $collisionEntry = $zip.GetEntry('collision.bin')
+        if ($null -eq $collisionEntry -or $collisionEntry.Length -ne $manifest.dimensions.width * $manifest.dimensions.height) {
+            throw 'Golden archive has no complete collision plane.'
+        }
+        $collisionStream = $collisionEntry.Open()
+        try {
+            $collisionHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($collisionStream))
+        } finally { $collisionStream.Dispose() }
+        if ($collisionHash -cne $fixture.collisionSha256 -or $collisionHash -cne $manifest.collisionSha256) {
+            throw "Golden archive collision hash mismatch. Expected $($fixture.collisionSha256), received $collisionHash."
+        }
+    }
 } finally { $zip.Dispose() }
 
 if ($manifest.options.seed -ne $fixture.seed -or $manifest.options.shape -cne $fixture.shape -or
@@ -35,4 +49,4 @@ foreach ($field in 'fingerprint', 'contentHash') {
         throw "Golden archive $field mismatch. Expected $($fixture.$field), received $($manifest.$field)."
     }
 }
-Write-Output "Golden fingerprint and content hash match for '$ArchivePath'."
+Write-Output "Golden fingerprint and archive hashes match for '$ArchivePath'."

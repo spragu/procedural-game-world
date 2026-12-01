@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -224,7 +225,16 @@ public static class WorldArchiveWriter
             hydroStream.Write(hydroBytes);
         }
 
-        // Finalize content hash and manifest
+        if (gameplay is not null && !gameplay.Collision.IsEmpty)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var collision = MemoryMarshal.AsBytes(gameplay.Collision);
+            manifest.CollisionSha256 = ComputeSha256(collision);
+            using var collisionStream = CreateEntry(WorldArchiveManifest.CollisionEntryName).Open();
+            collisionStream.Write(collision);
+        }
+
+        // Finalize the base content hash and manifest. Optional collision carries its own digest.
         manifest.ContentHash = Convert.ToHexString(hashAggregator.GetHashAndReset());
 
         var manifestEntry = CreateEntry("manifest.json");
@@ -302,7 +312,7 @@ public static class WorldArchiveWriter
         return buffer;
     }
 
-    private static string ComputeSha256(byte[] data)
+    private static string ComputeSha256(ReadOnlySpan<byte> data)
     {
         Span<byte> hash = stackalloc byte[32];
         SHA256.HashData(data, hash);

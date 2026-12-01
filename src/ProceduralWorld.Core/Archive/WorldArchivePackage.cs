@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using ProceduralWorld.Core.World;
 using ProceduralWorld.Core.World.Gameplay;
@@ -73,6 +74,17 @@ public sealed class WorldArchivePackage
         {
             error = "Manifest indicates hydrology layer, but hydrology is null.";
             return false;
+        }
+
+        if (Manifest.CollisionSha256 is { } expected)
+        {
+            var collision = Gameplay is { } gameplay ? gameplay.Collision : default;
+            if (collision.Length != Map.TileCount || !string.Equals(
+                Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(collision))), expected, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "Archive collision plane checksum mismatch.";
+                return false;
+            }
         }
 
         error = null;

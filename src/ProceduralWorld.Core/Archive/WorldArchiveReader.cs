@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -174,7 +175,8 @@ public static class WorldArchiveReader
                 gameplayDto.Landmarks.ToArray(),
                 gameplayDto.Sites.ToArray(),
                 gameplayDto.Encounters.ToArray(),
-                gameplayDto.RoadNetwork);
+                gameplayDto.RoadNetwork,
+                ReadCollisionPlane(manifest, entries, expectedTileCount, cancellationToken));
         }
 
         return new WorldArchivePackage(manifest, map, gameplayWorld, hydrology, loadedChunks);
@@ -213,7 +215,8 @@ public static class WorldArchiveReader
         if (manifest.Chunks.Count != dims.ChunksX * dims.ChunksY)
             throw new InvalidDataException("Archive chunks do not provide complete terrain coverage.");
 
-        var used = new HashSet<string>(StringComparer.Ordinal) { "manifest.json", "metadata/gameplay.json", "metadata/hydrology.json" };
+        var used = new HashSet<string>(StringComparer.Ordinal)
+            { "manifest.json", "metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName };
         var occupied = new bool[manifest.Chunks.Count];
         foreach (var chunk in manifest.Chunks)
         {
@@ -235,6 +238,15 @@ public static class WorldArchiveReader
 
         if (manifest.Layers.HasGameplay) CheckMetadata("metadata/gameplay.json");
         if (manifest.Layers.HasHydrology) CheckMetadata("metadata/hydrology.json");
+        if (entries.TryGetValue(WorldArchiveManifest.CollisionEntryName, out var collisionEntry))
+        {
+            if (!manifest.Layers.HasGameplay || manifest.CollisionSha256 is null || collisionEntry.Length != dims.Width * dims.Height)
+                throw new InvalidDataException("Archive collision plane must have a digest, a gameplay layer, and one byte per tile.");
+        }
+        else if (manifest.CollisionSha256 is not null)
+        {
+            throw new InvalidDataException("Archive is missing its declared collision plane.");
+        }
 
         void CheckPayload(string? path, long? declared, int expected)
         {
@@ -286,6 +298,19 @@ public static class WorldArchiveReader
         contentHash.AppendData(bytes);
         return JsonSerializer.Deserialize<T>(bytes, JsonOptions)
             ?? throw new InvalidDataException($"Failed to deserialize '{entry.FullName}'.");
+    }
+
+    private static WorldTileCollision[]? ReadCollisionPlane(WorldArchiveManifest manifest,
+        Dictionary<string, ZipArchiveEntry> entries, int tileCount, CancellationToken cancellationToken)
+    {
+        if (manifest.CollisionSha256 is null) return null;
+        cancellationToken.ThrowIfCancellationRequested();
+        var collision = new WorldTileCollision[tileCount];
+        var bytes = MemoryMarshal.AsBytes(collision.AsSpan());
+        ReadEntry(entries[WorldArchiveManifest.CollisionEntryName], bytes);
+        if (!string.Equals(ComputeSha256(bytes), manifest.CollisionSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Archive collision plane checksum mismatch.");
+        return collision;
     }
 
     public static WorldArchiveChunk ReadChunk(
@@ -407,18 +432,23 @@ public static class WorldArchiveReader
     private static byte[] ReadEntryBytes(ZipArchiveEntry entry)
     {
         byte[] buffer = new byte[checked((int)entry.Length)];
+        ReadEntry(entry, buffer);
+        return buffer;
+    }
+
+    private static void ReadEntry(ZipArchiveEntry entry, Span<byte> buffer)
+    {
         using var stream = entry.Open();
         int totalRead = 0;
         while (totalRead < buffer.Length)
         {
-            int read = stream.Read(buffer, totalRead, buffer.Length - totalRead);
+            int read = stream.Read(buffer[totalRead..]);
             if (read == 0)
                 throw new InvalidDataException($"Premature end of stream after reading {totalRead} of {buffer.Length} bytes.");
             totalRead += read;
         }
         if (stream.ReadByte() != -1)
             throw new InvalidDataException($"Archive entry '{entry.FullName}' contains trailing bytes.");
-        return buffer;
     }
 
     private static void ValidateSafeZipEntryPath(string entryPath)
@@ -429,7 +459,7 @@ public static class WorldArchiveReader
             throw new InvalidDataException($"Unsafe entry path in archive: '{entryPath}'.");
     }
 
-    private static string ComputeSha256(byte[] data)
+    private static string ComputeSha256(ReadOnlySpan<byte> data)
     {
         Span<byte> hash = stackalloc byte[32];
         SHA256.HashData(data, hash);

@@ -173,6 +173,7 @@ public sealed class GameplayWorld
         return null;
     }
     internal ReadOnlySpan<GameplayReservation> Reservations => _reservations;
+    internal ReadOnlySpan<WorldTileCollision> Collision => _collision;
 }
 
 public sealed class GameplayGenerationException(string reason) : InvalidOperationException(reason);

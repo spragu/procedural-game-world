@@ -95,6 +95,9 @@ public sealed class WorldArchiveTests
         Assert.NotNull(package.Gameplay);
         var origGp = original.Gameplay!;
         var restGp = package.Gameplay!;
+        Assert.NotNull(package.Manifest.CollisionSha256);
+        Assert.Contains(origGp.Collision.ToArray(), value => value != WorldTileCollision.None);
+        Assert.Equal(origGp.Collision.ToArray(), restGp.Collision.ToArray());
 
         Assert.Equal(origGp.Entry, restGp.Entry);
         Assert.Equal(origGp.Landmarks.Count, restGp.Landmarks.Count);
@@ -129,6 +132,32 @@ public sealed class WorldArchiveTests
         Assert.Equal(origHydro.Lakes.Count, restHydro.Lakes.Count);
         Assert.Equal(origHydro.Headwaters.Count, restHydro.Headwaters.Count);
         Assert.Equal(origHydro.Confluences.Count, restHydro.Confluences.Count);
+    }
+
+    [Theory]
+    [InlineData(false, "checksum mismatch")]
+    [InlineData(true, "one byte per tile")]
+    public void RejectsCollisionPlaneCorruption(bool truncate, string message)
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            using var plane = zip.GetEntry(WorldArchiveManifest.CollisionEntryName)!.Open();
+            if (truncate) plane.SetLength(plane.Length - 1);
+            else
+            {
+                int first = plane.ReadByte();
+                plane.Position = 0;
+                plane.WriteByte((byte)(first ^ (byte)WorldTileCollision.BlocksSight));
+            }
+        }
+        archive.Position = 0;
+
+        var failure = Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive,
+            new WorldArchiveReadOptions { ValidateChecksums = false }));
+        Assert.Contains(message, failure.Message);
     }
 
     [Fact]
@@ -388,7 +417,7 @@ public sealed class WorldArchiveTests
         using var zip = new ZipArchive(stream1, ZipArchiveMode.Read, leaveOpen: true);
         var expectedNames = package1.Manifest.Chunks
             .SelectMany(chunk => new[] { chunk.TerrainEntry, chunk.GameplayEntry! })
-            .Concat(["metadata/gameplay.json", "metadata/hydrology.json", "manifest.json"]);
+            .Concat(["metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName, "manifest.json"]);
         Assert.Equal(expectedNames, zip.Entries.Select(entry => entry.FullName));
         Assert.All(zip.Entries, entry => Assert.Equal(new DateTime(1980, 1, 1), entry.LastWriteTime.DateTime));
         foreach (var entry in zip.Entries.Where(entry => entry.Name.EndsWith(".json", StringComparison.Ordinal)))

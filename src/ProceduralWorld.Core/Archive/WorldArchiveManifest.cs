@@ -10,6 +10,7 @@ public sealed class WorldArchiveManifest
 {
     public const int CurrentSchemaVersion = 1;
     public const int CurrentExporterVersion = 2;
+    internal const string CollisionEntryName = "collision.bin";
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int ExporterVersion { get; set; } = CurrentExporterVersion;
@@ -20,6 +21,8 @@ public sealed class WorldArchiveManifest
     public int FingerprintFormatVersion { get; set; } = WorldFingerprint.LegacyFormatVersion;
     public string Fingerprint { get; set; } = string.Empty;
     public string ContentHash { get; set; } = string.Empty;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CollisionSha256 { get; set; }
 
     public WorldArchiveDimensions Dimensions { get; set; } = new();
     public WorldArchiveLayers Layers { get; set; } = new();
