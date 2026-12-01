@@ -9,8 +9,8 @@ internal static class DepressionBreacher
         DrainageMap drainage, WaterBodyMap bodies, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        float resolution = Math.Max(width, height) / 512f;
-        int minimumArea = Math.Max(2, (int)MathF.Ceiling(16f * resolution * resolution));
+        float mapRelative = WorldGenerationScale.MapRelativeFactor(width, height);
+        int minimumArea = Math.Max(2, (int)MathF.Ceiling(16f * mapRelative * mapRelative));
         var deepest = bodies.Lakes.Select(basin => basin.Seed).ToArray();
         for (int index = 0; index < elevation.Length; index++)
         {

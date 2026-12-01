@@ -24,8 +24,8 @@ internal static class HydrologyPlanner
         var sources = new List<TilePosition>();
         var mouths = new HashSet<int>();
         var junctions = new List<TilePosition>();
-        float resolution = Math.Max(width, height) / 512f;
-        float tileArea = resolution * resolution;
+        float mapRelative = WorldGenerationScale.MapRelativeFactor(width, height);
+        float tileArea = mapRelative * mapRelative;
         int lakeTiles = 0;
         int oceanTiles = 0;
         for (int index = 0; index < elevation.Length; index++)
@@ -41,7 +41,7 @@ internal static class HydrologyPlanner
                 AddChannel(outlet);
 
         int riverCount = Math.Min(options.RiverCount, 20_000);
-        int minimumLength = Math.Max(3, (int)MathF.Ceiling(12f * resolution));
+        int minimumLength = Math.Max(3, (int)MathF.Ceiling(12f * mapRelative));
         float spacing = Math.Max(2f, MathF.Sqrt((float)elevation.Length / Math.Max(1, riverCount)) * 0.5f);
         float spacingSquared = spacing * spacing;
         int cellSize = Math.Max(1, (int)(spacing / 2f));
@@ -54,7 +54,7 @@ internal static class HydrologyPlanner
         foreach (int index in CandidateGrid.Indices(width, height, 250_000, cancellationToken))
         {
             if (drainage.Receivers[index] < 0 || elevation[index] < options.SeaLevel + 0.16f || lake[index] || bodies.Ocean[index] ||
-                moisture[index] < 76 || shoreDistance[index] < 6f * resolution) continue;
+                moisture[index] < 76 || shoreDistance[index] < 6f * mapRelative) continue;
             candidates.Add(index);
         }
         var random = new SplitMix64((ulong)options.Seed * 0x2545F4914F6CDD1DUL + 11UL);
@@ -108,7 +108,7 @@ internal static class HydrologyPlanner
             byte volume = (byte)Math.Clamp(32 + (int)(strength * 223f), 32, 255);
             flow[index] = Math.Max(flow[index], volume);
             if (lake[index]) continue;
-            float radius = Math.Max(0.5f, resolution * (0.45f + 0.45f * strength));
+            float radius = Math.Max(0.5f, mapRelative * (0.45f + 0.45f * strength));
             int extent = (int)MathF.Ceiling(radius);
             int row = index / width;
             int column = index - row * width;

@@ -4,8 +4,8 @@ internal static class ElevationSmoothing
 {
     public static int RadiusFor(int width, int height)
     {
-        float resolution = Math.Max(width, height) / 512f;
-        return Math.Max(1, (int)MathF.Round((MathF.Sqrt(1f + 8f * resolution * resolution) - 1f) / 2f));
+        float mapRelative = WorldGenerationScale.MapRelativeFactor(width, height);
+        return Math.Max(1, (int)MathF.Round((MathF.Sqrt(1f + 8f * mapRelative * mapRelative) - 1f) / 2f));
     }
 
     public static void Apply(float[] elevation, float[] scratch, int width, int height, int radius,
