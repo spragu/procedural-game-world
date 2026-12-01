@@ -370,12 +370,15 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     Terrain and distance filters rejected ineligible candidates. Core passed 492/492, browser passed 15/15,
     and quick quality accepted 30/30.
   - After P2-1 and P2-4. Review [5.3] steps 2 and 3, [7.3].
-- [ ] **P2-7 The gap rule.** Accept a candidate only if every blocker of any kind, including water, the map
+- [x] **P2-7 The gap rule.** `a081b68` Accept a candidate only if every blocker of any kind, including water, the map
   edge and other obstacles, is at least a gap `G` from its footprint. `G` is at least twice the radius of the
   largest actor that must pass, plus two tiles; the prototype used 3 units. Commit largest first. The pass
   runs after roads, sites and encounters are planned and before the final traversal, regions and validation.
   - Done when: placed obstacles block in the traversal map, and a test finds none closer than `G` to another
     blocker.
+  - Checked: a synthetic placement verified gap distances and largest-first ordering. The golden recipe
+    placed 107 forest obstacles on 281 tiles. Windows, Linux and the published WebAssembly atlas agreed
+    on the layout v9 hashes. Core passed 496/496, browser passed 15/15, and quality accepted 296/300.
   - After P1-7, P2-5 and P2-6. Changes output. Review [5.3] steps 4 and 5.
 - [ ] **P2-8 Validate placement independently.** A separate step that knows nothing about how placement was
   done: every previously playable tile that still fits an actor is still reachable, every road step keeps its
