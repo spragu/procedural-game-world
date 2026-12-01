@@ -61,10 +61,11 @@ public sealed class WorldArchiveTests
         Assert.True(package.Manifest.Layers.HasGameplay);
         Assert.True(package.Manifest.Layers.HasHydrology);
         string[] passNames = ["mask", "elevation", "sea level", "slope+shore", "temperature",
-            "moisture", "hydrology", "danger", "classify", "gameplay"];
+            "moisture", "hydrology", "danger", "classify", "gameplay crossings", "gameplay progression",
+            "gameplay construction", "gameplay regions", "gameplay sites and encounters"];
         Assert.NotNull(package.Manifest.GenerationPasses);
         Assert.Equal(passNames.Select(name => new GenerationPassVersion(name,
-                name switch { "classify" => 4, "gameplay" => 3, "moisture" or "hydrology" => 2, _ => 1 })),
+                name switch { "classify" => 4, "moisture" or "hydrology" => 2, _ => 1 })),
             package.Manifest.GenerationPasses);
         Assert.Equal(package.Manifest.GenerationPasses, package.ToGenerationResult().GenerationPasses);
 
@@ -154,7 +155,7 @@ public sealed class WorldArchiveTests
         Assert.False(package.Manifest.Layers.HasGameplay);
         Assert.Null(package.Gameplay);
         Assert.NotNull(package.Manifest.GenerationPasses);
-        Assert.DoesNotContain(package.Manifest.GenerationPasses, pass => pass.Name == "gameplay");
+        Assert.DoesNotContain(package.Manifest.GenerationPasses, pass => pass.Name.StartsWith("gameplay", StringComparison.Ordinal));
         Assert.Equal(originalFingerprint, WorldFingerprint.Compute(package.Map));
     }
 

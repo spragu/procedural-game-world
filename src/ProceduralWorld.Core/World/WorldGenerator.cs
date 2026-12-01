@@ -75,7 +75,7 @@ public static class WorldGenerator
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var fields = new Fields(w, h, execution.MaxDegreeOfParallelism, cancellationToken);
 
-        int passCount = options.Gameplay is null ? 9 : 10;
+        int passCount = 9 + (options.Gameplay is null ? 0 : GameplayPlanner.PassCount);
         var timings = new List<GenerationPassTiming>(passCount);
         var generationPasses = new List<GenerationPassVersion>(passCount);
 
@@ -109,7 +109,7 @@ public static class WorldGenerator
         var map = new WorldMap(options, tiles);
         GameplayWorld? gameplay = null;
         if (options.Gameplay is { } profile)
-            Time("gameplay", 3, () => gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken));
+            gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken, Time);
 
         clock.Stop();
         return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology, generationPasses);

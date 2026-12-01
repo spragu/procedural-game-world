@@ -107,24 +107,29 @@ public sealed class GameplayQualityTests
             MathF.Sqrt(CrossingPlanner.SquaredDistance(first, second)) * gameplay.Traversal.Scale.TileSize;
     }
 
-    [Fact]
-    public void CancellationAtGameplayStageDoesNotPublishAWorld()
+    [Theory]
+    [InlineData("gameplay crossings", 9)]
+    [InlineData("gameplay progression", 10)]
+    [InlineData("gameplay construction", 11)]
+    [InlineData("gameplay regions", 12)]
+    [InlineData("gameplay sites and encounters", 13)]
+    public void CancellationAtGameplayStageDoesNotPublishAWorld(string pass, int completedPasses)
     {
         using var cancellation = new CancellationTokenSource();
-        var progress = new CancelAtGameplay(cancellation);
+        var progress = new CancelAtGameplay(cancellation, pass);
         Assert.Throws<OperationCanceledException>(() => WorldGenerator.GenerateDetailed(
             new WorldGenerationOptions { Gameplay = new GameplayProfile() },
             progress: progress, cancellationToken: cancellation.Token));
-        Assert.Equal(new WorldGenerationProgress("gameplay", 9, 10), progress.Last);
+        Assert.Equal(new WorldGenerationProgress(pass, completedPasses, 14), progress.Last);
     }
 
-    private sealed class CancelAtGameplay(CancellationTokenSource cancellation) : IProgress<WorldGenerationProgress>
+    private sealed class CancelAtGameplay(CancellationTokenSource cancellation, string pass) : IProgress<WorldGenerationProgress>
     {
         public WorldGenerationProgress Last { get; private set; }
         public void Report(WorldGenerationProgress value)
         {
             Last = value;
-            if (value.Pass == "gameplay") cancellation.Cancel();
+            if (value.Pass == pass) cancellation.Cancel();
         }
     }
 }

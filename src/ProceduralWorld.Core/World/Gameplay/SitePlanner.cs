@@ -4,6 +4,8 @@ namespace ProceduralWorld.Core.World.Gameplay;
 
 internal static class SitePlanner
 {
+    internal const ulong SeedSalt = 0x53495445504C414EUL;
+
     public static WorldSite[] Plan(
         RegionMap regions,
         ReadOnlySpan<byte> reservations,
@@ -11,6 +13,17 @@ internal static class SitePlanner
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(regions);
+        ulong seed = unchecked((uint)regions.Traversal.Terrain.Options.Seed) ^ SeedSalt;
+        return Plan(regions, reservations, entry, seed, cancellationToken);
+    }
+
+    private static WorldSite[] Plan(
+        RegionMap regions,
+        ReadOnlySpan<byte> reservations,
+        TilePosition entry,
+        ulong seed,
+        CancellationToken cancellationToken)
+    {
         var traversal = regions.Traversal;
         var terrain = traversal.Terrain;
         var profile = traversal.Profile;
@@ -34,8 +47,8 @@ internal static class SitePlanner
                 cancellationToken.ThrowIfCancellationRequested();
                 var kind = (WorldSiteKind)(slot % 3);
                 var recipe = SiteCatalog.Get(region.Theme, kind);
-                var random = new SplitMix64(unchecked((ulong)(uint)terrain.Options.Seed ^ ((ulong)region.Id << 32) ^
-                    (ulong)(slot + 1) * 0x9E3779B97F4A7C15UL ^ 0x53495445504C414EUL));
+                var random = new SplitMix64(unchecked(seed ^ ((ulong)region.Id << 32) ^
+                    (ulong)(slot + 1) * 0x9E3779B97F4A7C15UL));
                 if (random.NextUInt() % (uint)recipe.RarityDenominator != 0) continue;
                 float radius = Math.Max(profile.PlayerRadius * (kind == WorldSiteKind.PublicEvent ? 6f : 4f), profile.ArenaRadius * recipe.RadiusScale);
                 var ranked = new List<(int Index, uint Priority)>();
@@ -88,11 +101,12 @@ internal static class SitePlanner
         WorldTile[] tiles,
         byte[] reservations,
         TilePosition entry,
+        ulong seed,
         CancellationToken cancellationToken)
     {
         var terrain = regions.Traversal.Terrain;
         if (tiles.Length != terrain.TileCount) throw new ArgumentException("Tile dimensions do not match the terrain.", nameof(tiles));
-        var sites = Plan(regions, reservations, entry, cancellationToken);
+        var sites = Plan(regions, reservations, entry, seed, cancellationToken);
         float tileSize = regions.Traversal.Scale.TileSize;
         float arrivalRadius = regions.Traversal.Profile.PlayerRadius * 2f;
         foreach (var site in sites)
