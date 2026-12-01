@@ -17,7 +17,7 @@ internal static partial class GameplayPlanner
     private static readonly GameplayPass<ValidatedLayout, PlannedActivities> SitesAndEncounters =
         new("gameplay sites and encounters", 1, SitePlanner.SeedSalt, PopulateSitesAndEncounters);
     private static readonly GameplayPass<(PlannedActivities Planned, IReadOnlyList<ScatterRule> Rules), ObstructedLayout> Obstacles =
-        new("gameplay obstacles", 3, 0x4F42535441434C45UL, PlaceObstacles);
+        new("gameplay obstacles", 4, 0x4F42535441434C45UL, PlaceObstacles);
     private static readonly GameplayPass<ObstructedLayout, GameplayWorld> Finalize =
         new("gameplay final traversal", 1, 0x46494E414C495A45UL, FinalizeGameplay);
     private static readonly GameplayPass<(RegionMap Before, GameplayWorld World), GameplayWorld> ValidateObstacles =

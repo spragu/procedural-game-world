@@ -1,0 +1,6 @@
+footprint: { shape: rectangle, width: 1.3, depth: 0.45 }
+collision: solid
+height: low
+tags: [stone, roadside, milestone]
+variants: 1
+rotation: quarter-turns

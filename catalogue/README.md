@@ -39,4 +39,9 @@ open cells. `cellSize` sets each cell's world-unit size. A structure rotates in
 quarter turns and places as one object before scatter. A local traversal check
 rejects any template placement that encloses space an actor could still occupy.
 
+The first catalogue pairs `mossy-boulder`, `driftwood-rocks`,
+`meridian-monolith`, `ruined-archway`, and `roadside-milestone` with the game's
+existing `MossyBoulders`, `DriftwoodRocks`, `MeridianMonolith`, `RuinedArchway`,
+and `RoadsideMilestone` props. Roadside placements stay beside protected roads.
+
 See [temperate-forest.yaml](scatter/temperate-forest.yaml) for both layer types.

@@ -1,0 +1,6 @@
+footprint: { shape: rectangle, width: 1.5, depth: 0.6 }
+collision: solid
+height: low
+tags: [rock, shore, driftwood]
+variants: 1
+rotation: quarter-turns

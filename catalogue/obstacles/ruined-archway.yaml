@@ -1,0 +1,6 @@
+footprint: { shape: rectangle, width: 1.8, depth: 0.65 }
+collision: solid
+height: tall
+tags: [stone, roadside, ruin]
+variants: 1
+rotation: quarter-turns

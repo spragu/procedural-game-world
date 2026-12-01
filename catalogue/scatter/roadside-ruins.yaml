@@ -1,0 +1,8 @@
+biomes: [Grassland, Shrubland, TemperateForest, BorealForest, Savanna, AlpineMeadow]
+danger: { min: 0.16 }
+layers:
+  - archetypes: { roadside-milestone: 4, meridian-monolith: 2, ruined-archway: 1 }
+    spacing: 14
+    patch: { wavelength: 48, coverage: 0.55 }
+    slope: { max: 0.02 }
+    distanceToRoad: { min: 3, max: 19 }

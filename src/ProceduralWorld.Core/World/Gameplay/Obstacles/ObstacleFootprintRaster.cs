@@ -10,7 +10,7 @@ internal static class ObstacleFootprintRaster
         float halfWidth = footprint.Width * candidate.Scale * 0.5f;
         float halfDepth = footprint.Depth * candidate.Scale * 0.5f;
         bool circle = footprint.Shape == ObstacleFootprintShape.Circle;
-        var (sin, cos) = circle ? (0f, 1f) : MathF.SinCos(candidate.RotationDegrees * (MathF.PI / 180f));
+        var (sin, cos) = circle ? (0f, 1f) : RectangleAxes(candidate);
         float absSin = MathF.Abs(sin);
         float absCos = MathF.Abs(cos);
         float extentX = halfWidth * absCos + halfDepth * absSin;
@@ -44,6 +44,15 @@ internal static class ObstacleFootprintRaster
             }
         return tiles.Count > 0;
     }
+
+    private static (float Sin, float Cos) RectangleAxes(ObstacleCandidate candidate) => candidate.RotationDegrees switch
+    {
+        0f => (0f, 1f),
+        90f => (1f, 0f),
+        180f => (0f, -1f),
+        270f => (-1f, 0f),
+        _ => MathF.SinCos(candidate.RotationDegrees * (MathF.PI / 180f)),
+    };
 
     private static bool RasterizeStructure(ObstacleCandidate candidate, StructureTemplate structure, WorldMap terrain,
         WorldScale scale, List<int> tiles)

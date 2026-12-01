@@ -58,7 +58,7 @@ public sealed class ObstaclePlacementTests
     {
         var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Seed = 1337, Gameplay = new GameplayProfile() });
         var gameplay = Assert.IsType<GameplayWorld>(result.Gameplay);
-        var scatter = gameplay.Obstacles.Where(obstacle => ObstacleCatalogue.BuiltIn.ContainsKey(obstacle.ArchetypeId)).ToArray();
+        var scatter = gameplay.Obstacles.Where(obstacle => obstacle.ArchetypeId is "oak" or "birch" or "mossy-boulder").ToArray();
         Assert.NotEmpty(scatter);
         Assert.All(scatter, obstacle =>
         {
@@ -69,5 +69,34 @@ public sealed class ObstaclePlacementTests
             Assert.False(gameplay.CanSpawnAt(x, y));
             Assert.True(result.Map[x, y].Biome is BiomeId.TemperateForest or BiomeId.BorealForest);
         });
+    }
+
+    [Fact]
+    public void FirstCataloguePlacesForestShoreAndRoadsidePropsOnOneValidatedWorld()
+    {
+        var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Seed = 1337, Gameplay = new GameplayProfile() });
+        var gameplay = Assert.IsType<GameplayWorld>(result.Gameplay);
+        Assert.Contains(gameplay.Obstacles, value => value.ArchetypeId == "mossy-boulder");
+        var driftwood = gameplay.Obstacles.Where(value => value.ArchetypeId == "driftwood-rocks").ToArray();
+        Assert.NotEmpty(driftwood);
+        Assert.All(driftwood, value =>
+        {
+            var position = TileAt(value);
+            Assert.True(result.Map[position.X, position.Y].Biome is BiomeId.Beach or BiomeId.RockyShore or BiomeId.SaltMarsh or BiomeId.Marsh);
+        });
+        var roadside = gameplay.Obstacles.Where(value => value.ArchetypeId is "roadside-milestone" or "ruined-archway" or "meridian-monolith").ToArray();
+        Assert.NotEmpty(roadside);
+        foreach (var obstacle in roadside)
+        {
+            var position = TileAt(obstacle);
+            const GameplayReservation roads = GameplayReservation.PrimaryRoute | GameplayReservation.AlternateRoute | GameplayReservation.NetworkRoad;
+            Assert.Equal(GameplayReservation.None, gameplay.ReservationAt(position.X, position.Y) & roads);
+            Assert.Contains(Enumerable.Range(position.Y - 10, 21), y => Enumerable.Range(position.X - 10, 21)
+                .Any(x => (gameplay.ReservationAt(x, y) & roads) != GameplayReservation.None));
+        }
+        Assert.Equal("gameplay obstacle validation", result.Timings[^1].Pass);
+
+        TilePosition TileAt(WorldObstacle value) => new((int)(value.WorldX / gameplay.Traversal.Scale.TileSize),
+            (int)(value.WorldY / gameplay.Traversal.Scale.TileSize));
     }
 }

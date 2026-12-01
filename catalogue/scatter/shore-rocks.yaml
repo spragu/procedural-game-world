@@ -1,0 +1,7 @@
+biomes: [Beach, RockyShore, SaltMarsh, Marsh]
+layers:
+  - archetypes: { driftwood-rocks: 1 }
+    spacing: 5.5
+    patch: { wavelength: 36, coverage: 0.62 }
+    slope: { max: 0.018 }
+    distanceToWater: { max: 18 }
