@@ -518,12 +518,17 @@ What the two projects agree on: movement rules, sight limits, the archive format
     saved position and a flooded checkpoint resumed at the registered landing with resources and timers
     preserved. Backend guard tests rejected moves outside the verified local landing and altered timers.
   - After P3-5. Review [10.2].
-- [ ] **P3-9 Game: pin the repackaged Elderglen.** Put the new hash in
+- [x] **P3-9 Game: pin the repackaged Elderglen.** (game `2acd7437`) Put the new hash in
   `GameData/Worlds/elderglen-expanse.json`, as was done for the landmark pads. Parcels are prepared again
   under the new hash. The 34,332 land tiles that touch blocking water stop counting as usable ground, so a
   parcel site or anchor can move.
   - Done when: the server starts on the new archive, and a comparison of parcel assignments and anchors is
     noted here.
+  - Checked: local regional server startup and the portal round-trip passed on the new pin. All 20
+    fixed-outworld integration tests passed. Both builds assigned all 4,194,304 tiles to 155 parcels.
+    After one-to-one nearest-anchor matching, 3,218 tiles changed parcels and 14 anchors moved, by up to
+    1.80 units. Row ordering renumbered 26 parcels, giving 431,515 differences by raw parcel id.
+    The new geometry fingerprint is `21a5fe235d6019a72e02458be775cdf3e3187fd654c9d32e554b03b8d0747179`.
   - After P3-6, P3-7 and P3-8. Review [10.1], [10.2]. Decision 9.
 - [ ] **P3-10 Game: playtest the crossings.** Elderglen has 33 bridges and 65 wadeable stream reaches. Judge
   whether rivers and lakes shape movement well, and measure how much longer journeys become; the review did
