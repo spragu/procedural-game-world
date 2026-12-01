@@ -327,8 +327,10 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     content hash. The manifest records the five gameplay pass versions. Core passed 478/478, browser
     passed 15/15, and the quick quality sweep accepted 30/30.
   - After P1-1. Review [7.1].
-- [ ] **P2-2 Widen the reservation flags.** `GameplayReservation` is a byte and uses all eight bits.
+- [x] **P2-2 Widen the reservation flags.** `fd86be1` `GameplayReservation` was a byte and used all eight bits.
   - Done when: there is room for an obstacle keep-out flag, and archives still round-trip.
+  - Checked: both readers round-tripped the ninth bit. The compact golden archive stayed byte-identical,
+    and original Elderglen still verified. Core passed 480/480, browser passed 15/15, and quick quality accepted 30/30.
   - Review [7.3].
 
 ### Catalogue
