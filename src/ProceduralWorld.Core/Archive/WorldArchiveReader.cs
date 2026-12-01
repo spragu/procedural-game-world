@@ -184,7 +184,7 @@ public static class WorldArchiveReader
         return new WorldArchivePackage(manifest, map, gameplayWorld, hydrology, loadedChunks) { TraversalRules = traversalRules };
     }
 
-    private static Dictionary<string, ZipArchiveEntry> ValidateEntries(
+    internal static Dictionary<string, ZipArchiveEntry> ValidateEntries(
         ZipArchive zip, long maximumExpandedBytes, CancellationToken cancellationToken)
     {
         var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
@@ -457,7 +457,7 @@ public static class WorldArchiveReader
             throw new InvalidDataException($"Archive entry '{entry.FullName}' contains trailing bytes.");
     }
 
-    private static void ValidateSafeZipEntryPath(string entryPath)
+    internal static void ValidateSafeZipEntryPath(string entryPath)
     {
         if (string.IsNullOrWhiteSpace(entryPath))
             throw new InvalidDataException("Archive entry path is empty.");
