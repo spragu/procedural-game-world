@@ -80,16 +80,16 @@ A clean working tree and a known starting point. Nothing here changes generated 
   uncommitted since September.
   - Done when: `git status` shows none of them as modified, and both test suites pass.
   - Review [7.6].
-- [ ] **P0-2 Clear the untracked files.** Add `publish-webc/` (94 MB) to `.gitignore`, which covers only
+- [x] **P0-2 Clear the untracked files.** `2e0d1a3` Add `publish-webc/` (94 MB) to `.gitignore`, which covers only
   `publish-web/`. Commit or delete `docs/bullet-hell-mmo-world-streaming-implementation-plan.md` and
   `global.json`. Commit the review and this list.
   - Done when: `git status` lists no untracked files.
   - Review [7.6]. `global.json` is not in the review; it was untracked when this list was written.
-- [ ] **P0-3 Move the unrelated documents out.** `docs/meal-plan.md` and `docs/meal-preferences.yaml` are
+- [x] **P0-3 Move the unrelated documents out.** `69618b3` `docs/meal-plan.md` and `docs/meal-preferences.yaml` are
   tracked and have nothing to do with the project.
   - Done when: `git ls-files docs` lists neither.
   - Review [7.6].
-- [ ] **P0-4 Keep the measurement probe.** The review's numbers came from three console projects, `Probe`,
+- [x] **P0-4 Keep the measurement probe.** `dc176f5` The review's numbers came from three console projects, `Probe`,
   `TileMem` and `RegistryCheck`, in a scratch folder:
   `c:\Users\spagu\.copilot\session-state\0933a6f1-4d55-418b-b8de-e127364a0e47\files\pw-probe`. Copy it
   somewhere permanent. Many checks below repeat its measurements.
@@ -100,6 +100,14 @@ A clean working tree and a known starting point. Nothing here changes generated 
   and `--quality`) once. The review ran none of them.
   - Done when: the results are noted here, and each failure is a new task in this phase.
   - After P0-1. Review [11.2].
+  - Baseline on Windows x64, .NET 10.0.12, Node 24.19.0, generator v7, gameplay layout v6 and fingerprint v4.
+    Core tests passed 452/452 and browser tests passed 15/15.
+  - 512 x 320 generation medians for seeds 1337 and 42 were 172.6 and 115.2 ms with `--quick`
+    and 384.1 and 221.1 ms with `--gameplay --quick`. Managed allocations were 13.68 and 13.41 MiB
+    without gameplay and 24.77 and 22.85 MiB with gameplay.
+  - `--quality` accepted 100/100 worlds for each shape. Median connected walkable land was 98.9%
+    for islands, 99.7% for continents and 90.1% for archipelagos. Minimum route and arena clearance
+    were 5 and 25 world units across all shapes. `--quality --quick` accepted 30/30 worlds.
 - [ ] **P0-6 Refresh the documents that have drifted.** `docs/unity-world-export-plan.md` describes
   `WorldArchiveLoader`, `ImportedWorld`, `WorldPalette`, `WorldMapVisualizer` and `WorldImportEditor`, none of
   which exist in the game, and a 512 x 320 reference world where the game ships 2048 x 2048. `README.md`
