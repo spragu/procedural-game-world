@@ -360,12 +360,15 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     margin at 0.5, 1, or 2 units per tile. Golden hashes matched. Core passed 490/490, browser passed 15/15,
     and quick quality accepted 30/30.
   - After P2-2. Review [5.3] step 1.
-- [ ] **P2-6 Candidates from hashes.** For each rule, lay a grid of cells one spacing wide in world
+- [x] **P2-6 Candidates from hashes.** `eb927c3` For each rule, lay a grid of cells one spacing wide in world
   coordinates. Each cell yields at most one candidate whose position, size, variant and acceptance come from
   a hash of the world seed, the rule and the cell: no shared random stream, no dependence on the raster. A
   candidate survives if the patch noise at its position, sampled in world units, passes the rule's coverage
   and the local biome, slope and moisture match.
   - Done when: a test gets the same candidates whatever order the cells are visited in.
+  - Checked: forward and reverse sweeps matched candidate-for-candidate, while another seed differed.
+    Terrain and distance filters rejected ineligible candidates. Core passed 492/492, browser passed 15/15,
+    and quick quality accepted 30/30.
   - After P2-1 and P2-4. Review [5.3] steps 2 and 3, [7.3].
 - [ ] **P2-7 The gap rule.** Accept a candidate only if every blocker of any kind, including water, the map
   edge and other obstacles, is at least a gap `G` from its footprint. `G` is at least twice the radius of the
