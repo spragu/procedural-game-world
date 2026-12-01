@@ -25,13 +25,16 @@ and inward to the core. Terrain can make inward roads merge. The graph describes
 the designed connections, not every geometric intersection between roads or every
 possible shortcut across open land.
 
-The planner tries five circuit scales and three rotations, with bounded coastal
-candidate searches. It reuses the route-search workspace. Routes prefer dry land
-and can add short river bridges; lakes, ocean, and glaciers remain blocked. Each
-river centerline run is limited to 16 world units. After construction, all network
-steps must pass the real clearance and no-corner-cut checks at road half-width plus
-player radius. A layout that cannot satisfy these rules is rejected, not silently
-replaced with a different seed or a broken loop.
+The planner tries five circuit scales and three rotations, then retries with
+wider search corridors if roads need room to detour upstream. Routes prefer dry
+land and can add short river bridges. Lakes, ocean, and glaciers block the search.
+The search treats each potential bridge as a straight crossing from bank to bank
+and measures the river run against the 16-world-unit limit. After construction,
+all network steps must pass clearance and no-corner-cut checks at road half-width
+plus player radius. Every accepted layout contains a valid circuit for its seed.
+
+Main progression bridges favor wide approaches. A narrower bridge can connect
+additional land if it meets the required route clearance and the same span limit.
 
 ## Settings and identity
 

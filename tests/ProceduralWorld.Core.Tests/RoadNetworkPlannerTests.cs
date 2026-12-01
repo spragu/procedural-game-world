@@ -5,6 +5,32 @@ namespace ProceduralWorld.Core.Tests;
 
 public sealed class RoadNetworkPlannerTests
 {
+    [Fact]
+    public void ARegionalRoadSearchTakesTheNarrowUpstreamCrossing()
+    {
+        var map = TraversalTests.Terrain(64, 128, (x, y) =>
+            x >= 24 && x < (y < 16 ? 26 : 34) ? BiomeId.River : BiomeId.Grassland);
+        var profile = new GameplayProfile { WorldExtent = 256f };
+        var planning = TraversalPlanner.BuildForRoadConstruction(map, profile, default);
+        var workspace = new RouteSearchWorkspace(map.TileCount);
+        var start = new TilePosition(12, 96);
+        var destination = new TilePosition(48, 96);
+
+        var unconstrained = RoutePlanner.FindWithWorkspace(planning, start, destination, 1f, workspace);
+        Assert.NotNull(unconstrained);
+        Assert.Contains(unconstrained.Tiles, tile => tile.Y >= 16 && map[tile.X, tile.Y].Biome == BiomeId.River);
+
+        var route = RoutePlanner.FindWithWorkspace(planning, start, destination, 1f, workspace,
+            maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
+        Assert.NotNull(route);
+        var riverCells = route.Tiles.Where(tile => map[tile.X, tile.Y].Biome == BiomeId.River).ToArray();
+        Assert.NotEmpty(riverCells);
+        Assert.All(riverCells, tile => Assert.InRange(tile.Y, 0, 23));
+        Assert.InRange(riverCells.Length, 1, 8);
+        for (int i = 1; i < route.Tiles.Count; i++)
+            Assert.True(planning.CanStep(route.Tiles[i - 1], route.Tiles[i], 1f));
+    }
+
     [Theory]
     [InlineData(1337, ContinentShape.Continent)]
     [InlineData(42, ContinentShape.Continent)]

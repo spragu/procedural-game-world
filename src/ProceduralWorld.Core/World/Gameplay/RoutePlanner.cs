@@ -13,6 +13,9 @@ internal sealed class RouteSearchWorkspace
     public int[] Costs { get; }
     public byte[] Parents { get; }
     public PriorityQueue<(int Index, int Cost), (int Estimate, int Index)> Frontier { get; } = new();
+    private ushort[]? _riverEdgeLengths;
+
+    public ushort[] RiverEdgeLengths => _riverEdgeLengths ??= new ushort[Costs.Length];
 
     public void Reset(int tileCount)
     {
@@ -34,7 +37,7 @@ public static class RoutePlanner
         float radius,
         IReadOnlySet<int>? excluded = null,
         CancellationToken cancellationToken = default)
-        => FindWithWorkspace(traversal, start, destination, radius, null, excluded, cancellationToken);
+        => FindWithWorkspace(traversal, start, destination, radius, null, excluded, cancellationToken: cancellationToken);
 
     internal static WorldRoute? FindWithWorkspace(
         TraversalMap traversal,
@@ -43,8 +46,9 @@ public static class RoutePlanner
         float radius,
         RouteSearchWorkspace? workspace,
         IReadOnlySet<int>? excluded = null,
+        float? maximumRiverSpan = null,
         CancellationToken cancellationToken = default)
-        => Search(traversal, start, destination, radius, workspace, excluded, null, cancellationToken);
+        => Search(traversal, start, destination, radius, workspace, excluded, null, maximumRiverSpan, cancellationToken);
 
     internal static WorldRoute? FindConstrained(
         TraversalMap traversal,
@@ -54,8 +58,9 @@ public static class RoutePlanner
         RouteSearchWorkspace workspace,
         Func<TilePosition, bool> allowed,
         IReadOnlySet<int>? excluded = null,
+        float? maximumRiverSpan = null,
         CancellationToken cancellationToken = default)
-        => Search(traversal, start, destination, radius, workspace, excluded, allowed, cancellationToken);
+        => Search(traversal, start, destination, radius, workspace, excluded, allowed, maximumRiverSpan, cancellationToken);
 
     private static WorldRoute? Search(
         TraversalMap traversal,
@@ -65,6 +70,7 @@ public static class RoutePlanner
         RouteSearchWorkspace? workspace,
         IReadOnlySet<int>? excluded,
         Func<TilePosition, bool>? allowed,
+        float? maximumRiverSpan,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(traversal);
@@ -75,11 +81,18 @@ public static class RoutePlanner
         int width = terrain.Width;
         int startIndex = terrain.Index(start.X, start.Y);
         int destinationIndex = terrain.Index(destination.X, destination.Y);
+        if (maximumRiverSpan.HasValue &&
+            (terrain.Tiles[startIndex].Biome == BiomeId.River || terrain.Tiles[destinationIndex].Biome == BiomeId.River))
+            return null;
+
         workspace ??= new RouteSearchWorkspace(terrain.TileCount);
         workspace.Reset(terrain.TileCount);
         var costs = workspace.Costs;
         var parents = workspace.Parents;
         var frontier = workspace.Frontier;
+        ushort[]? edgeLengths = maximumRiverSpan.HasValue ? workspace.RiverEdgeLengths : null;
+        float riverSpan = maximumRiverSpan.GetValueOrDefault();
+        float tileSize = traversal.Scale.TileSize;
         costs[startIndex] = 0;
         frontier.Enqueue((startIndex, 0), (Estimate(start), startIndex));
         int visited = 0;
@@ -93,24 +106,59 @@ public static class RoutePlanner
             for (int directionIndex = 0; directionIndex < Directions.Length; directionIndex++)
             {
                 var direction = Directions[directionIndex];
-                var next = new TilePosition(position.X + direction.X, position.Y + direction.Y);
-                if (allowed is not null && (!allowed(next) ||
-                    (direction.X != 0 && direction.Y != 0 &&
-                        (!allowed(new(position.X, next.Y)) || !allowed(new(next.X, position.Y)))))) continue;
-                if (!traversal.CanStep(position, next, radius)) continue;
-                int nextIndex = next.Y * width + next.X;
-                if (excluded?.Contains(nextIndex) == true && nextIndex != destinationIndex) continue;
-                int movement = direction.X == 0 || direction.Y == 0 ? 10 : 14;
-                int constructionCost = terrain.Tiles[nextIndex].Biome == BiomeId.River ? 80 : 0;
-                int candidateCost = current.Cost + movement + constructionCost + (int)(terrain.Tiles[nextIndex].Danger * 16f);
+                bool diagonal = direction.X != 0 && direction.Y != 0;
+                int movement = diagonal ? 14 : 10;
+                if (!TryStep(position, direction, movement, out var next, out int nextIndex, out int edgeCost)) continue;
+
+                int steps = 1;
+                if (edgeLengths is not null && terrain.Tiles[nextIndex].Biome == BiomeId.River)
+                {
+                    // Treat a bridge as one bank-to-bank edge. River cells never become search nodes,
+                    // so a route cannot turn and spend several short crossings on one long run.
+                    float stepLength = diagonal ? tileSize * MathF.Sqrt(2f) : tileSize;
+                    while (terrain.Tiles[nextIndex].Biome == BiomeId.River)
+                    {
+                        if (steps * stepLength > riverSpan ||
+                            !TryStep(next, direction, movement, out next, out nextIndex, out int stepCost))
+                        {
+                            nextIndex = -1;
+                            break;
+                        }
+                        edgeCost += stepCost;
+                        steps++;
+                    }
+                    if (nextIndex < 0) continue;
+                }
+
+                int candidateCost = current.Cost + edgeCost;
                 if (candidateCost >= costs[nextIndex]) continue;
                 costs[nextIndex] = candidateCost;
                 parents[nextIndex] = (byte)(directionIndex + 1);
+                if (edgeLengths is not null) edgeLengths[nextIndex] = (ushort)steps;
                 frontier.Enqueue((nextIndex, candidateCost), (candidateCost + Estimate(next), nextIndex));
             }
         }
 
         return null;
+
+        bool TryStep(TilePosition from, TilePosition direction, int movement,
+            out TilePosition next, out int nextIndex, out int cost)
+        {
+            next = new TilePosition(from.X + direction.X, from.Y + direction.Y);
+            nextIndex = -1;
+            cost = 0;
+            if (!traversal.CanStep(from, next, radius)) return false;
+            if (allowed is not null && (!allowed(next) ||
+                (direction.X != 0 && direction.Y != 0 &&
+                    (!allowed(new(from.X, next.Y)) || !allowed(new(next.X, from.Y)))))) return false;
+
+            nextIndex = next.Y * width + next.X;
+            if (excluded?.Contains(nextIndex) == true && nextIndex != destinationIndex) return false;
+            WorldTile tile = terrain.Tiles[nextIndex];
+            int constructionCost = tile.Biome == BiomeId.River ? 80 : 0;
+            cost = movement + constructionCost + (int)(tile.Danger * 16f);
+            return true;
+        }
 
         int Estimate(TilePosition position)
         {
@@ -127,10 +175,15 @@ public static class RoutePlanner
             while (current != startIndex)
             {
                 if ((path.Count & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
-                path.Add(new(current % width, current / width));
                 var direction = Directions[parents[current] - 1];
-                length += direction.X == 0 || direction.Y == 0 ? 1f : MathF.Sqrt(2f);
-                current -= direction.Y * width + direction.X;
+                int steps = edgeLengths?[current] ?? 1;
+                float stepLength = direction.X == 0 || direction.Y == 0 ? 1f : MathF.Sqrt(2f);
+                for (int step = 0; step < steps; step++)
+                {
+                    path.Add(new(current % width, current / width));
+                    length += stepLength;
+                    current -= direction.Y * width + direction.X;
+                }
             }
             path.Add(start);
             path.Reverse();

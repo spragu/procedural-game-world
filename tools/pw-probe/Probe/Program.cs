@@ -30,7 +30,7 @@ switch (command)
     case "content": ContentVariety(); break;
     case "blight": BlightThreshold(); break;
     case "scale": ChosenScale(); break;
-    case "scalesweep": ScaleSweep(int.Parse(args[1])); break;
+    case "scalesweep": ScaleSweep(int.Parse(args[1]), args.Skip(2).Select(int.Parse).ToArray()); break;
     case "rivers": RiverWidths(); break;
     case "scalequality": ScaleQuality(int.Parse(args[1])); break;
     case "elderglenwater": ElderglenWater(); break;
@@ -40,7 +40,7 @@ switch (command)
     case "exportworld": ExportWorlds(args[1], int.Parse(args[2]), float.Parse(args[3]), args.Skip(4).Select(int.Parse).ToArray()); break;
     case "obstacles": Obstacles(); break;
     default:
-        Console.WriteLine("resdep <sizes...> | determinism | open | compress | newline <outDir> | repro <outDir> | biomes <seeds> | readerfuzz | perf | content | blight | scale | scalesweep <seeds> | rivers | scalequality <seeds> | elderglenwater | glacier | followups | obstacles");
+        Console.WriteLine("resdep <sizes...> | determinism | open | compress | newline <outDir> | repro <outDir> | biomes <seeds> | readerfuzz | perf | content | blight | scale | scalesweep <seeds> [raster sizes...] | rivers | scalequality <seeds> | elderglenwater | glacier | followups | obstacles");
         break;
 }
 
@@ -577,10 +577,11 @@ static void RiverWidths()
 
 // ---------------------------------------------------------------------------------------------------------------
 // E12: at a fixed 2-unit tile, how does acceptance change as the world (and so the raster) grows?
-static void ScaleSweep(int seedCount)
+static void ScaleSweep(int seedCount, int[] sizes)
 {
     Console.WriteLine($"Continent, default profile and options, seeds 0..{seedCount - 1}, 2 units per tile in every row.");
-    foreach (int size in new[] { 512, 1024, 2048 })
+    if (sizes.Length == 0) sizes = [512, 1024, 2048];
+    foreach (int size in sizes)
     {
         float extent = size * 2f;
         int accepted = 0;
@@ -588,7 +589,12 @@ static void ScaleSweep(int seedCount)
         var riverWidths = new List<int>();
         for (int seed = 0; seed < seedCount; seed++)
         {
-            var options = new WorldGenerationOptions { Seed = seed, Width = size, Height = size, Gameplay = new GameplayProfile { WorldExtent = extent } };
+            var options = new WorldGenerationOptions
+            {
+                Seed = seed,
+                Size = new WorldSize(extent, extent, 2f),
+                Gameplay = new GameplayProfile(),
+            };
             try
             {
                 WorldGenerator.GenerateDetailed(options);
@@ -598,6 +604,7 @@ static void ScaleSweep(int seedCount)
             {
                 string reason = exception.Message.Split('.')[0];
                 reasons[reason] = reasons.GetValueOrDefault(reason) + 1;
+                Console.WriteLine($"  {size}x{size} seed {seed} rejected: {exception.Message}");
             }
 
             // Widest river run along rows in the natural terrain, as a measure of channel width in tiles.
@@ -620,7 +627,7 @@ static void ScaleSweep(int seedCount)
         riverWidths.Sort();
         int medianWidth = riverWidths.Count == 0 ? 0 : riverWidths[riverWidths.Count / 2];
         Console.WriteLine($"  {size}x{size} tiles = {extent} units: accepted {accepted}/{seedCount}; median east-west river run {medianWidth} tiles = {medianWidth * 2} units; " +
-            $"bridge limit 16 units = {16 / (2 * Math.Sqrt(2)):0.0} river tiles along a road" +
+            "bridge limit 16 units" +
             (reasons.Count == 0 ? "" : "; rejections: " + string.Join("; ", reasons.Select(pair => $"{pair.Value}x {pair.Key}"))));
     }
 }

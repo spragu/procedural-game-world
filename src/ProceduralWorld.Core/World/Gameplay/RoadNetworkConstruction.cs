@@ -9,20 +9,6 @@ internal static class RoadNetworkConstruction
         var natural = TraversalPlanner.Build(terrain, profile, cancellationToken);
         var planning = TraversalPlanner.BuildForRoadConstruction(terrain, profile, cancellationToken);
         var network = RoadNetworkPlanner.Plan(planning, natural, entry, core, landingCount, workspace, CanPlaceLanding, cancellationToken);
-        foreach (var road in network.Roads)
-        {
-            float waterLength = 0;
-            foreach (var position in road.Route.Tiles)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (terrain[position.X, position.Y].Biome == BiomeId.River)
-                {
-                    waterLength += natural.Scale.TileSize * MathF.Sqrt(2f);
-                    if (waterLength > 16f) throw new GameplayGenerationException("A regional road would require an excessively long river crossing.");
-                }
-                else waterLength = 0;
-            }
-        }
         float routeRadius = profile.MinimumRouteWidth / 2f + profile.PlayerRadius;
         int radius = (int)MathF.Ceiling(routeRadius / natural.Scale.TileSize + 0.5f);
         foreach (var road in network.Roads)

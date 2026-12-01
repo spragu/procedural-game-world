@@ -18,6 +18,8 @@ public sealed record WorldCrossing(int Id, TilePosition From, TilePosition To, T
 
 internal static class CrossingPlanner
 {
+    internal const float MaximumRiverSpan = 16f;
+
     private readonly record struct BridgeSite(TilePosition From, TilePosition To, TilePosition Center, bool Horizontal, int HalfWidth)
     {
         public int MinX => Horizontal ? From.X : Center.X - HalfWidth;
@@ -33,43 +35,50 @@ internal static class CrossingPlanner
     {
         var scale = profile.GetScale(terrain);
         int spacing = Math.Max(8, (int)MathF.Ceiling(64f / scale.TileSize));
-        float planningWidth = 3f * Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth);
-        var traversal = TraversalPlanner.Build(terrain, profile, cancellationToken);
-        var areas = ConnectivityMap.Build(traversal, planningWidth / 2f, cancellationToken);
-        var parents = Enumerable.Range(0, areas.Areas.Count + 1).ToArray();
-        var candidates = FindSites(terrain, scale, planningWidth, cancellationToken)
-            .Select(site => (Site: site, From: areas.AreaAt(site.From.X, site.From.Y), To: areas.AreaAt(site.To.X, site.To.Y)))
-            .Where(candidate => candidate.From != 0 && candidate.To != 0 && candidate.From != candidate.To)
-            .OrderByDescending(candidate => areas.Areas[candidate.From - 1].TileCount + areas.Areas[candidate.To - 1].TileCount)
-            .ThenBy(candidate => candidate.Site.Span)
-            .ThenBy(candidate => candidate.Site.Center.Y).ThenBy(candidate => candidate.Site.Center.X);
-
+        float routeWidth = Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth);
         var crossings = new List<WorldCrossing>();
-        foreach (var candidate in candidates)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (crossings.Count == 6) break;
-            int from = Root(candidate.From);
-            int to = Root(candidate.To);
-            if (from == to) continue;
-            if (crossings.Any(crossing =>
-                SquaredDistance(candidate.Site.Center, crossing.Center) < (long)spacing * spacing)) continue;
-
-            Paint(candidate.Site, terrain, tiles);
-            parents[to] = from;
-            crossings.Add(candidate.Site.Describe(crossings.Count + 1, scale.TileSize));
-        }
-
+        ConnectAreas(3f * routeWidth);
+        if (crossings.Count < 6) ConnectAreas(routeWidth);
         return crossings;
 
-        int Root(int area)
+        void ConnectAreas(float width)
         {
-            while (parents[area] != area)
+            var traversal = TraversalPlanner.Build(terrain, profile, cancellationToken);
+            var areas = ConnectivityMap.Build(traversal, width / 2f, cancellationToken);
+            if (areas.Areas.Count < 2) return;
+
+            var parents = Enumerable.Range(0, areas.Areas.Count + 1).ToArray();
+            var candidates = FindSites(terrain, scale, width, cancellationToken)
+                .Select(site => (Site: site, From: areas.AreaAt(site.From.X, site.From.Y), To: areas.AreaAt(site.To.X, site.To.Y)))
+                .Where(candidate => candidate.From != 0 && candidate.To != 0 && candidate.From != candidate.To)
+                .OrderByDescending(candidate => areas.Areas[candidate.From - 1].TileCount + areas.Areas[candidate.To - 1].TileCount)
+                .ThenBy(candidate => candidate.Site.Span)
+                .ThenBy(candidate => candidate.Site.Center.Y).ThenBy(candidate => candidate.Site.Center.X);
+
+            foreach (var candidate in candidates)
             {
-                parents[area] = parents[parents[area]];
-                area = parents[area];
+                cancellationToken.ThrowIfCancellationRequested();
+                if (crossings.Count == 6) break;
+                int from = Root(candidate.From);
+                int to = Root(candidate.To);
+                if (from == to) continue;
+                if (crossings.Any(crossing =>
+                    SquaredDistance(candidate.Site.Center, crossing.Center) < (long)spacing * spacing)) continue;
+
+                Paint(candidate.Site, terrain, tiles);
+                parents[to] = from;
+                crossings.Add(candidate.Site.Describe(crossings.Count + 1, scale.TileSize));
             }
-            return area;
+
+            int Root(int area)
+            {
+                while (parents[area] != area)
+                {
+                    parents[area] = parents[parents[area]];
+                    area = parents[area];
+                }
+                return area;
+            }
         }
     }
 
@@ -113,7 +122,8 @@ internal static class CrossingPlanner
             {
                 Paint(site, terrain, tiles);
                 var repaired = TraversalPlanner.Build(terrain, profile, cancellationToken);
-                var route = RoutePlanner.FindWithWorkspace(repaired, start, destination, radius, workspace, excluded, cancellationToken);
+                var route = RoutePlanner.FindWithWorkspace(repaired, start, destination, radius, workspace, excluded,
+                    cancellationToken: cancellationToken);
                 var crossing = site.Describe(crossings.Count + 1, traversal.Scale.TileSize) with { IsRouteRepair = true };
                 if (route is null || !acceptRoute(route, crossing)) continue;
                 cancellationToken.ThrowIfCancellationRequested();
@@ -181,7 +191,8 @@ internal static class CrossingPlanner
     private static IEnumerable<BridgeSite> FindSites(WorldMap terrain, WorldScale scale, float width, CancellationToken cancellationToken)
     {
         int halfWidth = (int)MathF.Ceiling(width / (2f * scale.TileSize) + 0.5f);
-        int maxSpan = Math.Max(2, (int)MathF.Ceiling(16f / scale.TileSize));
+        int maxSpan = (int)MathF.Min(Math.Max(terrain.Width, terrain.Height), MaximumRiverSpan / scale.TileSize);
+        if (maxSpan < 1) yield break;
         int padding = halfWidth + 1;
         int sampleStep = Math.Max(1, (int)(width / (4f * scale.TileSize)));
         for (int row = padding; row < terrain.Height - padding; row++)

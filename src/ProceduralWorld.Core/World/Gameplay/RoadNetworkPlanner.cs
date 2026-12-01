@@ -43,10 +43,15 @@ internal static class RoadNetworkPlanner
         int invalidLoops = 0;
         int missingCoasts = 0;
         int unbalanced = 0;
+        foreach (bool allowUpstreamDetours in new[] { false, true })
         foreach (double ringRadius in new[] { 0.5, 0.4, 0.3, 0.6, 0.24 })
         foreach (double rotation in new[] { 0.0, sector * 0.2, -sector * 0.2 })
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // Broader arc bounds give a blocked road room to reach an upstream crossing.
+            double arcMinRadius = ringRadius * (allowUpstreamDetours ? 0.28 : 0.45);
+            double arcMaxRadius = ringRadius * (allowUpstreamDetours ? 2.4 : 1.85);
+            double arcPadding = sector * (allowUpstreamDetours ? 0.25 : 0.12);
             var junctions = new Candidate[landingCount];
             bool fits = true;
             for (int slot = 0; slot < landingCount; slot++)
@@ -77,11 +82,11 @@ internal static class RoadNetworkPlanner
                         var polar = Polar(position);
                         double angle = PositiveAngle(polar.Angle - start.Angle);
                         return Distance(position, core.Center) > core.Radius + profile.MinimumRouteWidth * 2f &&
-                            polar.Radius >= ringRadius * 0.45 && polar.Radius <= ringRadius * 1.85 &&
-                            (angle <= span + sector * 0.12 || angle >= Math.Tau - sector * 0.12 ||
+                            polar.Radius >= arcMinRadius && polar.Radius <= arcMaxRadius &&
+                            (angle <= span + arcPadding || angle >= Math.Tau - arcPadding ||
                                 Distance(position, start.Position) <= profile.MinimumRouteWidth ||
                                 Distance(position, end.Position) <= profile.MinimumRouteWidth);
-                    }, used, cancellationToken);
+                    }, used, CrossingPlanner.MaximumRiverSpan, cancellationToken);
                 if (route is null) { blockedArcs++; fits = false; break; }
                 roads.Add(new(roads.Count + 1, slot + 1, (slot + 1) % landingCount + 1, RoadKind.RegionalLoop,
                     route with { Name = $"Regional circuit {slot + 1}" }));
@@ -97,10 +102,10 @@ internal static class RoadNetworkPlanner
                 var junction = junctions[slot];
                 double angle = orientation + sector * slot;
                 var inward = RoutePlanner.FindWithWorkspace(traversal, junction.Position, core.Center, routeRadius, workspace,
-                    cancellationToken: cancellationToken);
+                    cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
                 if (inward is null) { fits = false; break; }
                 var coastCandidates = slot == 0 ? new[] { Polar(entry) } : candidates
-                    .Where(candidate => AngleDistance(candidate.Angle, angle) <= sector * 0.46 &&
+                    .Where(candidate => AngleDistance(candidate.Angle, angle) <= sector * (allowUpstreamDetours ? 0.62 : 0.46) &&
                         candidate.Radius > junction.Radius &&
                         naturalTraversal.ClearanceAt(candidate.Position.X, candidate.Position.Y) >= safeRadius + profile.PlayerRadius &&
                         terrain[candidate.Position.X, candidate.Position.Y].ShoreDistance * tileSize <= profile.WorldExtent * 0.125f &&
@@ -108,7 +113,8 @@ internal static class RoadNetworkPlanner
                     .OrderBy(candidate => terrain[candidate.Position.X, candidate.Position.Y].ShoreDistance * tileSize +
                         terrain[candidate.Position.X, candidate.Position.Y].Danger * profile.WorldExtent * 0.2f +
                         AngleDistance(candidate.Angle, angle) * profile.WorldExtent * 0.1f)
-                    .ThenBy(candidate => candidate.Position.Y).ThenBy(candidate => candidate.Position.X).Take(24).ToArray();
+                    .ThenBy(candidate => candidate.Position.Y).ThenBy(candidate => candidate.Position.X)
+                    .Take(allowUpstreamDetours ? 48 : 24).ToArray();
                 WorldRoute? coastal = null;
                 Candidate landingCandidate = default;
                 foreach (var candidate in coastCandidates)
@@ -116,7 +122,7 @@ internal static class RoadNetworkPlanner
                     if (landingAllowed?.Invoke(candidate.Position) == false) continue;
                     coastal = RoutePlanner.FindConstrained(traversal, candidate.Position, junction.Position, routeRadius, workspace,
                         position => Distance(position, core.Center) > core.Radius + profile.MinimumRouteWidth,
-                        cancellationToken: cancellationToken);
+                        cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
                     if (coastal is null) continue;
                     float travel = coastal.TravelSeconds + inward.TravelSeconds;
                     if (landings.Count > 0 && Math.Max(travel, landings.Max(landing => landing.TravelSecondsToCore)) /

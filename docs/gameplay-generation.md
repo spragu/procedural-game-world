@@ -38,7 +38,7 @@ WorldLandmark endgame = world.Landmark;
 The default atlas requests a gameplay profile. Set `Gameplay = null` in the core
 or uncheck **Construct playable world** in the atlas for terrain-only generation.
 The profile and layout version are included in the world fingerprint. Generator
-version is 7, gameplay layout version is 7, and fingerprint format is 5.
+version is 7, gameplay layout version is 8, and fingerprint format is 5.
 
 `GameplayGenerationException` means a valid profile could not be satisfied by the
 chosen terrain within bounded placement attempts. No partial world is returned and

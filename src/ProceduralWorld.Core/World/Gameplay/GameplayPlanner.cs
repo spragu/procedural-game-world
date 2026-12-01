@@ -43,7 +43,8 @@ internal static class GameplayPlanner
                 if (excluded.Count == 0) { alternateFailures++; continue; }
                 WorldLandmark[]? candidateLandmarks = null;
                 TilePosition[] candidateEntrances = [];
-                alternate = RoutePlanner.FindWithWorkspace(traversal, entry, candidate, routeRadius, searchWorkspace, excluded, cancellationToken);
+                alternate = RoutePlanner.FindWithWorkspace(traversal, entry, candidate, routeRadius, searchWorkspace, excluded,
+                    cancellationToken: cancellationToken);
                 if (alternate is null)
                     alternate = CrossingPlanner.TryRepair(traversal, tiles, entry, candidate, excluded, crossings,
                         AcceptLayout, cancellationToken, searchWorkspace);
@@ -183,13 +184,11 @@ internal static class GameplayPlanner
         var sites = SitePlanner.Build(regions, tiles, reservations, entry, cancellationToken);
         var encounters = EncounterPlanner.Build(regions, reservations, landmarks, sites, cancellationToken);
         int playableTiles = regions.Regions.Sum(region => region.TileCount);
-        float centerDeltaX = (arena.X + 0.5f - terrain.Width * 0.5f) * scale.TileSize;
-        float centerDeltaY = (arena.Y + 0.5f - terrain.Height * 0.5f) * scale.TileSize;
         var quality = new GameplayQualityReport(regions.Connectivity.WalkableTiles, playableTiles,
             regions.Connectivity.Areas.Count - 1, regions.Regions.Count, crossings.Count,
             minimumClearance, arenaClearance, terrain[entry.X, entry.Y].Danger, placementAttempts,
             crossings.Count(crossing => crossing.IsRouteRepair), landmarks.Length, terrain[arena.X, arena.Y].Danger,
-            MathF.Sqrt(centerDeltaX * centerDeltaX + centerDeltaY * centerDeltaY), primary.Length, sites.Length,
+            CenterDistance(arena), primary.Length, sites.Length,
             sites.Count(site => site.Kind == WorldSiteKind.PublicEvent), sites.Count(site => site.Kind == WorldSiteKind.DungeonEntrance),
             encounters.Length, encounters.Sum(encounter => encounter.SpawnPoints.Count),
             roadNetwork?.Landings.Count ?? 1, roadNetwork?.Roads.Count ?? 0,
@@ -232,14 +231,18 @@ internal static class GameplayPlanner
                         if (Distance(position, previous) < profile.MinimumLandmarkDistance) { tooClose = true; break; }
                     if (tooClose) continue;
                     float destinationScore = float.MaxValue;
+                    TilePosition destinationPosition = default;
                     foreach (var destination in choices)
                     {
                         if (Distance(position, destination.Position) < profile.MinimumLandmarkDistance) continue;
                         destinationScore = destination.Score;
+                        destinationPosition = destination.Position;
                         break;
                     }
                     if (destinationScore == float.MaxValue) continue;
-                    float score = tile.ShoreDistance * scale.TileSize + tile.Danger * profile.WorldExtent;
+                    // A landing deep inside a coastal inlet leaves little inward travel to the court.
+                    float inwardShortfall = Math.Max(0f, CenterDistance(destinationPosition) / 0.65f - CenterDistance(position));
+                    float score = tile.ShoreDistance * scale.TileSize + tile.Danger * profile.WorldExtent + 2f * inwardShortfall;
                     if (destinationScore > bestDestination ||
                         (destinationScore == bestDestination && score >= bestScore)) continue;
                     bestDestination = destinationScore;
@@ -275,12 +278,14 @@ internal static class GameplayPlanner
             return selected;
         }
 
-        float DestinationScore(TilePosition position)
+        float DestinationScore(TilePosition position) =>
+            CenterDistance(position) + (1f - terrain[position.X, position.Y].Danger) * profile.WorldExtent * 0.5f;
+
+        float CenterDistance(TilePosition position)
         {
             float centerX = (position.X + 0.5f - terrain.Width * 0.5f) * scale.TileSize;
             float centerY = (position.Y + 0.5f - terrain.Height * 0.5f) * scale.TileSize;
-            return MathF.Sqrt(centerX * centerX + centerY * centerY) +
-                (1f - terrain[position.X, position.Y].Danger) * profile.WorldExtent * 0.5f;
+            return MathF.Sqrt(centerX * centerX + centerY * centerY);
         }
 
         HashSet<int> ExcludePrimary(WorldRoute route, TilePosition center)
