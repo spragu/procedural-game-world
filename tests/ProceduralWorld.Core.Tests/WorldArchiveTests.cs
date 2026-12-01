@@ -68,7 +68,7 @@ public sealed class WorldArchiveTests
             "gameplay final traversal", "gameplay obstacle validation"];
         Assert.NotNull(package.Manifest.GenerationPasses);
         Assert.Equal(passNames.Select(name => new GenerationPassVersion(name,
-                name switch { "classify" => 4, "moisture" or "hydrology" or "gameplay obstacles" => 2, _ => 1 })),
+                name switch { "classify" => 4, "gameplay obstacles" => 3, "moisture" or "hydrology" => 2, _ => 1 })),
             package.Manifest.GenerationPasses);
         Assert.Equal(package.Manifest.GenerationPasses, package.ToGenerationResult().GenerationPasses);
 

@@ -29,7 +29,8 @@ internal static class ObstaclePlacement
         float gap = MinimumGap(traversal);
         int gapCells = (int)MathF.Ceiling(gap / scale.TileSize);
 
-        foreach (var candidate in candidates.OrderByDescending(FootprintArea).ThenBy(value => value.RuleId, StringComparer.Ordinal)
+        foreach (var candidate in candidates.OrderByDescending(value => value.Structure is not null)
+                     .ThenByDescending(FootprintArea).ThenBy(value => value.RuleId, StringComparer.Ordinal)
                      .ThenBy(value => value.LayerIndex).ThenBy(value => value.CellY).ThenBy(value => value.CellX))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -37,6 +38,8 @@ internal static class ObstaclePlacement
             if (footprint.Any(Blocked)) continue;
 
             var flags = FlagsFor(candidate.Archetype.Collision);
+            if (candidate.Structure is not null && !StructureConnectivity.PreservesLocalAccess(traversal, footprint, collision, cancellationToken))
+                continue;
             if (!fairness.TryReserve(footprint, flags)) continue;
             foreach (int tile in footprint) collision[tile] |= flags;
             acceptedCells.Add((candidate.RuleId, candidate.LayerIndex, candidate.CellX, candidate.CellY), candidate);

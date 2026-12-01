@@ -5,6 +5,7 @@ internal static class ObstacleFootprintRaster
     internal static bool Rasterize(ObstacleCandidate candidate, WorldMap terrain, WorldScale scale, List<int> tiles)
     {
         tiles.Clear();
+        if (candidate.Structure is { } structure) return RasterizeStructure(candidate, structure, terrain, scale, tiles);
         var footprint = candidate.Archetype.Footprint;
         float halfWidth = footprint.Width * candidate.Scale * 0.5f;
         float halfDepth = footprint.Depth * candidate.Scale * 0.5f;
@@ -42,5 +43,40 @@ internal static class ObstacleFootprintRaster
                 tiles.Add(terrain.Index(x, y));
             }
         return tiles.Count > 0;
+    }
+
+    private static bool RasterizeStructure(ObstacleCandidate candidate, StructureTemplate structure, WorldMap terrain,
+        WorldScale scale, List<int> tiles)
+    {
+        int rotation = (int)(candidate.RotationDegrees / 90f);
+        float tileSize = scale.TileSize;
+        float halfCell = structure.CellSize * 0.5f;
+        foreach (var cell in structure.OccupiedCells)
+        {
+            float dx = (cell.X + 0.5f - structure.Width * 0.5f) * structure.CellSize;
+            float dy = (cell.Y + 0.5f - structure.Height * 0.5f) * structure.CellSize;
+            (dx, dy) = rotation switch
+            {
+                1 => (-dy, dx),
+                2 => (-dx, -dy),
+                3 => (dy, -dx),
+                _ => (dx, dy),
+            };
+            float centerX = candidate.WorldX + dx;
+            float centerY = candidate.WorldY + dy;
+            if (centerX < halfCell || centerX + halfCell > scale.Width ||
+                centerY < halfCell || centerY + halfCell > scale.Height) return false;
+
+            // Map each half-open template cell to tile centers so adjacent open cells remain open.
+            int startX = (int)MathF.Ceiling((centerX - halfCell) / tileSize - 0.5f);
+            int startY = (int)MathF.Ceiling((centerY - halfCell) / tileSize - 0.5f);
+            int endX = (int)MathF.Ceiling((centerX + halfCell) / tileSize - 0.5f);
+            int endY = (int)MathF.Ceiling((centerY + halfCell) / tileSize - 0.5f);
+            if (endX <= startX || endY <= startY) return false;
+            for (int y = startY; y < endY; y++)
+                for (int x = startX; x < endX; x++)
+                    tiles.Add(terrain.Index(x, y));
+        }
+        return true;
     }
 }

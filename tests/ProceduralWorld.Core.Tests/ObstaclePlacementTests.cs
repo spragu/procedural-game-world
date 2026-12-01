@@ -58,8 +58,9 @@ public sealed class ObstaclePlacementTests
     {
         var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Seed = 1337, Gameplay = new GameplayProfile() });
         var gameplay = Assert.IsType<GameplayWorld>(result.Gameplay);
-        Assert.NotEmpty(gameplay.Obstacles);
-        Assert.All(gameplay.Obstacles, obstacle =>
+        var scatter = gameplay.Obstacles.Where(obstacle => ObstacleCatalogue.BuiltIn.ContainsKey(obstacle.ArchetypeId)).ToArray();
+        Assert.NotEmpty(scatter);
+        Assert.All(scatter, obstacle =>
         {
             int x = (int)(obstacle.WorldX / gameplay.Traversal.Scale.TileSize);
             int y = (int)(obstacle.WorldY / gameplay.Traversal.Scale.TileSize);

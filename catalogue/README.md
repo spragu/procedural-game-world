@@ -34,4 +34,9 @@ Sight blockers keep 12 world units clear around landings and court entrances.
 The pass rejects corner-only contacts. Blocking footprints can cover up to
 0.5% of safe land, then 1%, 2%, 2.5%, 3.5%, and 5% in the higher danger tiers.
 
+Files in `structures/` use equal-width rows of `#` for blockers and `.` for
+open cells. `cellSize` sets each cell's world-unit size. A structure rotates in
+quarter turns and places as one object before scatter. A local traversal check
+rejects any template placement that encloses space an actor could still occupy.
+
 See [temperate-forest.yaml](scatter/temperate-forest.yaml) for both layer types.

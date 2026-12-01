@@ -20,7 +20,18 @@ internal static class ObstacleCandidatePlanner
         {
             for (int layerIndex = 0; layerIndex < rule.Layers.Count; layerIndex++)
             {
-                if (rule.Layers[layerIndex] is not ArchetypeScatterLayer layer) continue;
+                StructureTemplate? structure = null;
+                ArchetypeScatterLayer layer;
+                if (rule.Layers[layerIndex] is StructureScatterLayer structureLayer)
+                {
+                    structure = StructureCatalogue.BuiltIn[structureLayer.StructureId];
+                    layer = new([new(structure.Archetype, 1f)], MathF.Sqrt(10000f / structureLayer.Per10000SquareUnits),
+                        1f, 1f, AnyDistance, new(0f, 1f), AnyDistance, AnyDistance);
+                }
+                else
+                {
+                    layer = (ArchetypeScatterLayer)rule.Layers[layerIndex];
+                }
                 if (layer.DistanceToWater != AnyDistance)
                     waterSteps ??= TraversalPlanner.BuildClearanceSteps(terrain.Width, terrain.Height,
                         index => Biomes.Get(terrain.Tiles[index].Biome).IsWater, edgesBlock: false, cancellationToken);
@@ -46,7 +57,7 @@ internal static class ObstacleCandidatePlanner
                             !layer.Slope.Contains(tile.Slope / scale.TileSize) || !layer.Moisture.Contains(tile.Moisture) ||
                             !layer.DistanceToWater.Contains(Distance(waterSteps, index, scale.TileSize)) ||
                             !layer.DistanceToRoad.Contains(Distance(roadSteps, index, scale.TileSize))) continue;
-                        result.Add(candidate);
+                        result.Add(structure is null ? candidate : candidate with { Structure = structure, Scale = 1f });
                     }
                 }
             }

@@ -42,6 +42,7 @@ internal static class ScatterCatalogue
         {
             string id = Scalar(structureNode, "structure", fileName);
             if (!IsStableId(id)) throw Invalid(fileName, "'structure' must be a catalogue id.");
+            if (!StructureCatalogue.BuiltIn.ContainsKey(id)) throw Invalid(fileName, $"Unknown structure template '{id}'.");
             if (fields.Count != 2 || !fields.ContainsKey("per10000SquareUnits"))
                 throw Invalid(fileName, "A structure layer needs a structure ID and density.");
             return new StructureScatterLayer(id, Positive(fields, "per10000SquareUnits", fileName));

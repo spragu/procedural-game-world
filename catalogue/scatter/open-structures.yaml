@@ -1,0 +1,8 @@
+biomes: [Grassland, Shrubland, Savanna, AlpineMeadow]
+layers:
+  - structure: broken-wall
+    per10000SquareUnits: 0.12
+  - structure: stone-circle
+    per10000SquareUnits: 0.1
+  - structure: pillar-ring
+    per10000SquareUnits: 0.1
