@@ -24,16 +24,31 @@ public readonly record struct WorldSize(float Width, float Height, float TileSiz
     internal int RasterWidth() => TileCount(Width, TileSize, nameof(Width));
     internal int RasterHeight() => TileCount(Height, TileSize, nameof(Height));
 
+    public bool TryGetRasterSize(out int width, out int height)
+    {
+        bool validWidth = TryTileCount(Width, TileSize, out width);
+        bool validHeight = TryTileCount(Height, TileSize, out height);
+        return validWidth && validHeight;
+    }
+
     private static int TileCount(float units, float tileSize, string parameterName)
     {
         if (!float.IsFinite(tileSize) || tileSize <= 0f)
             throw new ArgumentOutOfRangeException(nameof(tileSize), tileSize, "Tile size must be positive and finite.");
 
+        if (!TryTileCount(units, tileSize, out int tiles))
+            throw new ArgumentOutOfRangeException(parameterName, units, "Each side must span a whole number of tiles between 16 and 4096.");
+        return tiles;
+    }
+
+    private static bool TryTileCount(float units, float tileSize, out int tiles)
+    {
         double count = units / (double)tileSize;
         double rounded = Math.Round(count);
-        if (!double.IsFinite(count) || rounded is < 16 or > 4096 || Math.Abs(count - rounded) > rounded * 1e-7)
-            throw new ArgumentOutOfRangeException(parameterName, units, "Each side must span a whole number of tiles between 16 and 4096.");
-        return (int)rounded;
+        bool valid = float.IsFinite(tileSize) && tileSize > 0f && double.IsFinite(count) &&
+            rounded is >= 16 and <= 4096 && Math.Abs(count - rounded) <= rounded * 1e-7;
+        tiles = valid ? (int)rounded : 0;
+        return valid;
     }
 }
 

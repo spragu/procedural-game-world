@@ -15,11 +15,11 @@
         <p class="subtitle">Ocean rim outward, danger inward. Hover any tile for details.</p>
 
         <div class="field">
-            <label>World size</label>
-            <select value="@_sizePreset" @onchange="OnSizePresetChanged">
+            <label for="world-size">World size</label>
+            <select id="world-size" value="@_sizePreset" @onchange="OnSizePresetChanged">
                 @foreach (var preset in SizePresets)
                 {
-                    <option value="@preset.Key">@preset.Label</option>
+                    <option value="@preset.Key">@FormatSizePreset(preset)</option>
                 }
                 <option value="custom">Custom…</option>
             </select>
@@ -29,23 +29,35 @@
         {
             <div class="field-pair">
                 <div class="field">
-                    <label>Width</label>
-                    <input type="number" min="16" max="4096" step="16" @bind="_width" />
+                    <label for="world-width">Width <span class="value">units</span></label>
+                    <input id="world-width" type="number" min="0.01" step="any" @bind="_worldWidth" />
                 </div>
                 <div class="field">
-                    <label>Height</label>
-                    <input type="number" min="16" max="4096" step="16" @bind="_height" />
+                    <label for="world-height">Height <span class="value">units</span></label>
+                    <input id="world-height" type="number" min="0.01" step="any" @bind="_worldHeight" />
                 </div>
             </div>
         }
 
-        <p class="hint @(_estimatedMb > 600 ? "warn" : null)">
-            @($"{(long)_width * _height:N0}") tiles · ~@_estimatedMb.ToString("N0") MB
-            @if (_estimatedMb > 600)
-            {
-                <text> · heavy, expect a pause</text>
-            }
-        </p>
+        <div class="field">
+            <label for="tile-size">Tile size <span class="value">units per tile</span></label>
+            <input id="tile-size" type="number" min="0.01" step="any" @bind="_tileSize" />
+        </div>
+        @if (SelectedWorldSize.TryGetRasterSize(out int rasterWidth, out int rasterHeight))
+        {
+            double estimatedMb = (long)rasterWidth * rasterHeight * (_buildGameplay ? 56.0 : 32.0) / (1024 * 1024);
+            <p class="hint @(estimatedMb > 600 ? "warn" : null)">
+                @($"{rasterWidth:N0} × {rasterHeight:N0}") tiles · ~@estimatedMb.ToString("N0") MB
+                @if (estimatedMb > 600)
+                {
+                    <text> · heavy, expect a pause</text>
+                }
+            </p>
+        }
+        else
+        {
+            <p class="hint warn">@RasterSizeError</p>
+        }
 
         <div class="field">
             <label>Seed <span class="value">@_seed</span></label>
@@ -125,18 +137,24 @@
         </label>
         @if (_buildGameplay)
         {
-            <div class="field">
-                <label for="world-extent">World extent <span class="value">units</span></label>
-                <input id="world-extent" type="number" min="32" max="8192" step="32" @bind="_worldExtent" />
-            </div>
             <div class="field-pair">
                 <div class="field">
                     <label for="player-radius">Player radius</label>
-                    <input id="player-radius" type="number" min="0.25" max="3" step="0.25" @bind="_playerRadius" />
+                    <input id="player-radius" type="number" min="0.01" step="any" @bind="_playerRadius" />
                 </div>
                 <div class="field">
                     <label for="arena-radius">Arena radius</label>
                     <input id="arena-radius" type="number" min="4" max="128" step="2" @bind="_arenaRadius" />
+                </div>
+            </div>
+            <div class="field-pair">
+                <div class="field">
+                    <label for="movement-speed">Movement speed <span class="value">units/s</span></label>
+                    <input id="movement-speed" type="number" min="0.01" step="any" @bind="_movementSpeed" />
+                </div>
+                <div class="field">
+                    <label for="route-width">Route width <span class="value">units</span></label>
+                    <input id="route-width" type="number" min="0.01" step="any" @bind="_minimumRouteWidth" />
                 </div>
             </div>
             <div class="field">
@@ -632,12 +650,12 @@
 
     private static readonly SizePreset[] SizePresets =
     [
-        new("512x320", "512 × 320 — Small", 512, 320),
-        new("1024x640", "1024 × 640 — Medium", 1024, 640),
-        new("1024x1024", "1024 × 1024 — Square", 1024, 1024),
-        new("2048x2048", "2048 × 2048 — Large", 2048, 2048),
-        new("3072x3072", "3072 × 3072 — Huge", 3072, 3072),
-        new("4096x4096", "4096 × 4096 — Extra large", 4096, 4096),
+        new("512x320", "Small", 1024, 640),
+        new("1024x640", "Medium", 2048, 1280),
+        new("1024x1024", "Square", 2048, 2048),
+        new("2048x2048", "Large", 4096, 4096),
+        new("3072x3072", "Huge", 6144, 6144),
+        new("4096x4096", "Extra large", 8192, 8192),
     ];
 
     private ElementReference _canvas;
@@ -665,8 +683,10 @@
     private readonly Dictionary<int, Func<Task>> _landingActions = [];
 
     private string _sizePreset = "512x320";
-    private int _width = 512;
-    private int _height = 320;
+    private float _worldWidth = 1024f;
+    private float _worldHeight = 640f;
+    private float _tileSize = 2f;
+    private const string RasterSizeError = "Choose a world size and tile size that give 16 to 4096 whole tiles per side.";
 
     private int _seed = 1337;
     private ContinentShape _shape = ContinentShape.Continent;
@@ -687,9 +707,10 @@
     private bool _showProgression = true;
 
     private bool _buildGameplay = true;
-    private float _worldExtent = 1024f;
     private float _playerRadius = 1f;
     private float _arenaRadius = 24f;
+    private float _movementSpeed = 6f;
+    private float _minimumRouteWidth = 6f;
     private int _regionCount = 12;
     private int _sitesPerRegion = 3;
     private float _siteSpacing = 48f;
@@ -719,8 +740,7 @@
     private List<KeyValuePair<BiomeId, float>> _biomeShares = [];
     private List<KeyValuePair<DangerTier, float>> _dangerShares = [];
 
-    /// <summary>Rough peak managed footprint, used to warn before a heavy build.</summary>
-    private double _estimatedMb => (long)_width * _height * (_buildGameplay ? 56.0 : 32.0) / (1024 * 1024);
+    private WorldSize SelectedWorldSize => new(_worldWidth, _worldHeight, _tileSize);
 
     protected override void OnInitialized()
     {
@@ -746,9 +766,15 @@
         var preset = SizePresets.FirstOrDefault(p => p.Key == _sizePreset);
         if (preset is not null)
         {
-            _width = preset.Width;
-            _height = preset.Height;
+            _worldWidth = preset.Width;
+            _worldHeight = preset.Height;
         }
+    }
+
+    private string FormatSizePreset(SizePreset preset)
+    {
+        string size = preset.Width == preset.Height ? $"{preset.Width:N0}" : $"{preset.Width:N0} × {preset.Height:N0}";
+        return $"{preset.Label} · {size} units at {_tileSize:G} units per tile";
     }
 
     private async Task RandomizeAsync()
@@ -862,14 +888,17 @@
     {
         if (_busy || _disposed) return;
 
-        _width = Math.Clamp(_width, 16, 4096);
-        _height = Math.Clamp(_height, 16, 4096);
+        WorldSize size = SelectedWorldSize;
+        if (!size.TryGetRasterSize(out int width, out int height))
+        {
+            _errorMessage = RasterSizeError;
+            return;
+        }
 
         var options = new WorldGenerationOptions
         {
             Seed = _seed,
-            Width = _width,
-            Height = _height,
+            Size = size,
             Shape = _shape,
             OceanRim = _oceanRim,
             SeaLevel = _seaLevel,
@@ -883,9 +912,10 @@
             RiverCount = _rivers,
             Gameplay = _buildGameplay ? new GameplayProfile
             {
-                WorldExtent = _worldExtent,
                 PlayerRadius = _playerRadius,
                 ArenaRadius = _arenaRadius,
+                MovementSpeed = _movementSpeed,
+                MinimumRouteWidth = _minimumRouteWidth,
                 RegionCount = _regionCount,
                 SitesPerRegion = _sitesPerRegion,
                 MinimumSiteSpacing = _siteSpacing,
@@ -896,7 +926,7 @@
         using var cancellation = new CancellationTokenSource();
         _generationCancellation = cancellation;
         _busy = true;
-        _busyMessage = $"Generating {options.Width} x {options.Height}...";
+        _busyMessage = $"Generating {width} x {height}...";
         _hover = null;
         _errorMessage = null;
         _notice = null;
@@ -1178,9 +1208,10 @@
         _hydrology = package.Hydrology;
 
         var opt = package.Map.Options;
-        _width = opt.Width;
-        _height = opt.Height;
-        var preset = SizePresets.FirstOrDefault(p => p.Width == opt.Width && p.Height == opt.Height);
+        _worldWidth = opt.Size?.Width ?? package.Map.Scale.Width;
+        _worldHeight = opt.Size?.Height ?? package.Map.Scale.Height;
+        _tileSize = package.Map.Scale.TileSize;
+        var preset = SizePresets.FirstOrDefault(p => p.Width == _worldWidth && p.Height == _worldHeight);
         _sizePreset = preset?.Key ?? "custom";
         _seed = opt.Seed;
         _shape = opt.Shape;
@@ -1198,9 +1229,10 @@
         if (opt.Gameplay is { } gp)
         {
             _buildGameplay = true;
-            _worldExtent = gp.WorldExtent;
             _playerRadius = gp.PlayerRadius;
             _arenaRadius = gp.ArenaRadius;
+            _movementSpeed = gp.MovementSpeed;
+            _minimumRouteWidth = gp.MinimumRouteWidth;
             _regionCount = gp.RegionCount;
             _sitesPerRegion = gp.SitesPerRegion;
             _siteSpacing = gp.MinimumSiteSpacing;
