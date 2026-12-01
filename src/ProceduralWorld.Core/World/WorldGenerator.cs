@@ -96,7 +96,7 @@ public static class WorldGenerator
         RunLandmassPasses(options, fields, (name, version, pass, _) => Time(name, version, pass));
         Time("slope+shore", 1, () => BuildSlopeAndShore(options, fields));
         Time("temperature", 1, () => BuildTemperature(options, fields));
-        Time("moisture", 1, () => BuildMoisture(options, fields));
+        Time("moisture", 2, () => BuildMoisture(options, fields));
 
         WorldHydrology? hydrology = null;
         Time("hydrology", 1, () => hydrology = BuildHydrology(options, fields));
@@ -518,6 +518,13 @@ public static class WorldGenerator
         int w = f.Width, h = f.Height;
         var noise = new FractalNoise(o.Seed + 31, octaves: 4, frequency: 3.1f);
 
+        float mapRelative = WorldGenerationScale.MapRelativeFactor(w, h);
+        float step = 1f / mapRelative;
+        float oceanRecharge = BlendForStep(0.10f, step);
+        float inlandRelaxation = BlendForStep(0.006f, step);
+        float inlandDrying = 0.0009f * step;
+        float coastalFalloff = 0.055f * step;
+
         float invH = 1f / (h - 1);
         float invW = 1f / (w - 1);
         float sea = o.SeaLevel;
@@ -547,14 +554,14 @@ public static class WorldGenerator
 
                 if (elev < sea)
                 {
-                    carry = Lerp(carry, 1f, 0.10f);
+                    carry = Lerp(carry, 1f, oceanRecharge);
                 }
                 else
                 {
                     float climb = MathF.Max(0f, elev - prevElev);
                     carry -= climb * 6.5f;               // orographic rainfall
-                    carry -= 0.0009f;                    // gradual drying inland
-                    carry = Lerp(carry, 0.55f, 0.006f);  // relax toward continental mean
+                    carry -= inlandDrying;
+                    carry = Lerp(carry, 0.55f, inlandRelaxation);
                 }
 
                 prevElev = elev;
@@ -566,8 +573,8 @@ public static class WorldGenerator
                 float m = 0.22f + carry * 0.46f;
                 m += noise.Billow(u, v) * 0.36f;
 
-                // Coastal humidity: everything within a few tiles of the sea is damp.
-                m += MathF.Exp(-shore[i] * 0.055f) * 0.16f;
+                // Humidity decays over the same fraction of the map at any raster size.
+                m += MathF.Exp(-shore[i] * coastalFalloff) * 0.16f;
 
                 // Cold air holds less water.
                 m *= 0.76f + temperature[i] * (1f / 255f) * 0.24f;
@@ -576,7 +583,9 @@ public static class WorldGenerator
             }
         });
 
-        SmoothInPlace(work, w, h, passes: 1, f.CancellationToken);
+        int smoothingStride = Math.Max(1, (int)MathF.Round(mapRelative));
+        float smoothingBlend = 0.55f * Math.Min(1f, mapRelative * mapRelative);
+        SmoothInPlace(work, w, h, passes: 1, f.CancellationToken, smoothingStride, smoothingBlend);
 
         var moisture = f.Moisture;
         f.ForEachRow(y =>
@@ -736,20 +745,18 @@ public static class WorldGenerator
     // ------------------------------------------------------------------ helpers
 
     /// <summary>
-    /// Box blur applied in place using a two-row history buffer. The obvious
-    /// implementation allocates a second full-map array, which on a 4096x4096 world
-    /// is another 67 MB per call; this variant needs only two rows.
-    ///
-    /// The trick is that when row y is being written, rows below it in
-    /// <paramref name="data"/> have not been touched yet and still hold their
-    /// pre-blur values, so only rows y-1 and y have to be kept aside.
+    /// Blends a three-by-three kernel in place. The row history holds the original
+    /// samples above the current row. Rows below it are still available in the source.
     /// </summary>
-    private static void SmoothInPlace(float[] data, int w, int h, int passes, CancellationToken cancellationToken)
+    private static void SmoothInPlace(
+        float[] data, int w, int h, int passes, CancellationToken cancellationToken,
+        int stride = 1, float blend = 0.55f)
     {
         if (passes <= 0 || h < 3 || w < 3) return;
 
-        var previousRow = new float[w];
-        var currentRow = new float[w];
+        var history = new float[stride + 1][];
+        for (int i = 0; i < history.Length; i++)
+            history[i] = new float[w];
 
         for (int p = 0; p < passes; p++)
         {
@@ -757,32 +764,26 @@ public static class WorldGenerator
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 int row = y * w;
+                var currentRow = history[y % history.Length];
                 Array.Copy(data, row, currentRow, 0, w);
 
-                var top = y > 0 ? previousRow : currentRow;
-
-                // Below is still unmodified in `data`, except on the last row where
-                // the clamped neighbour is the current row itself.
-                float[] bottom;
-                int bottomOffset;
-                if (y < h - 1) { bottom = data; bottomOffset = row + w; }
-                else { bottom = currentRow; bottomOffset = 0; }
+                var top = history[Math.Max(0, y - stride) % history.Length];
+                int bottomRow = Math.Min(h - 1, y + stride);
+                float[] bottom = bottomRow == y ? currentRow : data;
+                int bottomOffset = bottomRow == y ? 0 : bottomRow * w;
 
                 for (int x = 0; x < w; x++)
                 {
-                    int xl = x > 0 ? x - 1 : 0;
-                    int xr = x < w - 1 ? x + 1 : w - 1;
+                    int xl = Math.Max(0, x - stride);
+                    int xr = Math.Min(w - 1, x + stride);
 
                     float sum =
                         top[xl] + top[x] + top[xr] +
                         currentRow[xl] + currentRow[x] + currentRow[xr] +
                         bottom[bottomOffset + xl] + bottom[bottomOffset + x] + bottom[bottomOffset + xr];
 
-                    // Keep most of the original so smoothing softens rather than blurs.
-                    data[row + x] = Lerp(currentRow[x], sum * (1f / 9f), 0.55f);
+                    data[row + x] = Lerp(currentRow[x], sum * (1f / 9f), blend);
                 }
-
-                (previousRow, currentRow) = (currentRow, previousRow);
             }
         }
     }
@@ -799,6 +800,9 @@ public static class WorldGenerator
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;
+
+    private static float BlendForStep(float amount, float step) =>
+        step == 1f ? amount : 1f - MathF.Pow(1f - amount, step);
 
     private static float SmoothStep(float edge0, float edge1, float x)
     {
