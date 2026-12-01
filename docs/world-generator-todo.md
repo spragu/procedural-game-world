@@ -269,10 +269,11 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Checked: Windows, Linux and the published WebAssembly atlas exported the same pinned fingerprint and
     content hash. No math changes were needed.
   - After P1-16. Review [6.1], [7.5].
-- [ ] **P1-20 Make the staged-archive test real.** `VerifyIntegritySucceedsOnExistingStagedWorldArchive`
+- [x] **P1-20 Make the staged-archive test real.** `1efa190` `VerifyIntegritySucceedsOnExistingStagedWorldArchive`
   returns early when its file is missing, and the file is under an ignored folder, so in CI it passes without
   testing anything. Generate the fixture in the test, or mark the test skipped.
   - Done when: the test verifies an archive or reports as skipped.
+  - Checked: the test generates a temporary archive and reads it through the file reader. The targeted run passed.
   - Review [7.5].
 - [ ] **P1-21 Make the quality sweep a gate.** It reports and always exits successfully. Give it thresholds.
   - Done when: `--quality` exits with an error when a threshold is missed, and CI runs it.
