@@ -53,10 +53,21 @@ public static class TraversalPlanner
         ArgumentNullException.ThrowIfNull(terrain);
         ArgumentNullException.ThrowIfNull(profile);
         WorldScale scale = profile.GetScale(terrain);
+        var clearance = BuildClearanceSteps(terrain.Width, terrain.Height, IsBlocked, edgesBlock: true, cancellationToken);
+        return new TraversalMap(terrain, profile, scale, clearance);
+
+        bool IsBlocked(int index)
+        {
+            var biome = terrain.Tiles[index].Biome;
+            return !Biomes.Get(biome).IsPassable && !(bridgeRivers && biome == BiomeId.River);
+        }
+    }
+
+    internal static ushort[] BuildClearanceSteps(int width, int height, Func<int, bool> isBlocked, bool edgesBlock,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
-        int width = terrain.Width;
-        int height = terrain.Height;
-        var clearance = new ushort[terrain.TileCount];
+        var clearance = new ushort[width * height];
 
         for (int row = 0; row < height; row++)
         {
@@ -64,9 +75,10 @@ public static class TraversalPlanner
             for (int column = 0; column < width; column++)
             {
                 int index = row * width + column;
-                var biome = terrain.Tiles[index].Biome;
-                if (!Biomes.Get(biome).IsPassable && !(bridgeRivers && biome == BiomeId.River)) continue;
-                int distance = Math.Min(Math.Min(column + 1, width - column), Math.Min(row + 1, height - row));
+                if (isBlocked(index)) continue;
+                int distance = edgesBlock
+                    ? Math.Min(Math.Min(column + 1, width - column), Math.Min(row + 1, height - row))
+                    : ushort.MaxValue;
                 if (column > 0) distance = Math.Min(distance, clearance[index - 1] + 1);
                 if (row > 0)
                 {
@@ -98,6 +110,6 @@ public static class TraversalPlanner
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return new TraversalMap(terrain, profile, scale, clearance);
+        return clearance;
     }
 }
