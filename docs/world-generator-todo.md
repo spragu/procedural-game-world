@@ -352,10 +352,13 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
 
 ### Placement
 
-- [ ] **P2-5 Keep-out field.** Mark every reserved tile (roads, courts, landings, crossings, entrances,
+- [x] **P2-5 Keep-out field.** `2777d4d` Mark every reserved tile (roads, courts, landings, crossings, entrances,
   sites, no-spawn areas) and compute its distance field. Obstacles stay a margin beyond it; the prototype
   used 2 units.
   - Done when: a test finds no placeable tile inside the margin.
+  - Checked: every reservation flag contributed to the field, and no footprint could enter the two-unit
+    margin at 0.5, 1, or 2 units per tile. Golden hashes matched. Core passed 490/490, browser passed 15/15,
+    and quick quality accepted 30/30.
   - After P2-2. Review [5.3] step 1.
 - [ ] **P2-6 Candidates from hashes.** For each rule, lay a grid of cells one spacing wide in world
   coordinates. Each cell yields at most one candidate whose position, size, variant and acceptance come from
