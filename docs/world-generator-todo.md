@@ -476,9 +476,12 @@ What the two projects agree on: movement rules, sight limits, the archive format
     The new `elderglen-expanse-traversal.pworld` SHA-256 is
     `853b44a877d351d2b5aaea1fc82734b9c12cc113d0d0f4338942d6412c47cd87`.
   - After P3-1 and P3-2. Review [6.5], [10.2]. Decision 9.
-- [ ] **P3-4 Crossing spacing in the quality report.** Bank distance to the nearest bridge, ford or stream.
+- [x] **P3-4 Crossing spacing in the quality report.** (`4ac8cdf`) Bank distance to the nearest bridge, ford or stream.
   - Done when: the report reproduces Elderglen's figures under the decided rule: median 15 units, 90th
     percentile 65, longest 146, and 28% of river tiles on a stretch with no crossing.
+  - Checked: the original, landmark-pad and traversal archives each report 14.5, 65 and 145.5 units,
+    with 15,889 of 56,641 river tiles (28.1%) on stretches without a crossing. The atlas built, the
+    golden archive hashes matched, and 523/523 core, 15/15 canvas and 30/30 quick quality checks passed.
   - After P3-1. Review [10.1], [10.2].
 - [ ] **P3-5 Game: walk-only blocking.** Add a bullet-blocking bit separate from `Obstacle`, so a tile can
   stop walking without stopping bullets or sight and without being drawn as a wall. Tile flags have four free
