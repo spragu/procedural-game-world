@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Read-only check: runs the game's own map readers and parcel preparation on archives in a scratch folder.
+       The game assemblies are referenced from an existing development build; nothing is built in the game repo. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BulletHellCore">
+      <HintPath>C:\Users\spagu\dev\BulletHell\BulletHellGame\BulletHellGame\Library\LocalDevelopment\DevBuild\ServerTests\BulletHellCore.dll</HintPath>
+    </Reference>
+    <Reference Include="BulletHellBackend.Contracts">
+      <HintPath>C:\Users\spagu\dev\BulletHell\BulletHellGame\BulletHellGame\Library\LocalDevelopment\DevBuild\ServerTests\BulletHellBackend.Contracts.dll</HintPath>
+    </Reference>
+    <Reference Include="BulletHellServer">
+      <HintPath>C:\Users\spagu\dev\BulletHell\BulletHellGame\BulletHellGame\Library\LocalDevelopment\DevBuild\ServerTests\BulletHellServer.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>
