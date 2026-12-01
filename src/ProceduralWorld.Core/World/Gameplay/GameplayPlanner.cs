@@ -76,9 +76,11 @@ internal static partial class GameplayPlanner
         var validated = planned.Layout;
         var candidates = ObstacleCandidatePlanner.Build(validated.Regions, validated.Reservations, input.Rules,
             context.Seed, context.CancellationToken);
-        var obstacles = candidates.Count == 0 ? new ObstaclePlacementResult([], []) :
-            ObstaclePlacement.Place(validated.Regions, ProtectObstacleClearance(planned, context.CancellationToken),
-                candidates, ObstacleSightAnchors(validated), context.CancellationToken);
+        if (candidates.Count == 0) return new(planned, new([], []));
+        var protectedTiles = ObstacleProtection.Build(validated.Regions, validated.Reservations, validated.Routes,
+            validated.RoadNetwork, validated.Layout.Landmarks, planned.Sites, planned.Encounters, context.CancellationToken);
+        var obstacles = ObstaclePlacement.Place(validated.Regions, protectedTiles, candidates, ObstacleSightAnchors(validated),
+            context.CancellationToken);
         return new(planned, obstacles);
     }
 

@@ -298,6 +298,10 @@ no-spawn and eligible land. Hover uses the same representative-tile sampling as 
 renderer, including small features in overviews. Numeric climate views sample the
 block origin rather than averaging.
 
+The **Obstacles** view paints blocking footprints coral and the placement
+keep-out area teal. Hover a tile to see its distance from protected clearance.
+Overview pixels retain obstacle markers when a block spans several tiles.
+
 Sites and Encounters views display off-road content, spawn candidates and arrival
 exclusions. Selecting a site in the directory highlights its map footprint and
 centers a detail view on it. The progression landmarks and entry coordinates are

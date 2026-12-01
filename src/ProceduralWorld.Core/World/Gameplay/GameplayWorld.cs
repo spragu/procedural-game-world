@@ -1,3 +1,5 @@
+using ProceduralWorld.Core.World.Gameplay.Obstacles;
+
 namespace ProceduralWorld.Core.World.Gameplay;
 
 [Flags]
@@ -66,6 +68,7 @@ public sealed class GameplayWorld
 {
     private readonly GameplayReservation[] _reservations;
     private readonly WorldTileCollision[]? _collision;
+    private ObstacleKeepOutField? _obstacleKeepOut;
 
     internal GameplayWorld(
         RegionMap regions,
@@ -122,6 +125,7 @@ public sealed class GameplayWorld
         ? _reservations[y * Terrain.Width + x] : GameplayReservation.None;
     public WorldTileCollision CollisionAt(int x, int y) => _collision is not null && Terrain.InBounds(x, y)
         ? _collision[Terrain.Index(x, y)] : WorldTileCollision.None;
+    public float ObstacleKeepOutDistanceAt(int x, int y) => GetObstacleKeepOut().DistanceAt(x, y);
     public bool CanSpawnAt(int x, int y) => Traversal.CanOccupy(x, y) && Regions.RegionAt(x, y) != 0 &&
         (ReservationAt(x, y) & GameplayReservation.NoSpawn) == 0;
     public WorldLanding? LandingAt(int x, int y)
@@ -174,6 +178,10 @@ public sealed class GameplayWorld
     }
     internal ReadOnlySpan<GameplayReservation> Reservations => _reservations;
     internal ReadOnlySpan<WorldTileCollision> Collision => _collision;
+
+    internal ObstacleKeepOutField GetObstacleKeepOut() => LazyInitializer.EnsureInitialized(ref _obstacleKeepOut, () =>
+        ObstacleKeepOutField.Build(Traversal, ObstacleProtection.Build(Regions, Reservations, Routes, RoadNetwork, Landmarks,
+            Sites, Encounters, CancellationToken.None)));
 }
 
 public sealed class GameplayGenerationException(string reason) : InvalidOperationException(reason);

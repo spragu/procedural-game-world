@@ -533,6 +533,13 @@
                     <span><i style="background:#76ddc5"></i>Arena clearance</span>
                 </div>
             }
+            else if (_view == MapView.Obstacles)
+            {
+                <div class="map-key" aria-label="Obstacle legend">
+                    <span><i style="background:@WorldRenderer.ObstacleColor.ToHex()"></i>Obstacle</span>
+                    <span><i style="background:@WorldRenderer.ObstacleKeepOutColor.ToHex()"></i>Keep-out area</span>
+                </div>
+            }
             else if (_view == MapView.Sites)
             {
                 <div class="map-key">
@@ -628,6 +635,10 @@
                             <dt>Player fits</dt><dd>@(inspected.Traversal.CanOccupy(_hoverX, _hoverY) ? "yes" : "no")</dd>
                             <dt>Player spawn</dt><dd>@(inspected.CanPlayerSpawnAt(_hoverX, _hoverY) ? "yes" : "no")</dd>
                             <dt>Enemy spawns</dt><dd>@(inspected.CanSpawnAt(_hoverX, _hoverY) ? "yes" : "no")</dd>
+                            @if (_view == MapView.Obstacles)
+                            {
+                                <dt>Protected clearance</dt><dd>@inspected.ObstacleKeepOutDistanceAt(_hoverX, _hoverY).ToString("0.0") units away</dd>
+                            }
                         }
                         @if (hoveredEncounter is not null && _view != MapView.Hydrology)
                         {

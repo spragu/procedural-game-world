@@ -1,6 +1,7 @@
 using ProceduralWorld.Core.Threading;
 using ProceduralWorld.Core.World;
 using ProceduralWorld.Core.World.Gameplay;
+using ProceduralWorld.Core.World.Gameplay.Obstacles;
 
 namespace ProceduralWorld.Core.Rendering;
 
@@ -20,6 +21,7 @@ public enum MapView
     Encounters,
     Hydrology,
     Roads,
+    Obstacles,
 }
 
 /// <summary>
@@ -95,7 +97,11 @@ public static class WorldRenderer
         new(191, 181, 156), new(141, 161, 137), new(166, 182, 219), new(202, 167, 113),
     ];
 
-    public static bool RequiresGameplay(MapView view) => view is MapView.Gameplay or MapView.Regions or MapView.Clearance or MapView.Traversal or MapView.Reservations or MapView.Sites or MapView.Encounters or MapView.Roads;
+    public static bool RequiresGameplay(MapView view) => view is MapView.Gameplay or MapView.Regions or MapView.Clearance or MapView.Traversal
+        or MapView.Reservations or MapView.Sites or MapView.Encounters or MapView.Roads or MapView.Obstacles;
+
+    public static Rgb ObstacleColor => new(246, 135, 105);
+    public static Rgb ObstacleKeepOutColor => new(80, 165, 168);
 
     public static Rgb RoadColor(RoadKind kind) => kind switch
     {
@@ -151,6 +157,7 @@ public static class WorldRenderer
         int ph = region.PixelHeight;
         var buffer = GC.AllocateUninitializedArray<byte>(pw * ph * 4);
         var roadOverlay = options.View == MapView.Roads ? RoadNetworkOverlay.Build(options.Gameplay!, region, options.SelectedRoadId) : null;
+        var keepOut = options.View == MapView.Obstacles ? options.Gameplay!.GetObstacleKeepOut() : null;
         float sea = map.Options.SeaLevel;
         int stride = region.Stride;
 
@@ -167,8 +174,14 @@ public static class WorldRenderer
             {
                 int tx = region.X + px * stride;
                 var tile = SampleTile(map, tx, ty, stride, options.View, region.X + region.Width, region.Y + region.Height,
-                    out int sampleX, out int sampleY);
-                var color = ColorOf(map, tile, sampleX, sampleY, stride, sea, options);
+                    options.Gameplay, keepOut, out int sampleX, out int sampleY);
+                var color = keepOut is null ? ColorOf(map, tile, sampleX, sampleY, stride, sea, options)
+                    : ObstaclePriority(options.Gameplay!, keepOut, sampleX, sampleY) switch
+                    {
+                        2 => ObstacleColor,
+                        1 => ObstacleKeepOutColor,
+                        _ => BiomeColor(tile, sea).Scale(0.55f),
+                    };
                 if (roadOverlay is not null && roadOverlay[py * pw + px] != 0)
                     color = RoadNetworkOverlay.Color(roadOverlay[py * pw + px]);
 
@@ -191,8 +204,10 @@ public static class WorldRenderer
         position = default;
         tile = default;
         if ((uint)pixelX >= (uint)region.PixelWidth || (uint)pixelY >= (uint)region.PixelHeight) return false;
+        var keepOut = options.View == MapView.Obstacles ? options.Gameplay?.GetObstacleKeepOut() : null;
         tile = SampleTile(map, region.X + pixelX * region.Stride, region.Y + pixelY * region.Stride, region.Stride,
-            options.View, region.X + region.Width, region.Y + region.Height, out int sampleX, out int sampleY);
+            options.View, region.X + region.Width, region.Y + region.Height, options.Gameplay, keepOut,
+            out int sampleX, out int sampleY);
         position = new(sampleX, sampleY);
         return true;
     }
@@ -205,6 +220,8 @@ public static class WorldRenderer
         MapView view,
         int limitX,
         int limitY,
+        GameplayWorld? gameplay,
+        ObstacleKeepOutField? keepOut,
         out int sampleX,
         out int sampleY)
     {
@@ -212,19 +229,19 @@ public static class WorldRenderer
         sampleY = y;
         var tile = map.Clamped(x, y);
 
-        if (view is not (MapView.Biome or MapView.Gameplay or MapView.Sites or MapView.Hydrology or MapView.Roads) || stride <= 1)
+        if (view is not (MapView.Biome or MapView.Gameplay or MapView.Sites or MapView.Hydrology or MapView.Roads or MapView.Obstacles) || stride <= 1)
             return tile;
 
         int maxX = Math.Min(limitX, x + stride);
         int maxY = Math.Min(limitY, y + stride);
-        int priority = view == MapView.Hydrology ? WaterPriority(tile) : FeaturePriority(tile.Biome);
+        int priority = Priority(tile, x, y);
 
         for (int candidateY = y; candidateY < maxY; candidateY++)
         {
             for (int candidateX = x; candidateX < maxX; candidateX++)
             {
                 var candidate = map[candidateX, candidateY];
-                int candidatePriority = view == MapView.Hydrology ? WaterPriority(candidate) : FeaturePriority(candidate.Biome);
+                int candidatePriority = Priority(candidate, candidateX, candidateY);
                 if (candidatePriority <= priority) continue;
 
                 sampleX = candidateX;
@@ -235,6 +252,16 @@ public static class WorldRenderer
         }
 
         return tile;
+
+        int Priority(WorldTile value, int column, int row) => keepOut is not null && gameplay is not null
+            ? ObstaclePriority(gameplay, keepOut, column, row)
+            : view == MapView.Hydrology ? WaterPriority(value) : FeaturePriority(value.Biome);
+    }
+
+    private static int ObstaclePriority(GameplayWorld gameplay, ObstacleKeepOutField keepOut, int x, int y)
+    {
+        if (gameplay.CollisionAt(x, y) != WorldTileCollision.None) return 2;
+        return keepOut.Allows(x, y, gameplay.Traversal.Scale.TileSize * 0.5f) ? 0 : 1;
     }
 
     private static int FeaturePriority(BiomeId biome) => biome switch

@@ -6,6 +6,32 @@ namespace ProceduralWorld.Core.Tests;
 
 public sealed class GameplayRendererTests
 {
+    [Fact]
+    public void ObstacleViewShowsBlockersAndKeepOutAtFullDetailAndInOverview()
+    {
+        var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Seed = 1337, Gameplay = new GameplayProfile() });
+        var gameplay = result.Gameplay!;
+        var map = result.Map;
+        var entry = gameplay.Entry;
+        var obstacle = Enumerable.Range(0, map.TileCount)
+            .Select(index => new TilePosition(index % map.Width, index / map.Width))
+            .First(tile => tile.X > 0 && tile.Y > 0 && gameplay.CollisionAt(tile.X, tile.Y) != WorldTileCollision.None
+                && gameplay.CollisionAt(tile.X - 1, tile.Y - 1) == WorldTileCollision.None);
+        var options = new RenderOptions { View = MapView.Obstacles, Gameplay = gameplay };
+
+        var detailed = WorldRenderer.RenderRgba(map, options);
+        Assert.Equal(WorldRenderer.ObstacleColor, PixelAt(detailed, map.Index(obstacle.X, obstacle.Y)));
+        Assert.Equal(WorldRenderer.ObstacleKeepOutColor, PixelAt(detailed, map.Index(entry.X, entry.Y)));
+        Assert.Equal(0f, gameplay.ObstacleKeepOutDistanceAt(entry.X, entry.Y));
+
+        var overview = options with { Region = new RenderRegion(obstacle.X - 1, obstacle.Y - 1, 2, 2, 2) };
+        Assert.Equal(WorldRenderer.ObstacleColor, PixelAt(WorldRenderer.RenderRgba(map, overview), 0));
+        Assert.True(WorldRenderer.TryPick(map, overview, 0, 0, out var picked, out _));
+        Assert.NotEqual(WorldTileCollision.None, gameplay.CollisionAt(picked.X, picked.Y));
+
+        static Rgb PixelAt(byte[] pixels, int index) => new(pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2]);
+    }
+
     [Theory]
     [InlineData(BiomeId.River)]
     [InlineData(BiomeId.RiverBridge)]
