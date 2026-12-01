@@ -1,0 +1,9 @@
+{
+  "seed": 1337,
+  "shape": "Continent",
+  "worldWidth": 1024,
+  "worldHeight": 640,
+  "tileSize": 2,
+  "fingerprint": "3622E3BE392143F3F5B4983615D772E6CD1EC2B4F523440F1B24AF1966656022",
+  "contentHash": "E72F8CF56C9F6681C86E7194C203E0C052BE0512BA986F663BE0A05FC4A3D00C"
+}

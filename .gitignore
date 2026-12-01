@@ -60,3 +60,4 @@ nunit-*.xml
 publish/
 publish-web/
 publish-webc/
+tests/browser/node_modules/
