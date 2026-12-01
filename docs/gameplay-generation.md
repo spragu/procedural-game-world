@@ -40,11 +40,12 @@ or uncheck **Construct playable world** in the atlas for terrain-only generation
 The profile and layout version are included in the world fingerprint. Generator
 version is 7, gameplay layout version is 9, and fingerprint format is 5.
 
-Gameplay runs seven versioned passes in order. Crossings prepare terrain for route
+Gameplay runs eight versioned passes in order. Crossings prepare terrain for route
 search, progression places the entry and landmarks, construction builds the
 routes and regional road network, and the initial regions pass checks reachability
-and clearance. Sites and encounters are placed before obstacles. The final pass
-rebuilds traversal and regions with obstacles in place. Each pass has a stable seed
+and clearance. Sites and encounters are placed before obstacles. The final traversal
+pass rebuilds clearance and regions, and obstacle validation checks reachability,
+roads, and spawn points. Each pass has a stable seed
 domain and a typed result for the next pass. The archive manifest records their versions.
 
 `GameplayGenerationException` means a valid profile could not be satisfied by the

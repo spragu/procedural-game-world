@@ -115,6 +115,7 @@ public sealed class GameplayQualityTests
     [InlineData("gameplay sites and encounters", 13)]
     [InlineData("gameplay obstacles", 14)]
     [InlineData("gameplay final traversal", 15)]
+    [InlineData("gameplay obstacle validation", 16)]
     public void CancellationAtGameplayStageDoesNotPublishAWorld(string pass, int completedPasses)
     {
         using var cancellation = new CancellationTokenSource();
@@ -122,7 +123,7 @@ public sealed class GameplayQualityTests
         Assert.Throws<OperationCanceledException>(() => WorldGenerator.GenerateDetailed(
             new WorldGenerationOptions { Gameplay = new GameplayProfile() },
             progress: progress, cancellationToken: cancellation.Token));
-        Assert.Equal(new WorldGenerationProgress(pass, completedPasses, 16), progress.Last);
+        Assert.Equal(new WorldGenerationProgress(pass, completedPasses, 17), progress.Last);
     }
 
     private sealed class CancelAtGameplay(CancellationTokenSource cancellation, string pass) : IProgress<WorldGenerationProgress>

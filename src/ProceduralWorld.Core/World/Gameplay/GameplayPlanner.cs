@@ -4,7 +4,7 @@ namespace ProceduralWorld.Core.World.Gameplay;
 
 internal static partial class GameplayPlanner
 {
-    internal const int PassCount = 7;
+    internal const int PassCount = 8;
 
     private static readonly GameplayPass<GameplayInput, CrossingLayout> Crossings =
         new("gameplay crossings", 1, 0x43524F5353494E47UL, PrepareCrossings);
@@ -20,6 +20,8 @@ internal static partial class GameplayPlanner
         new("gameplay obstacles", 1, 0x4F42535441434C45UL, PlaceObstacles);
     private static readonly GameplayPass<ObstructedLayout, GameplayWorld> Finalize =
         new("gameplay final traversal", 1, 0x46494E414C495A45UL, FinalizeGameplay);
+    private static readonly GameplayPass<(RegionMap Before, GameplayWorld World), GameplayWorld> ValidateObstacles =
+        new("gameplay obstacle validation", 1, 0x56414C4944415445UL, ValidateObstaclePlacement);
 
     public static GameplayWorld Build(WorldMap terrain, WorldTile[] tiles, GameplayProfile profile,
         CancellationToken cancellationToken, Action<string, int, Action>? time = null, IReadOnlyList<ScatterRule>? obstacleRules = null)
@@ -31,7 +33,8 @@ internal static partial class GameplayPlanner
         var regions = Run(Regions, construction);
         var activities = Run(SitesAndEncounters, regions);
         var obstructed = Run(Obstacles, (activities, obstacleRules ?? ScatterCatalogue.BuiltIn));
-        return Run(Finalize, obstructed);
+        var final = Run(Finalize, obstructed);
+        return Run(ValidateObstacles, (regions.Regions, final));
 
         TOutput Run<TInput, TOutput>(GameplayPass<TInput, TOutput> pass, TInput input)
         {
@@ -111,6 +114,12 @@ internal static partial class GameplayPlanner
 
     private static float RouteRadius(GameplayProfile profile) =>
         Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth) / 2f;
+
+    private static GameplayWorld ValidateObstaclePlacement((RegionMap Before, GameplayWorld World) input, GameplayPassContext context)
+    {
+        ObstacleValidation.Validate(input.Before, input.World, context.CancellationToken);
+        return input.World;
+    }
 
     private static float CenterDistance(WorldMap terrain, WorldScale scale, TilePosition position)
     {

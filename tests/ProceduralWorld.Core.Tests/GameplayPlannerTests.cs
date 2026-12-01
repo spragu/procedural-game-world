@@ -24,7 +24,7 @@ public sealed class GameplayPlannerTests
         Assert.NotEqual(0, gameplay.Regions.RegionAt(gameplay.Landmark.Center.X, gameplay.Landmark.Center.Y));
         Assert.False(gameplay.CanSpawnAt(gameplay.Entry.X, gameplay.Entry.Y));
         Assert.Equal(BiomeId.RuinCourt, terrain[gameplay.Landmark.Center.X, gameplay.Landmark.Center.Y].Biome);
-        Assert.Equal("gameplay final traversal", result.Timings[^1].Pass);
+        Assert.Equal("gameplay obstacle validation", result.Timings[^1].Pass);
         Assert.Same(terrain, gameplay.Terrain);
         foreach (var route in gameplay.Routes)
         {
