@@ -275,8 +275,11 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: the test verifies an archive or reports as skipped.
   - Checked: the test generates a temporary archive and reads it through the file reader. The targeted run passed.
   - Review [7.5].
-- [ ] **P1-21 Make the quality sweep a gate.** It reports and always exits successfully. Give it thresholds.
+- [x] **P1-21 Make the quality sweep a gate.** `e5a0a67` Give the reporting command thresholds.
   - Done when: `--quality` exits with an error when a threshold is missed, and CI runs it.
+  - Checked: the full sweep accepted 100/100 islands, 98/100 continents and 98/100 archipelagos against
+    the 95% per-shape threshold. All accepted worlds met route clearance, arena clearance, landmark and
+    landing minimums. The quick sweep accepted 30/30. An isolated threshold mutation exited with status 1.
   - Review [7.5].
 
 - [ ] **P1-22 Game: fix the standard Unity solution build.** The installed editor references both the
