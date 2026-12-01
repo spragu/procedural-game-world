@@ -3,11 +3,11 @@ namespace ProceduralWorld.Core.World.Gameplay;
 public sealed record GameplayProfile
 {
     public float WorldExtent { get; init; } = 1024f;
-    public float PlayerRadius { get; init; } = 1f;
-    public float MovementSpeed { get; init; } = 6f;
-    public float MinimumRouteWidth { get; init; } = 6f;
-    public float ArenaRadius { get; init; } = 24f;
-    public float ArenaExitWidth { get; init; } = 8f;
+    public float PlayerRadius { get; init; } = GameplayScale.Default.PlayerRadius;
+    public float MovementSpeed { get; init; } = GameplayScale.Default.MovementSpeed;
+    public float MinimumRouteWidth { get; init; } = GameplayScale.Default.MinimumRouteWidth;
+    public float ArenaRadius { get; init; } = GameplayScale.Default.ArenaRadius;
+    public float ArenaExitWidth { get; init; } = GameplayScale.Default.ArenaExitWidth;
     public float MinimumLandmarkDistance { get; init; } = 80f;
     public float MaximumStarterDanger { get; init; } = 0.16f;
     public int RegionCount { get; init; } = 12;

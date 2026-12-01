@@ -38,7 +38,7 @@ WorldLandmark endgame = world.Landmark;
 The default atlas requests a gameplay profile. Set `Gameplay = null` in the core
 or uncheck **Construct playable world** in the atlas for terrain-only generation.
 The profile and layout version are included in the world fingerprint. Generator
-version is 7, gameplay layout version is 6, and fingerprint format is 4.
+version is 7, gameplay layout version is 7, and fingerprint format is 5.
 
 `GameplayGenerationException` means a valid profile could not be satisfied by the
 chosen terrain within bounded placement attempts. No partial world is returned and
@@ -47,16 +47,16 @@ The atlas keeps the last successfully drawn map and shows the rejection reason.
 
 ## Physical scale
 
-`WorldExtent` is the length of the longest map edge in world units. Tiles are square;
-the shorter physical edge follows the raster aspect ratio. Doubling resolution does
-not double travel distances, player size, or arena size. Feature positions may change
-with resolution because rasterized terrain, drainage, and candidate selection differ.
+`WorldGenerationOptions.Size` sets both physical dimensions and the square tile size.
+Legacy recipes set the raster dimensions and use the profile's `WorldExtent` for
+the longest map edge. Feature positions may change with resolution because rasterized
+terrain, drainage, and candidate selection differ.
 
 | Profile setting | Default | Meaning |
 | --- | ---: | --- |
 | `WorldExtent` | 1024 | Longest physical map edge |
-| `PlayerRadius` | 1 | Circular actor radius used by occupancy checks |
-| `MovementSpeed` | 6 | World units per second for route travel estimates |
+| `PlayerRadius` | 0.35 | Circular actor radius used by occupancy checks |
+| `MovementSpeed` | 7 | World units per second for route travel estimates |
 | `MinimumRouteWidth` | 6 | Minimum clear width of a route corridor |
 | `ArenaRadius` | 24 | Radius of the endgame court; intermediate courts derive smaller footprints |
 | `ArenaExitWidth` | 8 | Required width at each arena entrance |
@@ -69,11 +69,16 @@ with resolution because rasterized terrain, drainage, and candidate selection di
 
 All floating values must be finite. Lengths and speed must be positive, routes must
 fit the player diameter, exits must fit within the court, and region count is 1-64.
-Starter danger is limited to 0-0.34. A gameplay cell cannot be larger than the player
-diameter; a 16x16 terrain preview therefore needs a much smaller physical profile.
+Starter danger is limited to 0-0.34. A gameplay tile must fit within the minimum
+route width. Larger actors still need sufficient clearance on each tile.
 
-The initial dimensions are authoring defaults, not calibrated MMORPG balance.
-Travel times ignore enemies, buffs, terrain speed modifiers, and player behavior.
+The generator embeds the [shared game scale](../catalogue/gameplay-scale.json).
+Travel estimates use the midpoint of the game's 4–10 units per second range.
+The default road width uses one seventh of the camera depth with enough room
+for the player and a passing bullet. The endgame court covers at least half
+the camera depth plus half a road width and at least the combined enemy acquire
+and fire ranges. Landing safe radii remain twice the road width. Travel estimates
+exclude enemies, buffs, terrain speed modifiers, and player behavior.
 
 ## Construction and validation
 
@@ -231,7 +236,7 @@ dotnet run --project src/ProceduralWorld.Bench -c Release -- --gameplay --larges
 dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality
 ```
 
-Measured on Windows x64, .NET 10.0.8, using the default profile, 512x320, seeds 0-99:
+Measured on Windows x64, .NET 10.0.8, using the layout v6 default profile, 512x320, seeds 0-99:
 
 | Shape | Accepted | Connected land median | Endgame danger median | Center distance median / max |
 | --- | ---: | ---: | ---: | ---: |

@@ -647,6 +647,7 @@
     private sealed record SizePreset(string Key, string Label, int Width, int Height);
     private sealed record CanvasSize(int Width, int Height);
     private sealed record DisplayedFrame(WorldMap Map, RenderOptions Options, ViewportFrame Frame, long Id);
+    private static readonly GameplayProfile DefaultGameplayProfile = new();
 
     private static readonly SizePreset[] SizePresets =
     [
@@ -707,10 +708,10 @@
     private bool _showProgression = true;
 
     private bool _buildGameplay = true;
-    private float _playerRadius = 1f;
-    private float _arenaRadius = 24f;
-    private float _movementSpeed = 6f;
-    private float _minimumRouteWidth = 6f;
+    private float _playerRadius = DefaultGameplayProfile.PlayerRadius;
+    private float _arenaRadius = DefaultGameplayProfile.ArenaRadius;
+    private float _movementSpeed = DefaultGameplayProfile.MovementSpeed;
+    private float _minimumRouteWidth = DefaultGameplayProfile.MinimumRouteWidth;
     private int _regionCount = 12;
     private int _sitesPerRegion = 3;
     private float _siteSpacing = 48f;

@@ -1,0 +1,11 @@
+{
+  "playerRadius": 0.35,
+  "minimumMovementSpeed": 4,
+  "maximumMovementSpeed": 10,
+  "cameraWidth": 74.7,
+  "cameraDepth": 42,
+  "enemyAcquireRange": 14,
+  "enemyFireRange": 10,
+  "enemyBulletRadius": 0.2,
+  "enemyBulletLifetimeSeconds": 4
+}

@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ProceduralWorld.Core.Tests" />
+    <EmbeddedResource Include="../../catalogue/gameplay-scale.json" LogicalName="ProceduralWorld.Core.GameplayScale.json" />
   </ItemGroup>
 
 </Project>

@@ -42,6 +42,18 @@ public sealed class TraversalTests
     }
 
     [Fact]
+    public void DefaultGameplayProfileUsesSharedScale()
+    {
+        var profile = new GameplayProfile();
+        Assert.Equal(0.35f, profile.PlayerRadius);
+        Assert.Equal(7f, profile.MovementSpeed);
+        Assert.Equal(6f, profile.MinimumRouteWidth);
+        Assert.Equal(24f, profile.ArenaRadius);
+        Assert.Equal(8f, profile.ArenaExitWidth);
+        Assert.Equal(1.1f, GameplayScale.Default.MinimumObstacleGap);
+    }
+
+    [Fact]
     public void CoarseGameplayRasterIsRejectedWithoutChangingAtlasSupport()
     {
         var map = Terrain(16, 16, (_, _) => BiomeId.Grassland);
