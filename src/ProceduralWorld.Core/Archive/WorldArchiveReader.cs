@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ProceduralWorld.Core.World;
@@ -41,6 +42,7 @@ public static class WorldArchiveReader
         cancellationToken.ThrowIfCancellationRequested();
 
         using var zip = new ZipArchive(inputStream, ZipArchiveMode.Read, leaveOpen: true);
+        using var contentHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
         // 1. Read manifest.json
         var manifestEntry = zip.GetEntry("manifest.json")
@@ -92,7 +94,7 @@ public static class WorldArchiveReader
             if (chunkInfo.GameplayEntry is not null)
                 ValidateSafeZipEntryPath(chunkInfo.GameplayEntry);
 
-            var chunk = ReadChunkInternal(zip, chunkInfo, options.ValidateChecksums);
+            var chunk = ReadChunkInternal(zip, chunkInfo, options.ValidateChecksums, contentHash);
             loadedChunks[(chunk.IndexX, chunk.IndexY)] = chunk;
 
             // Copy chunk into global world arrays
@@ -120,6 +122,19 @@ public static class WorldArchiveReader
             }
         }
 
+        // The content hash covers the chunk digests and the raw metadata bytes
+        // in the archive's declared order, including legacy JSON line endings.
+        long metadataBudget = options.MaxTotalUncompressedBytes - totalEstimatedBytes;
+        var gameplayDto = manifest.Layers.HasGameplay
+            ? ReadMetadata<GameplayMetadataDto>(zip, "metadata/gameplay.json", contentHash, ref metadataBudget)
+            : null;
+        var hydrology = manifest.Layers.HasHydrology
+            ? ReadMetadata<WorldHydrology>(zip, "metadata/hydrology.json", contentHash, ref metadataBudget)
+            : null;
+        string actualContentHash = Convert.ToHexString(contentHash.GetHashAndReset());
+        if (!string.Equals(actualContentHash, manifest.ContentHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Archive content hash mismatch: expected {manifest.ContentHash}, actual {actualContentHash}.");
+
         // 3. Reconstruct WorldMap
         var map = new WorldMap(
             manifest.Options,
@@ -131,18 +146,8 @@ public static class WorldArchiveReader
 
         // 4. Reconstruct GameplayWorld if present
         GameplayWorld? gameplayWorld = null;
-        if (manifest.Layers.HasGameplay && clearanceArray is not null && areaArray is not null && regionArray is not null && reservationArray is not null)
+        if (gameplayDto is not null && clearanceArray is not null && areaArray is not null && regionArray is not null && reservationArray is not null)
         {
-            var gameplayEntry = zip.GetEntry("metadata/gameplay.json")
-                ?? throw new InvalidDataException("Archive metadata missing 'metadata/gameplay.json'.");
-
-            GameplayMetadataDto gameplayDto;
-            using (var gpStream = gameplayEntry.Open())
-            {
-                gameplayDto = JsonSerializer.Deserialize<GameplayMetadataDto>(gpStream, JsonOptions)
-                    ?? throw new InvalidDataException("Failed to deserialize 'metadata/gameplay.json'.");
-            }
-
             var gameplayProfile = manifest.Options.Gameplay
                 ?? throw new InvalidDataException("Manifest options missing GameplayProfile despite HasGameplay flag.");
 
@@ -165,19 +170,22 @@ public static class WorldArchiveReader
                 gameplayDto.RoadNetwork);
         }
 
-        // 5. Reconstruct Hydrology if present
-        WorldHydrology? hydrology = null;
-        if (manifest.Layers.HasHydrology)
-        {
-            var hydroEntry = zip.GetEntry("metadata/hydrology.json")
-                ?? throw new InvalidDataException("Archive metadata missing 'metadata/hydrology.json'.");
-
-            using var hydroStream = hydroEntry.Open();
-            hydrology = JsonSerializer.Deserialize<WorldHydrology>(hydroStream, JsonOptions)
-                ?? throw new InvalidDataException("Failed to deserialize 'metadata/hydrology.json'.");
-        }
-
         return new WorldArchivePackage(manifest, map, gameplayWorld, hydrology, loadedChunks);
+    }
+
+    private static T ReadMetadata<T>(ZipArchive zip, string path, IncrementalHash contentHash, ref long budget) where T : class
+    {
+        var entry = zip.GetEntry(path) ?? throw new InvalidDataException($"Archive metadata missing '{path}'.");
+        if (entry.Length < 0 || entry.Length > budget || entry.Length > int.MaxValue)
+            throw new InvalidDataException($"Archive metadata '{path}' exceeds the remaining uncompressed size allowance.");
+
+        budget -= entry.Length;
+        byte[] bytes = new byte[(int)entry.Length];
+        using var stream = entry.Open();
+        ReadExact(stream, bytes);
+        contentHash.AppendData(bytes);
+        return JsonSerializer.Deserialize<T>(bytes, JsonOptions)
+            ?? throw new InvalidDataException($"Failed to deserialize '{path}'.");
     }
 
     public static WorldArchiveChunk ReadChunk(
@@ -203,7 +211,8 @@ public static class WorldArchiveReader
     private static WorldArchiveChunk ReadChunkInternal(
         ZipArchive zip,
         WorldArchiveChunkInfo info,
-        bool validateChecksum)
+        bool validateChecksum,
+        IncrementalHash? contentHash = null)
     {
         var terrainEntry = zip.GetEntry(info.TerrainEntry)
             ?? throw new InvalidDataException($"Missing chunk entry: '{info.TerrainEntry}'.");
@@ -219,12 +228,7 @@ public static class WorldArchiveReader
             ReadExact(stream, terrainBytes);
         }
 
-        if (validateChecksum)
-        {
-            string sha = ComputeSha256(terrainBytes);
-            if (!string.Equals(sha, info.TerrainSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Checksum mismatch on '{info.TerrainEntry}': expected {info.TerrainSha256}, actual {sha}.");
-        }
+        CheckChunkHash(info.TerrainEntry, terrainBytes, info.TerrainSha256, validateChecksum, contentHash);
 
         var tiles = new WorldTile[tileCount];
         int offset = 0;
@@ -250,12 +254,8 @@ public static class WorldArchiveReader
                 ReadExact(stream, gpBytes);
             }
 
-            if (validateChecksum && info.GameplaySha256 is not null)
-            {
-                string sha = ComputeSha256(gpBytes);
-                if (!string.Equals(sha, info.GameplaySha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"Checksum mismatch on '{info.GameplayEntry}': expected {info.GameplaySha256}, actual {sha}.");
-            }
+            CheckChunkHash(info.GameplayEntry, gpBytes, info.GameplaySha256,
+                validateChecksum && info.GameplaySha256 is not null, contentHash);
 
             var clearance = new ushort[tileCount];
             var area = new int[tileCount];
@@ -284,6 +284,16 @@ public static class WorldArchiveReader
             info.Height,
             tiles,
             gameplayData);
+    }
+
+    private static void CheckChunkHash(string path, byte[] bytes, string? expected,
+        bool validateChecksum, IncrementalHash? contentHash)
+    {
+        if (!validateChecksum && contentHash is null) return;
+        string actual = ComputeSha256(bytes);
+        if (validateChecksum && !string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Checksum mismatch on '{path}': expected {expected}, actual {actual}.");
+        contentHash?.AppendData(Encoding.UTF8.GetBytes(actual));
     }
 
     private static void ReadExact(Stream stream, byte[] buffer)

@@ -189,7 +189,7 @@ public sealed class WorldArchiveTests
         using var archive = new MemoryStream();
         WorldArchiveWriter.Write(world, archive);
 
-        EditManifest(archive, manifest => Assert.True(manifest.Remove("generationPasses")));
+        EditJsonEntry(archive, "manifest.json", manifest => Assert.True(manifest.Remove("generationPasses")));
 
         archive.Position = 0;
         var package = WorldArchiveReader.Read(archive);
@@ -214,7 +214,7 @@ public sealed class WorldArchiveTests
         using var archive = new MemoryStream();
         WorldArchiveWriter.Write(world, archive);
 
-        EditManifest(archive, manifest =>
+        EditJsonEntry(archive, "manifest.json", manifest =>
         {
             manifest.Remove("fingerprintFormatVersion");
             manifest["fingerprint"] = "2B02C24A9357E22556CDB98EC95EAEDE9985CE48D5D3A1DF351616AEF9D6E8B3";
@@ -223,24 +223,24 @@ public sealed class WorldArchiveTests
         Assert.Equal(4, legacy.Manifest.FingerprintFormatVersion);
         Assert.True(legacy.VerifyIntegrity(out var legacyError), legacyError);
 
-        EditManifest(archive, manifest => manifest["fingerprintFormatVersion"] = int.MaxValue);
+        EditJsonEntry(archive, "manifest.json", manifest => manifest["fingerprintFormatVersion"] = int.MaxValue);
         var newer = WorldArchiveReader.Read(archive);
         Assert.False(newer.VerifyIntegrity(out var error));
         Assert.Contains("Unsupported world fingerprint format", error);
     }
 
-    private static void EditManifest(MemoryStream archive, Action<JsonObject> edit)
+    private static void EditJsonEntry(MemoryStream archive, string path, Action<JsonObject> edit)
     {
         archive.Position = 0;
         using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
         {
-            var entry = zip.GetEntry("manifest.json")!;
+            var entry = zip.GetEntry(path)!;
             JsonObject manifest;
             using (var stream = entry.Open())
                 manifest = JsonNode.Parse(stream)!.AsObject();
             edit(manifest);
             entry.Delete();
-            using var replacement = zip.CreateEntry("manifest.json").Open();
+            using var replacement = zip.CreateEntry(path).Open();
             JsonSerializer.Serialize(replacement, manifest);
         }
         archive.Position = 0;
@@ -360,6 +360,31 @@ public sealed class WorldArchiveTests
             using var reader = new StreamReader(entry.Open());
             Assert.DoesNotContain('\r', reader.ReadToEnd());
         }
+    }
+
+    [Fact]
+    public void ReaderRejectsAChangedLandmarkEvenWithoutIndividualChecksumChecks()
+    {
+        var options = new WorldGenerationOptions { Gameplay = new GameplayProfile() };
+        var world = WorldGenerator.GenerateDetailed(options);
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+
+        EditJsonEntry(archive, "metadata/gameplay.json", metadata =>
+        {
+            var landmark = metadata["landmark"]!.AsObject();
+            landmark["name"] = "Renamed landmark";
+            var center = landmark["center"]!.AsObject();
+            center["x"] = center["x"]!.GetValue<int>() + 1;
+        });
+
+        var failure = Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive));
+        Assert.Contains("content hash mismatch", failure.Message);
+
+        archive.Position = 0;
+        var withoutChecksums = Assert.Throws<InvalidDataException>(() =>
+            WorldArchiveReader.Read(archive, new WorldArchiveReadOptions { ValidateChecksums = false }));
+        Assert.Contains("content hash mismatch", withoutChecksums.Message);
     }
 
     [Fact]
