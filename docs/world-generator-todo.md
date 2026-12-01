@@ -389,10 +389,13 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     30-seed quick sweep and a 2048 × 1280 world at 0.5 units per tile. Golden hashes matched, and core
     and browser passed 499/499 and 15/15.
   - After P2-7. Review [5.3] step 6, [5.4].
-- [ ] **P2-9 Fairness rules.** No obstacle touches another only at a corner, because the game treats a
+- [x] **P2-9 Fairness rules.** `8b6604d` No obstacle touches another only at a corner, because the game treats a
   diagonal pinch as closed for walking and for sight. No sight-blocking obstacle within a set distance of a
   landing or a court entrance. A cap on obstacle coverage per danger tier, so starter areas stay open.
   - Done when: each rule has a test.
+  - Checked: corner contact, 12-unit sight clearance and per-tier caps had dedicated tests. The Safe cap
+    starts at 0.5% of playable tiles. Golden hashes matched, core passed 502/502, browser passed 15/15,
+    and quick quality accepted 30/30.
   - After P2-8. Changes output. Review [5.3].
 - [ ] **P2-10 Structures.** Small tile templates of obstacle and open cells (broken wall, stone circle,
   pillar ring, fallen log cluster), placed as one compound object and committed before scatter. A structure
