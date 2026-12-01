@@ -99,7 +99,7 @@ public static class WorldGenerator
         Time("moisture", 2, () => BuildMoisture(options, fields));
 
         WorldHydrology? hydrology = null;
-        Time("hydrology", 1, () => hydrology = BuildHydrology(options, fields));
+        Time("hydrology", 2, () => hydrology = BuildHydrology(options, fields));
 
         Time("danger", 1, () => BuildDanger(options, fields));
 

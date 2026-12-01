@@ -26,6 +26,9 @@ internal static class HydrologyPlanner
         var junctions = new List<TilePosition>();
         float mapRelative = WorldGenerationScale.MapRelativeFactor(width, height);
         float tileArea = mapRelative * mapRelative;
+        float tileSize = options.GetWorldScale(width, height).TileSize;
+        float tilesPerUnit = WorldGenerationScale.WorldUnitFactor(tileSize) / 2f;
+        int maximumDiameter = Math.Max(width, height) * 2;
         int lakeTiles = 0;
         int oceanTiles = 0;
         for (int index = 0; index < elevation.Length; index++)
@@ -108,18 +111,31 @@ internal static class HydrologyPlanner
             byte volume = (byte)Math.Clamp(32 + (int)(strength * 223f), 32, 255);
             flow[index] = Math.Max(flow[index], volume);
             if (lake[index]) continue;
-            float radius = Math.Max(0.5f, mapRelative * (0.45f + 0.45f * strength));
-            int extent = (int)MathF.Ceiling(radius);
+
+            float widthInUnits = ChannelWidthInWorldUnits(catchment, volume);
+            int diameter = Math.Max(1, (int)Math.Min(maximumDiameter,
+                MathF.Round(widthInUnits * tilesPerUnit, MidpointRounding.AwayFromZero)));
+            float radius = diameter / 2f;
+            float radiusSquared = radius * radius;
+            int extent = diameter / 2 + 1;
             int row = index / width;
             int column = index - row * width;
-            for (int deltaY = -extent; deltaY <= extent; deltaY++)
+            float shiftX = 0f;
+            float shiftY = 0f;
+            if ((diameter & 1) == 0)
             {
-                int nextY = row + deltaY;
-                if ((uint)nextY >= (uint)height) continue;
-                for (int deltaX = -extent; deltaX <= extent; deltaX++)
+                // A half-tile bank offset gives even-width channels their full cross section.
+                int receiver = drainage.Receivers[index];
+                shiftX = receiver < 0 ? 0.5f : (receiver / width - row) * 0.5f;
+                shiftY = receiver < 0 ? 0f : (column - receiver % width) * 0.5f;
+            }
+            for (int nextY = Math.Max(0, row - extent); nextY <= Math.Min(height - 1, row + extent); nextY++)
+            {
+                float deltaY = nextY - row - shiftY;
+                for (int nextX = Math.Max(0, column - extent); nextX <= Math.Min(width - 1, column + extent); nextX++)
                 {
-                    int nextX = column + deltaX;
-                    if ((uint)nextX >= (uint)width || deltaX * deltaX + deltaY * deltaY > radius * radius) continue;
+                    float deltaX = nextX - column - shiftX;
+                    if (deltaX * deltaX + deltaY * deltaY > radiusSquared) continue;
                     int next = nextY * width + nextX;
                     if (bodies.Ocean[next] || lake[next]) continue;
                     flow[next] = Math.Max(flow[next], volume);
@@ -177,4 +193,14 @@ internal static class HydrologyPlanner
             CommitPath();
         }
     }
+
+    private static float ChannelWidthInWorldUnits(float catchment, byte volume) => volume < 128
+        ? 2f
+        : catchment switch
+        {
+            >= 8_000f => 16f,
+            >= 1_500f => 8f,
+            >= 400f => 6f,
+            _ => 4f,
+        };
 }

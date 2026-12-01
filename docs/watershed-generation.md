@@ -26,10 +26,12 @@ changed; repeatability within the current version remains tested.
    to `RiverCount`. A rejected source does not leave flow fragments. Tributaries
    join the shared graph and continue through lakes and existing channels to ocean
    outlets, or the map boundary in unusual configurations without an ocean rim.
-6. Channel flow derives from catchment area normalized by squared raster resolution.
-   Small tributaries are wadeable streams; larger rivers block movement. Channel
-   widths also scale with resolution. Beds receive shallow incision and minimum
-   moisture, and final slopes are refreshed.
+6. Channel flow derives from catchment area normalized by the square of the
+   map-relative scale. Wadeable streams are 2 world units wide. Ordinary rivers
+   use 4, 6, or 8 units depending on catchment size, and the largest channels
+   use 16. The generator converts these widths to tiles using the physical tile
+   size. Beds receive shallow incision and minimum moisture, and final slopes
+   are refreshed.
 
 Elevation smoothing keeps the original 55% blend and uses a resolution-scaled box
 kernel on larger maps. It reuses terrain scratch storage rather than allocating
