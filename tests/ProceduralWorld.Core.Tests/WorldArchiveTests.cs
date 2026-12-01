@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using ProceduralWorld.Core.Archive;
 using ProceduralWorld.Core.World;
@@ -63,6 +64,11 @@ public sealed class WorldArchiveTests
         Assert.True(package.Manifest.Layers.HasTerrain);
         Assert.True(package.Manifest.Layers.HasGameplay);
         Assert.True(package.Manifest.Layers.HasHydrology);
+        string[] passNames = ["mask", "elevation", "sea level", "slope+shore", "temperature",
+            "moisture", "hydrology", "danger", "classify", "gameplay"];
+        Assert.NotNull(package.Manifest.GenerationPasses);
+        Assert.Equal(passNames.Select(name => new GenerationPassVersion(name, 1)), package.Manifest.GenerationPasses);
+        Assert.Equal(package.Manifest.GenerationPasses, package.ToGenerationResult().GenerationPasses);
 
         // 2. Fingerprint check
         string restoredFingerprint = WorldFingerprint.Compute(package.Map);
@@ -149,7 +155,36 @@ public sealed class WorldArchiveTests
         Assert.True(package.VerifyIntegrity(out _));
         Assert.False(package.Manifest.Layers.HasGameplay);
         Assert.Null(package.Gameplay);
+        Assert.NotNull(package.Manifest.GenerationPasses);
+        Assert.DoesNotContain(package.Manifest.GenerationPasses, pass => pass.Name == "gameplay");
         Assert.Equal(originalFingerprint, WorldFingerprint.Compute(package.Map));
+    }
+
+    [Fact]
+    public void ReadAcceptsArchiveWithoutGenerationPassVersions()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 64, Height = 64 });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+
+        archive.Position = 0;
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry("manifest.json")!;
+            JsonObject manifest;
+            using (var stream = entry.Open())
+                manifest = JsonNode.Parse(stream)!.AsObject();
+            Assert.True(manifest.Remove("generationPasses"));
+            entry.Delete();
+            using var replacement = zip.CreateEntry("manifest.json").Open();
+            JsonSerializer.Serialize(replacement, manifest);
+        }
+
+        archive.Position = 0;
+        var package = WorldArchiveReader.Read(archive);
+        Assert.Null(package.Manifest.GenerationPasses);
+        Assert.Null(package.ToGenerationResult().GenerationPasses);
+        Assert.True(package.VerifyIntegrity(out var error), error);
     }
 
     [Fact]

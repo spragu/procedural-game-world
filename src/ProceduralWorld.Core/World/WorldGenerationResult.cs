@@ -14,6 +14,7 @@ public sealed record WorldGenerationExecutionOptions
 }
 
 public readonly record struct GenerationPassTiming(string Pass, long Milliseconds);
+public readonly record struct GenerationPassVersion(string Name, int Version);
 
 public readonly record struct WorldGenerationProgress(string Pass, int CompletedPasses, int TotalPasses);
 
@@ -25,7 +26,8 @@ public sealed class WorldGenerationResult
         TimeSpan elapsed,
         int maxDegreeOfParallelism,
         GameplayWorld? gameplay = null,
-        WorldHydrology? hydrology = null)
+        WorldHydrology? hydrology = null,
+        List<GenerationPassVersion>? generationPasses = null)
     {
         Map = map;
         Timings = timings.AsReadOnly();
@@ -33,6 +35,7 @@ public sealed class WorldGenerationResult
         MaxDegreeOfParallelism = maxDegreeOfParallelism;
         Gameplay = gameplay;
         Hydrology = hydrology;
+        GenerationPasses = generationPasses?.AsReadOnly();
     }
 
     public WorldMap Map { get; }
@@ -42,6 +45,7 @@ public sealed class WorldGenerationResult
     public WorldHydrology? Hydrology { get; }
 
     public IReadOnlyList<GenerationPassTiming> Timings { get; }
+    public IReadOnlyList<GenerationPassVersion>? GenerationPasses { get; }
 
     public TimeSpan Elapsed { get; }
 

@@ -39,7 +39,8 @@ public sealed class WorldArchivePackage
         TimeSpan.Zero,
         Environment.ProcessorCount,
         Gameplay,
-        Hydrology);
+        Hydrology,
+        Manifest.GenerationPasses?.ToList());
 
     public bool VerifyIntegrity(out string? error)
     {

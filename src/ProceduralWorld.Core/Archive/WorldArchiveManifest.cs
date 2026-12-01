@@ -15,6 +15,8 @@ public sealed class WorldArchiveManifest
     public int ExporterVersion { get; set; } = CurrentExporterVersion;
     public int GeneratorVersion { get; set; } = WorldGenerator.AlgorithmVersion;
     public int? GameplayLayoutVersion { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<GenerationPassVersion>? GenerationPasses { get; set; }
     public int FingerprintFormatVersion { get; set; } = WorldFingerprint.FormatVersion;
     public string Fingerprint { get; set; } = string.Empty;
     public string ContentHash { get; set; } = string.Empty;

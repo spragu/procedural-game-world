@@ -81,6 +81,7 @@ public static class WorldArchiveWriter
             ExporterVersion = WorldArchiveManifest.CurrentExporterVersion,
             GeneratorVersion = map.GeneratorVersion,
             GameplayLayoutVersion = gameplay is not null ? GameplayWorld.LayoutVersion : null,
+            GenerationPasses = result.GenerationPasses?.ToList(),
             FingerprintFormatVersion = WorldFingerprint.FormatVersion,
             Fingerprint = WorldFingerprint.Compute(map, cancellationToken),
             Dimensions = new WorldArchiveDimensions

@@ -72,8 +72,9 @@ public static class WorldGenerator
 
         int passCount = options.Gameplay is null ? 9 : 10;
         var timings = new List<GenerationPassTiming>(passCount);
+        var generationPasses = new List<GenerationPassVersion>(passCount);
 
-        void Time(string name, Action pass)
+        void Time(string name, int version, Action pass)
         {
             cancellationToken.ThrowIfCancellationRequested();
             progress?.Report(new WorldGenerationProgress(name, timings.Count, passCount));
@@ -82,32 +83,33 @@ public static class WorldGenerator
             pass();
             cancellationToken.ThrowIfCancellationRequested();
             timings.Add(new GenerationPassTiming(name, clock.ElapsedMilliseconds - from));
+            generationPasses.Add(new GenerationPassVersion(name, version));
             progress?.Report(new WorldGenerationProgress(name, timings.Count, passCount));
             cancellationToken.ThrowIfCancellationRequested();
         }
 
-        Time("mask", () => BuildContinentMask(options, fields));
-        Time("elevation", () => BuildElevation(options, fields));
-        Time("sea level", () => CalibrateSeaLevel(options, fields));
-        Time("slope+shore", () => BuildSlopeAndShore(options, fields));
-        Time("temperature", () => BuildTemperature(options, fields));
-        Time("moisture", () => BuildMoisture(options, fields));
+        Time("mask", 1, () => BuildContinentMask(options, fields));
+        Time("elevation", 1, () => BuildElevation(options, fields));
+        Time("sea level", 1, () => CalibrateSeaLevel(options, fields));
+        Time("slope+shore", 1, () => BuildSlopeAndShore(options, fields));
+        Time("temperature", 1, () => BuildTemperature(options, fields));
+        Time("moisture", 1, () => BuildMoisture(options, fields));
 
         WorldHydrology? hydrology = null;
-        Time("hydrology", () => hydrology = BuildHydrology(options, fields));
+        Time("hydrology", 1, () => hydrology = BuildHydrology(options, fields));
 
-        Time("danger", () => BuildDanger(options, fields));
+        Time("danger", 1, () => BuildDanger(options, fields));
 
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
-        Time("classify", () => Classify(options, fields, tiles));
+        Time("classify", 1, () => Classify(options, fields, tiles));
 
         var map = new WorldMap(options, tiles);
         GameplayWorld? gameplay = null;
         if (options.Gameplay is { } profile)
-            Time("gameplay", () => gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken));
+            Time("gameplay", 1, () => gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken));
 
         clock.Stop();
-        return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology);
+        return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology, generationPasses);
     }
 
     // ------------------------------------------------------------------ masks
