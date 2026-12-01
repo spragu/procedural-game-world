@@ -380,11 +380,14 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     placed 107 forest obstacles on 281 tiles. Windows, Linux and the published WebAssembly atlas agreed
     on the layout v9 hashes. Core passed 496/496, browser passed 15/15, and quality accepted 296/300.
   - After P1-7, P2-5 and P2-6. Changes output. Review [5.3] steps 4 and 5.
-- [ ] **P2-8 Validate placement independently.** A separate step that knows nothing about how placement was
+- [x] **P2-8 Validate placement independently.** `981a148` A separate step that knows nothing about how placement was
   done: every previously playable tile that still fits an actor is still reachable, every road step keeps its
   clearance, every spawn point is free.
   - Done when: it runs on every generated world and finds nothing, as the prototype did: no tile cut off at
     radius 1.0 or 0.35, no road tile below clearance, no spawn point obstructed.
+  - Checked: the separate pass rejected a deliberately severed route for both actor radii. It passed the
+    30-seed quick sweep and a 2048 × 1280 world at 0.5 units per tile. Golden hashes matched, and core
+    and browser passed 499/499 and 15/15.
   - After P2-7. Review [5.3] step 6, [5.4].
 - [ ] **P2-9 Fairness rules.** No obstacle touches another only at a corner, because the game treats a
   diagonal pinch as closed for walking and for sight. No sight-blocking obstacle within a set distance of a
