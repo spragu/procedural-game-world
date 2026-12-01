@@ -249,13 +249,13 @@ and 25 units of endgame arena clearance. Islands and continents all had crossing
 94/100 archipelagos did. These counts describe the original progression bridges,
 excluding additional network bridge surfaces. Targeted main-route repairs were used
 by 17 islands, 38 continents, and 23 archipelagos. All worlds also had four landings
-and a complete regional circuit. These are generator-v7/layout-v6 measurements. The quality command
-reports measurements and exits successfully when
-the measurement completes; it is not an automatic release-acceptance gate.
+and a complete regional circuit. These are generator-v7/layout-v6 measurements.
 
-The measured corpus now exceeds the proposed 95% acceptance target for every shape.
-This is not a guarantee that all seeds or custom profiles can be satisfied. A broader
-radius/extent/seed matrix and actual combat playtesting are still needed. Bridge
+CI runs `--quality` over 100 seeds per shape. The command exits with an error if a
+shape accepts fewer than 95% of seeds or an accepted world falls below the default
+profile's route clearance, arena clearance, landing count, or three progression
+landmarks. `--quality --quick` applies the same thresholds to seeds 0–9. These
+thresholds cover the default profile and measured corpus. Bridge
 repair is additionally tested on synthetic bottlenecks, including complete rollback
 on rejection and cancellation; it should not be credited for naturally accepted maps.
 

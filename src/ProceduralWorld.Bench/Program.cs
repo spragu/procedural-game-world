@@ -158,6 +158,12 @@ static BenchmarkSample Measure(WorldGenerationOptions options, CancellationToken
 
 static int QualitySweep(int seedCount, CancellationToken cancellationToken)
 {
+    const int minimumAcceptancePercent = 95;
+    const int minimumLandmarks = 3;
+    var profile = new GameplayProfile();
+    float requiredRouteClearance = Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth) / 2f;
+    float requiredArenaClearance = profile.ArenaRadius + profile.PlayerRadius;
+    bool passed = true;
     Console.WriteLine($"Gameplay layout v{GameplayWorld.LayoutVersion}; generator v{WorldGenerator.AlgorithmVersion}; " +
         $"default profile at 512x320; seeds 0..{seedCount - 1}.");
     Console.WriteLine("Rejected seeds are reported, never silently replaced. Connected share is measured over walkable land.");
@@ -172,7 +178,7 @@ static int QualitySweep(int seedCount, CancellationToken cancellationToken)
             {
                 var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions
                 {
-                    Seed = seed, Shape = shape, Gameplay = new GameplayProfile(),
+                    Seed = seed, Shape = shape, Gameplay = profile,
                 }, cancellationToken: cancellationToken);
                 accepted.Add(result.Gameplay!.Quality);
             }
@@ -182,27 +188,47 @@ static int QualitySweep(int seedCount, CancellationToken cancellationToken)
             }
         }
         Console.WriteLine($"{shape}: accepted {accepted.Count}/{seedCount} ({100.0 * accepted.Count / seedCount:F1}%); rejected {failures.Count}.");
+        if (100 * accepted.Count < minimumAcceptancePercent * seedCount)
+        {
+            Console.Error.WriteLine($"  {shape} failed the {minimumAcceptancePercent}% seed acceptance threshold.");
+            passed = false;
+        }
         if (accepted.Count > 0)
+        {
+            float routeClearance = accepted.Min(report => report.MinimumRouteClearance);
+            float arenaClearance = accepted.Min(report => report.ArenaClearance);
+            int landmarks = accepted.Min(report => report.ProgressionLandmarks);
+            int landings = accepted.Min(report => report.CoastalLandings);
             Console.WriteLine($"  Connected land median {Median(accepted.Select(report => 100.0 * report.PlayableTiles / report.WalkableTiles)):F1}%; " +
-                $"minimum route clearance {accepted.Min(report => report.MinimumRouteClearance):F1}; " +
-                $"minimum arena clearance {accepted.Min(report => report.ArenaClearance):F1}; " +
+                $"minimum route clearance {routeClearance:F1}; " +
+                $"minimum arena clearance {arenaClearance:F1}; " +
                 $"worlds with crossings {accepted.Count(report => report.CrossingCount > 0)}/{accepted.Count}; " +
                 $"median placement attempts {Median(accepted.Select(report => (double)report.PlacementAttempts)):F1}; " +
                 $"route repairs {accepted.Sum(report => report.RouteRepairCrossings)}; " +
-                $"minimum landmarks {accepted.Min(report => report.ProgressionLandmarks)}; " +
+                $"minimum landmarks {landmarks}; " +
                 $"median endgame danger {Median(accepted.Select(report => (double)report.EndgameDanger)):F3}; " +
                 $"median/max center distance {Median(accepted.Select(report => (double)report.EndgameDistanceToCenter)):F1}/{accepted.Max(report => report.EndgameDistanceToCenter):F1}; " +
                 $"optional sites median/min {Median(accepted.Select(report => (double)report.OptionalSites)):F1}/{accepted.Min(report => report.OptionalSites)}; " +
                 $"events median {Median(accepted.Select(report => (double)report.PublicEventSites)):F1}; " +
                 $"entrances median {Median(accepted.Select(report => (double)report.DungeonEntrances)):F1}; " +
                 $"encounters median {Median(accepted.Select(report => (double)report.EncounterLocations)):F1}; " +
-                $"minimum landings {accepted.Min(report => report.CoastalLandings)}, " +
+                $"minimum landings {landings}, " +
                 $"minimum circuit {accepted.Min(report => report.RegionalLoopLength):F1} units, " +
                 $"maximum approach ratio {accepted.Max(report => report.ApproachTravelRatio):F2}.");
+            if (!(routeClearance >= requiredRouteClearance && arenaClearance >= requiredArenaClearance &&
+                  landmarks >= minimumLandmarks && landings >= profile.CoastalLandingCount))
+            {
+                Console.Error.WriteLine($"  {shape} failed an accepted-world threshold. " +
+                    $"Required minimums are {requiredRouteClearance:F2} units of route clearance, " +
+                    $"{requiredArenaClearance:F2} units of arena clearance, {minimumLandmarks} landmarks, " +
+                    $"and {profile.CoastalLandingCount} landings.");
+                passed = false;
+            }
+        }
         foreach (var failure in failures.Take(5)) Console.WriteLine($"  Rejected seed {failure.Seed}: {failure.Reason}");
         if (failures.Count > 5) Console.WriteLine($"  Additional rejected seeds: {string.Join(", ", failures.Skip(5).Select(failure => failure.Seed))}");
     }
-    return 0;
+    return passed ? 0 : 1;
 }
 
 static double Median(IEnumerable<double> values)

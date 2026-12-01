@@ -29,6 +29,9 @@ jobs:
         run: dotnet run --project src/ProceduralWorld.Bench -c Release -- --quick
       - name: Run quick gameplay benchmark
         run: dotnet run --project src/ProceduralWorld.Bench -c Release -- --gameplay --quick
+      - name: Gate gameplay quality on the full seed corpus
+        if: matrix.os == 'ubuntu-latest'
+        run: dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality
       - name: Verify the native golden archive
         shell: pwsh
         run: ./tests/check-golden-world.ps1 -ArchivePath artifacts/golden-native.pworld -GenerateNative
