@@ -368,5 +368,58 @@ public sealed class WorldArchiveTests
         memoryStream.Position = 0;
         Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(memoryStream));
     }
+
+    [Fact]
+    public void ExportReportsProgressAccuratelyAcrossChunksAndMetadata()
+    {
+        var options = new WorldGenerationOptions
+        {
+            Seed = 1337,
+            Width = 512,
+            Height = 320,
+            Gameplay = new GameplayProfile(),
+        };
+
+        var world = WorldGenerator.GenerateDetailed(options);
+        var reports = new List<WorldArchiveExportProgress>();
+        var progress = new Progress<WorldArchiveExportProgress>(reports.Add);
+
+        using var memoryStream = new MemoryStream();
+        WorldArchiveWriter.Write(world, memoryStream, new WorldArchiveExportOptions
+        {
+            ChunkSize = 128, // 512x320 with chunk size 128 -> 4x3 = 12 chunks
+        }, progress);
+
+        // Progress reports: initial chunks (0/12), chunk 1..12, then metadata (12/12)
+        Assert.NotEmpty(reports);
+        Assert.Contains(reports, r => r.Phase == "chunks" && r.CompletedChunks == 0 && r.TotalChunks == 12);
+        Assert.Contains(reports, r => r.Phase == "chunks" && r.CompletedChunks == 12 && r.TotalChunks == 12);
+        Assert.Contains(reports, r => r.Phase == "metadata" && r.CompletedChunks == 12 && r.TotalChunks == 12);
+    }
+
+    [Fact]
+    public void VerifyIntegritySucceedsOnExistingStagedWorldArchive()
+    {
+        // Check if artifacts/world-1337.pworld is present
+        string path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "artifacts", "world-1337.pworld"));
+        if (!File.Exists(path))
+            path = Path.GetFullPath("artifacts/world-1337.pworld");
+
+        if (!File.Exists(path)) return; // Skip if run in isolation without artifacts folder
+
+        var package = WorldArchiveReader.ReadFromFile(path, new WorldArchiveReadOptions
+        {
+            ValidateChecksums = true,
+            LoadAllChunks = true,
+        });
+
+        Assert.True(package.VerifyIntegrity(out string? error), error);
+        Assert.Equal(512, package.Map.Width);
+        Assert.Equal(320, package.Map.Height);
+        Assert.NotNull(package.Gameplay);
+        Assert.NotNull(package.Hydrology);
+        Assert.Equal(4, package.Gameplay.Landings.Count);
+        Assert.Equal(3, package.Gameplay.Landmarks.Count);
+    }
 }
 

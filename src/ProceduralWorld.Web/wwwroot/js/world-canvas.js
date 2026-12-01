@@ -788,3 +788,24 @@ export function disposeCanvas(canvas) {
     state.cleanup?.();
     canvases.delete(canvas);
 }
+
+export async function downloadStream(filename, streamRef) {
+    if (typeof window !== 'undefined' && typeof window.downloadStream === 'function' && window.downloadStream !== downloadStream) {
+        return await window.downloadStream(filename, streamRef);
+    }
+    if (!streamRef) return;
+    const arrayBuffer = await streamRef.arrayBuffer();
+    const blob = new Blob([arrayBuffer], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename || 'world.pworld';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+if (typeof window !== 'undefined') {
+    window.downloadStream = downloadStream;
+}

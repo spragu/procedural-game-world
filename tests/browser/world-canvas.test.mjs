@@ -324,3 +324,42 @@ test('dragging gesture continues smoothly across asynchronous frame arrival with
     assert.equal(lastCall[2], 2060);
     renderer.disposeCanvas(canvas);
 });
+
+test('downloadStream converts arrayBuffer to object URL and triggers anchor download', async () => {
+    let clicked = false;
+    let removed = false;
+    let appended = false;
+    let downloadHref = '';
+    let downloadName = '';
+    const fakeAnchor = {
+        set href(val) { downloadHref = val; },
+        set download(val) { downloadName = val; },
+        click() { clicked = true; },
+        remove() { removed = true; }
+    };
+    const originalDocument = globalThis.document;
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+
+    try {
+        URL.createObjectURL = () => 'blob:http://localhost/fake-uuid';
+        URL.revokeObjectURL = () => {};
+        globalThis.document = {
+            createElement: tag => tag === 'a' ? fakeAnchor : {},
+            body: { appendChild: el => { if (el === fakeAnchor) appended = true; } }
+        };
+
+        const testData = new Uint8Array([1, 2, 3, 4]).buffer;
+        await renderer.downloadStream('test-world.pworld', { arrayBuffer: async () => testData });
+
+        assert.equal(appended, true);
+        assert.equal(clicked, true);
+        assert.equal(removed, true);
+        assert.equal(downloadHref, 'blob:http://localhost/fake-uuid');
+        assert.equal(downloadName, 'test-world.pworld');
+    } finally {
+        globalThis.document = originalDocument;
+        URL.createObjectURL = originalCreateObjectURL;
+        URL.revokeObjectURL = originalRevokeObjectURL;
+    }
+});

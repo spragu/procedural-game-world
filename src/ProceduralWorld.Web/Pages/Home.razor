@@ -1,6 +1,7 @@
 @page "/"
 @implements IAsyncDisposable
 @using Microsoft.Extensions.Logging
+@using ProceduralWorld.Core.Archive
 @using ProceduralWorld.Core.World.Gameplay
 @using ProceduralWorld.Core.World.Hydrology
 @inject IJSRuntime JS
@@ -181,6 +182,16 @@
             {
                 <button class="secondary" @onclick="CancelGeneration" disabled="@cancellation.IsCancellationRequested">Cancel</button>
             }
+        </div>
+
+        <div class="divider"></div>
+        <div class="section-title">World Archive</div>
+        <div class="buttons">
+            <button class="secondary" @onclick="ExportArchiveAsync" disabled="@(_busy || _lastResult is null)">Export .pworld</button>
+            <label class="button-label secondary @(_busy ? "disabled" : null)">
+                Load .pworld
+                <InputFile @key="_fileInputKey" OnChange="LoadArchiveAsync" accept=".pworld,application/zip" disabled="@_busy" style="display:none;" />
+            </label>
         </div>
 
         @if (_hydrology is { } water)
@@ -405,7 +416,7 @@
                     {
                         <text>
                             @_map.Width × @_map.Height · seed @_map.Options.Seed · generator v@_map.GeneratorVersion ·
-                            generated @_generationMs ms · drawn @_renderMs ms ·
+                            @(_generationMs > 0 ? $"generated {_generationMs} ms · " : null)drawn @_renderMs ms ·
                             @_diagnostics
                         </text>
                     }
@@ -634,6 +645,7 @@
     private ElementReference _navigationControls;
     private IJSObjectReference? _module;
     private DotNetObjectReference<Home>? _viewportReference;
+    private WorldGenerationResult? _lastResult;
     private WorldMap? _map;
     private GameplayWorld? _gameplay;
     private WorldHydrology? _hydrology;
@@ -645,6 +657,8 @@
     private int _viewportHeight = 1;
     private long _nextFrameId;
     private bool _resizePending;
+    private int _fileInputKey;
+    private const long MaxBrowserExportTiles = 2048 * 2048;
     private readonly Dictionary<MapView, Func<Task>> _viewActions = [];
     private readonly Dictionary<WorldLandmark, Func<Task>> _landmarkActions = [];
     private readonly Dictionary<TilePosition, Func<Task>> _lakeOutletActions = [];
@@ -717,7 +731,7 @@
     {
         if (!firstRender) return;
 
-        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/world-canvas.js");
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/world-canvas.js?v=2");
         _viewportReference = DotNetObjectReference.Create(this);
         var size = await _module.InvokeAsync<CanvasSize>("attachViewport", _canvas, _viewport, _viewportReference, _navigationControls);
         _viewportWidth = size.Width;
@@ -928,6 +942,7 @@
 
             await DrawAsync(result.Map, result.Gameplay);
             if (_disposed) return;
+            _lastResult = result;
             _map = result.Map;
             _gameplay = result.Gameplay;
             _landingActions.Clear();
@@ -984,6 +999,245 @@
     {
         _generationCancellation?.Cancel();
         _busyMessage = "Cancelling...";
+    }
+
+    private async Task ExportArchiveAsync()
+    {
+        if (_busy || _disposed || _lastResult is null || _module is null) return;
+
+        var result = _lastResult;
+        long tileCount = (long)result.Map.Width * result.Map.Height;
+        if (tileCount > MaxBrowserExportTiles)
+        {
+            _errorMessage = $"Exporting a {result.Map.Width}×{result.Map.Height} world in the browser exceeds safe WebAssembly memory limits. Please use the CLI export: dotnet run --project src/ProceduralWorld.Bench -c Release -- --export world.pworld";
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        _generationCancellation = cancellation;
+        _busy = true;
+        _busyMessage = "Preparing export…";
+        _errorMessage = null;
+        _notice = null;
+
+        var exportOptions = new WorldArchiveExportOptions
+        {
+            ChunkSize = 128,
+            HeightScale = 40f,
+            IncludeGameplay = result.Gameplay is not null,
+            IncludeHydrology = result.Hydrology is not null,
+        };
+
+        var progress = new Progress<WorldArchiveExportProgress>(report =>
+        {
+            if (_disposed || !ReferenceEquals(_generationCancellation, cancellation) || cancellation.IsCancellationRequested) return;
+            _busyMessage = report.Phase == "chunks"
+                ? $"Packaging chunks: {report.CompletedChunks}/{report.TotalChunks}"
+                : "Writing archive manifest…";
+            StateHasChanged();
+        });
+
+        try
+        {
+            StateHasChanged();
+            await Task.Yield();
+
+            using var memoryStream = new MemoryStream();
+            await Task.Run(() => WorldArchiveWriter.Write(
+                result, memoryStream, exportOptions, progress, cancellation.Token), cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            if (_disposed) return;
+
+            _generationCancellation = null;
+            _busyMessage = "Sending download to browser…";
+            StateHasChanged();
+
+            memoryStream.Position = 0;
+            string filename = $"world-{result.Map.Options.Seed}.pworld";
+            using var streamRef = new DotNetStreamReference(memoryStream, leaveOpen: true);
+            try
+            {
+                await _module.InvokeVoidAsync("downloadStream", filename, streamRef);
+            }
+            catch (JSException)
+            {
+                await JS.InvokeVoidAsync("downloadStream", filename, streamRef);
+            }
+
+            _notice = $"Exported '{filename}' ({memoryStream.Length / 1024.0:F1} KB).";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            _notice = "Export cancelled.";
+        }
+        catch (OutOfMemoryException)
+        {
+            _errorMessage = "Out of memory during export. Try a smaller world or use the CLI export tool.";
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Export failed for seed {Seed}", result.Map.Options.Seed);
+            _errorMessage = $"Export failed: {exception.Message}";
+        }
+        finally
+        {
+            _generationCancellation = null;
+            _busy = false;
+            if (!_disposed) StateHasChanged();
+        }
+    }
+
+    private async Task LoadArchiveAsync(InputFileChangeEventArgs e)
+    {
+        if (_busy || _disposed) return;
+        var file = e.File;
+        if (file is null) return;
+
+        using var cancellation = new CancellationTokenSource();
+        _generationCancellation = cancellation;
+        _busy = true;
+        _busyMessage = $"Reading {file.Name}…";
+        _hover = null;
+        _errorMessage = null;
+        _notice = null;
+
+        try
+        {
+            StateHasChanged();
+            await Task.Yield();
+
+            using var memoryStream = new MemoryStream();
+            await file.OpenReadStream(maxAllowedSize: 500 * 1024 * 1024).CopyToAsync(memoryStream, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            memoryStream.Position = 0;
+
+            _busyMessage = "Unpacking and validating archive…";
+            StateHasChanged();
+
+            var package = await Task.Run(() =>
+            {
+                var pkg = WorldArchiveReader.Read(memoryStream, new WorldArchiveReadOptions
+                {
+                    ValidateChecksums = true,
+                    LoadAllChunks = true,
+                }, cancellation.Token);
+
+                if (!pkg.VerifyIntegrity(out string? integrityError))
+                    throw new InvalidDataException($"Archive integrity verification failed: {integrityError}");
+
+                return pkg;
+            }, cancellation.Token);
+
+            cancellation.Token.ThrowIfCancellationRequested();
+            if (_disposed) return;
+
+            _busyMessage = "Preparing preview…";
+            StateHasChanged();
+
+            await DrawAsync(package.Map, package.Gameplay);
+            if (_disposed) return;
+
+            ApplyLoadedWorld(package, file.Name);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            _notice = "Loading cancelled.";
+        }
+        catch (OutOfMemoryException)
+        {
+            _errorMessage = "Out of memory while loading archive. Try a smaller world.";
+        }
+        catch (InvalidDataException exception)
+        {
+            _errorMessage = $"Invalid archive: {exception.Message}";
+        }
+        catch (NotSupportedException exception)
+        {
+            _errorMessage = $"Unsupported archive: {exception.Message}";
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Failed to load archive from {Filename}", file.Name);
+            _errorMessage = $"Failed to load archive: {exception.Message}";
+        }
+        finally
+        {
+            _fileInputKey++;
+            _generationCancellation = null;
+            _busy = false;
+            if (!_disposed) StateHasChanged();
+        }
+    }
+
+    private void ApplyLoadedWorld(WorldArchivePackage package, string filename)
+    {
+        var result = package.ToGenerationResult();
+        _lastResult = result;
+        _map = package.Map;
+        _gameplay = package.Gameplay;
+        _hydrology = package.Hydrology;
+
+        var opt = package.Map.Options;
+        _width = opt.Width;
+        _height = opt.Height;
+        var preset = SizePresets.FirstOrDefault(p => p.Width == opt.Width && p.Height == opt.Height);
+        _sizePreset = preset?.Key ?? "custom";
+        _seed = opt.Seed;
+        _shape = opt.Shape;
+        _oceanRim = opt.OceanRim;
+        _seaLevel = opt.SeaLevel;
+        _terrainScale = opt.TerrainScale;
+        _mountains = opt.MountainStrength;
+        _coastWarp = opt.CoastWarp;
+        _softness = opt.TransitionSoftness;
+        _difficulty = opt.DifficultyStrength;
+        _difficultyCurve = opt.DifficultyCurve;
+        _difficultyWarp = opt.DifficultyWarp;
+        _rivers = opt.RiverCount;
+
+        if (opt.Gameplay is { } gp)
+        {
+            _buildGameplay = true;
+            _worldExtent = gp.WorldExtent;
+            _playerRadius = gp.PlayerRadius;
+            _arenaRadius = gp.ArenaRadius;
+            _regionCount = gp.RegionCount;
+            _sitesPerRegion = gp.SitesPerRegion;
+            _siteSpacing = gp.MinimumSiteSpacing;
+            _coastalLandingCount = gp.CoastalLandingCount;
+        }
+        else
+        {
+            _buildGameplay = false;
+        }
+
+        _landingActions.Clear();
+        if (_gameplay is not null)
+            foreach (var landing in _gameplay.Landings)
+                _landingActions.Add(landing.Id, () => FocusLandingAsync(landing));
+        _selectedRoadId = 0;
+
+        _lakeDirectory = _hydrology?.Lakes.OrderByDescending(lake => lake.TileCount).ThenBy(lake => lake.Id).ToArray() ?? [];
+        _selectedLakeId = 0;
+        _selectedLake = null;
+        _lakeOutletActions.Clear();
+
+        _landmarkActions.Clear();
+        if (_gameplay is not null)
+            foreach (var landmark in _gameplay.Landmarks)
+                _landmarkActions.Add(landmark, () => FocusLandmarkAsync(landmark));
+        _selectedSiteId = 0;
+
+        _generationMs = 0;
+        _diagnostics = $"archive v{package.Manifest.SchemaVersion} · content {package.Manifest.ContentHash[..Math.Min(8, package.Manifest.ContentHash.Length)]}";
+        _biomeShares = package.Map.BiomeDistribution()
+            .OrderByDescending(kv => kv.Value)
+            .ToList();
+        _dangerShares = package.Map.DangerDistribution()
+            .OrderBy(kv => kv.Key)
+            .ToList();
+
+        _notice = $"Loaded '{filename}' ({package.Map.Width}×{package.Map.Height}, seed {opt.Seed}).";
     }
 
     private async Task RedrawAsync(ViewportFrame? requestedFrame = null, long navigationId = 0)

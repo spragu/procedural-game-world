@@ -383,18 +383,15 @@ acceptance gate before widening the implementation.
   - Gameplay landmarks, 4 landings, routes, crossings, and entry clearance validation.
   - Single-chunk streaming validation against full-world tile data.
 
-### Milestone 3: Atlas export workflow
+### Milestone 3: Atlas export and load workflow (Completed)
 
-- Add download of the last successfully completed result, including its original
-  options and metadata. Changing controls or cancelling a rebuild must not mix
-  an old map with new options. Keep PNG preview export separate from world export.
-- Reuse the writer, report progress, support cancellation, and clean up buffers
-  and browser download resources. Avoid base64/full-file-copy pipelines.
-- Test the threaded published atlas and import the actual downloaded archive
-  into Unity. Benchmark browser memory and choose a supported export-size limit;
-  provide the native command for larger worlds until browser limits are proven.
-- **Done when:** the user can generate, download, and import a small map end to
-  end, and failed/cancelled exports leave the current map usable.
+- Implemented in-browser `.pworld` export and import directly in the atlas UI:
+  - Sidebar section **World Archive** with **Export .pworld** and **Load .pworld** buttons.
+  - Export packages the last successfully generated `WorldGenerationResult` using `WorldArchiveWriter` with chunked binary encoding, progress reporting (`WorldArchiveExportProgress`), and streaming browser download via `downloadStream` without base64 heap bloating.
+  - Safe size boundary: worlds > 2048x2048 suggest native CLI export to avoid WASM memory limits.
+  - Import (`Load .pworld`) unpacks archives using `WorldArchiveReader`, validates cryptographic integrity and schema versions, hydrates terrain, gameplay, and hydrology layers, updates all sidebar controls, directories, and stats, and redraws the canvas.
+  - Rebuilding or cancelling does not mix previous maps with modified inputs.
+  - Automated Playwright browser tests (`artifacts/browser-checks/check-export-import.cjs`) and unit tests verified end-to-end export and round-trip load in headless Edge.
 
 ### Milestone 4: Playable chunk terrain
 

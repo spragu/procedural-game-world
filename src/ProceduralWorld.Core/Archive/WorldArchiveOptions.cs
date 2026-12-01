@@ -2,6 +2,8 @@ using System.IO.Compression;
 
 namespace ProceduralWorld.Core.Archive;
 
+public readonly record struct WorldArchiveExportProgress(string Phase, int CompletedChunks, int TotalChunks);
+
 public sealed record WorldArchiveExportOptions
 {
     public int ChunkSize { get; init; } = 128;

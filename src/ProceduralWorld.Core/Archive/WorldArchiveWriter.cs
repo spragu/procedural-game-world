@@ -23,6 +23,14 @@ public static class WorldArchiveWriter
         WorldGenerationResult result,
         string filePath,
         WorldArchiveExportOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        WriteToFile(result, filePath, options, null, cancellationToken);
+
+    public static void WriteToFile(
+        WorldGenerationResult result,
+        string filePath,
+        WorldArchiveExportOptions? options,
+        IProgress<WorldArchiveExportProgress>? progress,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -31,13 +39,21 @@ public static class WorldArchiveWriter
             Directory.CreateDirectory(directory);
 
         using var fileStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None);
-        Write(result, fileStream, options, cancellationToken);
+        Write(result, fileStream, options, progress, cancellationToken);
     }
 
     public static void Write(
         WorldGenerationResult result,
         Stream outputStream,
         WorldArchiveExportOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        Write(result, outputStream, options, null, cancellationToken);
+
+    public static void Write(
+        WorldGenerationResult result,
+        Stream outputStream,
+        WorldArchiveExportOptions? options,
+        IProgress<WorldArchiveExportProgress>? progress,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -90,6 +106,10 @@ public static class WorldArchiveWriter
 
         using var zip = new ZipArchive(outputStream, ZipArchiveMode.Create, leaveOpen: true);
         using var hashAggregator = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        int totalChunks = chunksX * chunksY;
+        int completedChunks = 0;
+        progress?.Report(new WorldArchiveExportProgress("chunks", 0, totalChunks));
 
         // Chunks
         for (int cy = 0; cy < chunksY; cy++)
@@ -149,10 +169,14 @@ public static class WorldArchiveWriter
                     GameplayBytes = gameplayBytesLength,
                     GameplaySha256 = gameplaySha,
                 });
+
+                completedChunks++;
+                progress?.Report(new WorldArchiveExportProgress("chunks", completedChunks, totalChunks));
             }
         }
 
         // Gameplay metadata
+        progress?.Report(new WorldArchiveExportProgress("metadata", completedChunks, totalChunks));
         if (gameplay is not null)
         {
             cancellationToken.ThrowIfCancellationRequested();
