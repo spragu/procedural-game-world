@@ -534,8 +534,8 @@ What the two projects agree on: movement rules, sight limits, the archive format
   whether rivers and lakes shape movement well, and measure how much longer journeys become; the review did
   not. Too few crossings means a ford or a bridge, which is a terrain change and one more pinned archive.
   - Done when: the verdict is noted here, with any follow-up as new tasks.
-  - Checked: authenticated terrain loading and loopback movement kept the sampled bridge at 6.00 units
-    and stream at 4.50. The river bend changed from 5.50 to 20.81 units (2.60 to 8.20 seconds of
+  - Checked: loopback movement kept the sampled bridge at 6.00 units and stream at 4.50. The river
+    bend changed from 5.50 to 20.81 units (2.60 to 8.20 seconds of
     replay ticks), and the lake shore from 12.50 to 38.94 units (6.00 to 11.20 seconds).
     Ten sampled journeys and all 7,268 steps of the 14 published roads and approaches were checked
     with the game footprint. All published steps stayed walkable. Exactly 34,332 formerly clear
@@ -546,9 +546,14 @@ What the two projects agree on: movement rules, sight limits, the archive format
 
 ### Sight limits
 
-- [ ] **P3-11 Game: confirm the radius in play.** The review read the code and did not run the game. On
+- [x] **P3-11 Game: confirm the radius in play.** (game `797abd0b`) The review read the code and did not run the game. On
   Elderglen, terrain and enemies should appear only within 10 units, inside a view 42 units deep.
   - Done when: what happens is noted here. If Elderglen looks right, find what compensates before P3-12.
+  - Checked: on clear Elderglen ground at tile (752, 264), a loopback client received terrain and the
+    enemy at 10 units. Fresh ground and the enemy at 10.5 units stayed undisclosed. Walking half a unit
+    brought the far enemy into view and dropped the first enemy outside the cap. Discovered terrain
+    stayed cached, which explains why previously visited areas extend beyond the fresh 10-unit reveal
+    inside the reference camera's configured 42-unit ground depth.
   - Review [3.4], [11.2].
 - [ ] **P3-12 Game: reveal and disclosure in world units.** Define both as 40 world units, converted per map
   and capped at 20 tiles, in `GameplayViewRules`, `ServerWorld.EnemyDisclosureDistance`, `PlayerFogState` and
