@@ -135,11 +135,12 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: the pinned Elderglen archive still verifies after an option is added. P1-4 adds the first.
   - Review [6.2].
   - The pinned landmark-pads archive verified with fingerprint format 4. Repeat this check in P1-4.
-- [ ] **P1-3 Guard Elderglen's continent.** Add a test that regenerates Elderglen's recipe and compares the
+- [x] **P1-3 Guard Elderglen's continent.** `c27694b` Add a test that regenerates Elderglen's recipe and compares the
   output of the land mask, elevation and sea level passes with a stored hash. From here on, a change to one
   of those passes or to its seed offsets is a new pass version, and today's stays selectable.
   - Done when: the test passes on today's code and fails when a landmass constant is edited.
   - After P1-1. Review [7.1], [10.2]. Decision 12.
+  - Changing the mask seed offset from 101 to 102 failed the hash comparison. The original offset passed.
 
 ### Scale as an input
 
