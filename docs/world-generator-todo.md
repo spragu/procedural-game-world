@@ -530,10 +530,18 @@ What the two projects agree on: movement rules, sight limits, the archive format
     1.80 units. Row ordering renumbered 26 parcels, giving 431,515 differences by raw parcel id.
     The new geometry fingerprint is `21a5fe235d6019a72e02458be775cdf3e3187fd654c9d32e554b03b8d0747179`.
   - After P3-6, P3-7 and P3-8. Review [10.1], [10.2]. Decision 9.
-- [ ] **P3-10 Game: playtest the crossings.** Elderglen has 33 bridges and 65 wadeable stream reaches. Judge
+- [x] **P3-10 Game: playtest the crossings.** (game `f58f74b7`) Elderglen has 33 bridges and 65 wadeable stream reaches. Judge
   whether rivers and lakes shape movement well, and measure how much longer journeys become; the review did
   not. Too few crossings means a ford or a bridge, which is a terrain change and one more pinned archive.
   - Done when: the verdict is noted here, with any follow-up as new tasks.
+  - Checked: authenticated terrain loading and loopback movement kept the sampled bridge at 6.00 units
+    and stream at 4.50. The river bend changed from 5.50 to 20.81 units (2.60 to 8.20 seconds of
+    replay ticks), and the lake shore from 12.50 to 38.94 units (6.00 to 11.20 seconds).
+    Ten sampled journeys and all 7,268 steps of the 14 published roads and approaches were checked
+    with the game footprint. All published steps stayed walkable. Exactly 34,332 formerly clear
+    non-water tile centres lost clearance.
+  - Verdict: keep the current crossings. The bank detours change off-road routes, including one
+    5.00-to-65.02-unit river detour, while the published approaches remain intact.
   - After P3-9. Review [9.2] step 3, [10.3], [11.2].
 
 ### Sight limits
