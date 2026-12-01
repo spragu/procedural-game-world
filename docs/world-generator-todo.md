@@ -555,11 +555,14 @@ What the two projects agree on: movement rules, sight limits, the archive format
     stayed cached, which explains why previously visited areas extend beyond the fresh 10-unit reveal
     inside the reference camera's configured 42-unit ground depth.
   - Review [3.4], [11.2].
-- [ ] **P3-12 Game: reveal and disclosure in world units.** Define both as 40 world units, converted per map
+- [x] **P3-12 Game: reveal and disclosure in world units.** (game `48246808`) Define both as 40 world units, converted per map
   and capped at 20 tiles, in `GameplayViewRules`, `ServerWorld.EnemyDisclosureDistance`, `PlayerFogState` and
   the `server.tileDiscoveryRadiusTiles` setting. Nothing changes on a map that exists today: a 2-unit map
   keeps 40 units and Elderglen keeps 10.
   - Done when: tests give 20 tiles at tile sizes 0.5, 1 and 2, and 10 tiles at 4.
+  - Checked: the full game solution built with zero errors. Geometry tests gave 20, 20, 20 and 10 tiles,
+    respectively. Loopback clients confirmed the 40-unit disclosure limit on a 4-unit map and the
+    10-unit limit on Elderglen. Live actor-interest setting changes still passed their regression test.
   - After P3-11. Review [10.2]. Decisions 4 and 5. Update the backend README, which says "20 map tiles".
 - [ ] **P3-13 Game: the other tile-counted sizes.** The actor interest radius (96 tiles by default), the
   parcel size (`TargetPlotArea`) and the spawn director's `CellSizeTiles` are counted in tiles too. Express
