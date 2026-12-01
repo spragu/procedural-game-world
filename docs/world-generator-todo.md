@@ -293,6 +293,10 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   506/516 passing tests, with release cache coalescing, staged release measurement and pacing failures. State tests
   also require the disposable provider fixture from `.github/scripts/validate.ps1`. With that fixture, the state-store lane passed 164/185 and the production-security lane passed 1/1.
   - Done when: the backend default and provider lanes both pass using the documented test setup.
+  - [x] Stabilize the cache coalescing assertion. Game `b7c2ebf5` checked read counts after all callers
+    completed. The targeted cache case passed 25 consecutive runs, and the lane-selection test passed.
+  - [ ] Diagnose and repair the other default-lane failures.
+  - [ ] Diagnose and repair the provider-lane failures against the disposable fixture.
 
 - [ ] **P1-24 Game: reconcile the Elderglen parcel geometry baseline.** The fixed-outworld integration filter
   passed 11/12 tests. Its pinned Elderglen geometry fingerprint assertion failed while the version 1 archive
