@@ -179,7 +179,7 @@ older archives keep verifying and Elderglen's continent stays repeatable.
 
 ### Resolution independence
 
-- [ ] **P1-9 Name the two scale factors.** Map-relative, `max(width, height) / 512`, for the shape of the
+- [x] **P1-9 Name the two scale factors.** `babd01f` Map-relative, `max(width, height) / 512`, for the shape of the
   land and the climate across it. World units, 2 divided by the tile size, for anything a player walks past.
   The two are equal at an extent of 1024, which is why one `resolution` value has served so far. Keep every
   existing use on the map-relative factor for now.
@@ -273,9 +273,14 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: the documented solution build succeeds without a local reference override.
 
 - [ ] **P1-23 Game: restore a passing backend validation baseline.** The default backend suite reported
-  release cache coalescing, staged release measurement and loot pacing failures during P1-8. State tests
+  506/516 passing tests, with release cache coalescing, staged release measurement and pacing failures. State tests
   also require the disposable provider fixture from `.github/scripts/validate.ps1`.
   - Done when: the backend default and provider lanes both pass using the documented test setup.
+
+- [ ] **P1-24 Game: reconcile the Elderglen parcel geometry baseline.** The fixed-outworld integration filter
+  passed 11/12 tests. Its pinned Elderglen geometry fingerprint assertion failed while the version 1 archive
+  still verified in the generator.
+  - Done when: the original fixed-outworld archive and parcel geometry pass the game's frozen baseline test.
 
 ## Phase 2: Obstacles, first version
 
