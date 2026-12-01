@@ -208,12 +208,13 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - After P1-9. Changes output. Review [4.1], [10.2]. Decision 3.
   - At all three extents, the median shorter-axis run was 2 units for streams and 8 for rivers.
   - The existing road search rejected 5 of 30 quick-sweep worlds and failed 16 core tests at its post-planning crossing limit. P1-13 moves that limit into the search.
-- [ ] **P1-13 Route roads around great rivers.** `RoadNetworkConstruction` and `CrossingPlanner` limit a
+- [x] **P1-13 Route roads around great rivers.** `812be88` `RoadNetworkConstruction` and `CrossingPlanner` limit a
   river run and a bridge span to 16 world units, but only after the roads are planned, so one long crossing
   rejects the whole world. Apply the limit inside the road search, so a road crosses upstream instead.
   - Done when: no continent from seeds 0 to 19 at 4096 units and 2 units per tile is rejected for "a regional
     road would require an excessively long river crossing". Today 15 of 20 are.
   - After P1-12. Changes output. Review [10.1], [10.2]. Decision 3.
+  - All 20 continents at 4096 units and 2 units per tile were accepted. All 466 core tests, 15 browser tests and 30 quick-sweep worlds passed.
 
 ### Biome variety
 
@@ -278,7 +279,7 @@ older archives keep verifying and Elderglen's continent stays repeatable.
 
 - [ ] **P1-23 Game: restore a passing backend validation baseline.** The default backend suite reported
   506/516 passing tests, with release cache coalescing, staged release measurement and pacing failures. State tests
-  also require the disposable provider fixture from `.github/scripts/validate.ps1`.
+  also require the disposable provider fixture from `.github/scripts/validate.ps1`. With that fixture, the state-store lane passed 164/185 and the production-security lane passed 1/1.
   - Done when: the backend default and provider lanes both pass using the documented test setup.
 
 - [ ] **P1-24 Game: reconcile the Elderglen parcel geometry baseline.** The fixed-outworld integration filter
