@@ -200,12 +200,14 @@ older archives keep verifying and Elderglen's continent stays repeatable.
     9.1% of land and marsh from 0.08% to 0.73% across those sizes.
   - After P1-9. Changes output. Review [4.1].
   - Across the three resolutions, forests covered 8.01–8.22%, marsh 0.083–0.105% and badlands 2.95–2.98% of land.
-- [ ] **P1-12 Size rivers in world units.** `HydrologyPlanner` sizes channels from the raster. Set the width
+- [x] **P1-12 Size rivers in world units.** `c353654` `HydrologyPlanner` sizes channels from the raster. Set the width
   from river size with the world-unit factor: streams 2 units, most rivers 4 to 8, a few great rivers
   about 16.
   - Done when: a new test finds the same river widths in world units at 1024, 2048 and 4096 units, all at
     2 units per tile. Today the median east-west run is 2, 8 and 16 units.
   - After P1-9. Changes output. Review [4.1], [10.2]. Decision 3.
+  - At all three extents, the median shorter-axis run was 2 units for streams and 8 for rivers.
+  - The existing road search rejected 5 of 30 quick-sweep worlds and failed 16 core tests at its post-planning crossing limit. P1-13 moves that limit into the search.
 - [ ] **P1-13 Route roads around great rivers.** `RoadNetworkConstruction` and `CrossingPlanner` limit a
   river run and a bridge span to 16 world units, but only after the roads are planned, so one long crossing
   rejects the whole world. Apply the limit inside the road search, so a road crosses upstream instead.
