@@ -227,13 +227,14 @@ older archives keep verifying and Elderglen's continent stays repeatable.
     it does in 21.
   - Changes output. Review [4.2] fix 1.
   - All 120 worlds reached the 4% Blightlands target within one tile. The additional volcanic and ash share reached 6% within one tile.
-- [ ] **P1-15 Calibrate climate by percentile.** Remap land temperature and moisture so each world spans the
+- [x] **P1-15 Calibrate climate by percentile.** `b422bcc` Remap land temperature and moisture so each world spans the
   whole Whittaker diagram, the way `CalibrateSeaLevel` already calibrates elevation. Today desert needs
   moisture under about 0.19 against a floor near 0.20, and rainforest needs warm land above 0.72 to 0.78,
   which the default climate rarely produces.
   - Done when: a new biome-coverage test over 40 seeds per shape at 512 x 512 finds no natural land biome
     missing from every world. Today desert, glacier and rainforest are.
   - Changes output. Review [4.2] fix 2, [7.5].
+  - The 40 worlds for each shape collectively contained all 20 natural land biomes. Peak glacier coverage was 0.588% for islands, 0.861% for continents and 0.496% for archipelagos.
 
 ### Archive
 
@@ -287,6 +288,11 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   passed 11/12 tests. Its pinned Elderglen geometry fingerprint assertion failed while the version 1 archive
   still verified in the generator.
   - Done when: the original fixed-outworld archive and parcel geometry pass the game's frozen baseline test.
+
+- [ ] **P1-25 Game: restore the server integration baseline.** The full integration suite passed 800/826.
+  Failures included release balance, authored combat timing and portal admission.
+  - Done when: the full server integration suite passes.
+  - After P1-23 and P1-24.
 
 ## Phase 2: Obstacles, first version
 
