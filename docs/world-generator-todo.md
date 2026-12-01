@@ -129,11 +129,12 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: an exported manifest lists each pass with its version, and a manifest without the list still
     reads.
   - Review [7.1].
-- [ ] **P1-2 Record and honour the fingerprint format.** Adding any generation option changes the fingerprint
+- [x] **P1-2 Record and honour the fingerprint format.** `a64412a` Adding any generation option changes the fingerprint
   layout today, so every older archive would fail verification. Record which format an archive uses and
   verify with that format.
   - Done when: the pinned Elderglen archive still verifies after an option is added. P1-4 adds the first.
   - Review [6.2].
+  - The pinned landmark-pads archive verified with fingerprint format 4. Repeat this check in P1-4.
 - [ ] **P1-3 Guard Elderglen's continent.** Add a test that regenerates Elderglen's recipe and compares the
   output of the land mask, elevation and sea level passes with a stored hash. From here on, a change to one
   of those passes or to its seed offsets is a new pass version, and today's stays selectable.
