@@ -151,11 +151,12 @@ older archives keep verifying and Elderglen's continent stays repeatable.
     existing recipes produce the same tiles.
   - After P1-2. Review [3.6] item 1, [6.4]. Decisions 1 and 2.
   - A native terrain export at 4096 by 4096 units and 2 units per tile verified at 2048 by 2048 tiles, with all dimensions recorded in the manifest.
-- [ ] **P1-5 Atlas presets in world units.** A preset reads "4096 units at 2 units per tile", not
+- [x] **P1-5 Atlas presets in world units.** `e239d50` A preset reads "4096 units at 2 units per tile", not
   "2048 x 2048". Choosing a larger map grows the world instead of shrinking the tile, and the tile size shows
   before generation. Add movement speed and route width beside extent, player radius and arena radius.
   - Done when: no preset changes the tile size as a side effect.
   - After P1-4. Review [3.2], [3.6] item 1, [3.7].
+  - Headless Edge confirmed all six presets preserved the selected tile size. A custom 128 by 96-unit world exported as 32 by 24 tiles at 4 units per tile.
 - [ ] **P1-6 Relax the cell rule.** `GameplayProfile.GetScale` rejects any tile larger than twice the player
   radius, so radii of 0.5 and 0.35 fail at 2 units per tile. The clearance model works for larger tiles. Tie
   the rule to route width instead.
