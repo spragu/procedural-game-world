@@ -319,10 +319,13 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
 
 ### Groundwork
 
-- [ ] **P2-1 Split gameplay construction into passes.** `GameplayPlanner.Build` is one method of about 360
+- [x] **P2-1 Split gameplay construction into passes.** `1311891` `GameplayPlanner.Build` was one method of about 360
   lines with nested local functions. Make a pass a first-class thing with a name, a version, declared inputs
   and outputs, and its own seed stream. Obstacles, and later cliffs and hazards, each slot in at one point.
   - Done when: the existing steps run as passes and no fingerprint changes.
+  - Checked: all 26 golden archive payload entries were byte-identical, with the same fingerprint and
+    content hash. The manifest records the five gameplay pass versions. Core passed 478/478, browser
+    passed 15/15, and the quick quality sweep accepted 30/30.
   - After P1-1. Review [7.1].
 - [ ] **P2-2 Widen the reservation flags.** `GameplayReservation` is a byte and uses all eight bits.
   - Done when: there is room for an obstacle keep-out flag, and archives still round-trip.
