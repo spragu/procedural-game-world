@@ -493,11 +493,14 @@ What the two projects agree on: movement rules, sight limits, the archive format
     integration tests passed. The new test exercised player and enemy motion in the same imported barrier,
     both ray channels, line of sight, and the wall geometry predicate after a client tile round-trip.
   - Review [5.6] stage 2, [10.2]. Decisions 6 and 9. Update `PROTOCOL.md` if the wire format changes.
-- [ ] **P3-6 Game: read the traversal table.** Deep water gets walk-only blocking from the table in the
+- [x] **P3-6 Game: read the traversal table.** (game `87cf376f`) Deep water gets walk-only blocking from the table in the
   archive. A world without a table keeps today's rules, so fixtures and captures made against the archive
   pinned today stay valid.
   - Done when: the repackaged Elderglen blocks at rivers and lakes, and the archive pinned today behaves as
     before.
+  - Checked: the game compared all tiles of the repackaged and pinned landmark-pad archives. The terrain,
+    landings, and legacy flags and speeds outside the table matched. The two traversal integration tests
+    passed, covering the real archive pair and rejection of malformed or unsupported tables.
   - After P3-3 and P3-5. Review [6.5], [10.2]. Update `GameData/README.md`.
 - [ ] **P3-7 Game: enemies and deep water.** Enemies follow the same water rule as players. An encounter
   marked `AllowWater` spawns only in shallows, reef and streams.
