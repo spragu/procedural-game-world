@@ -509,10 +509,14 @@ What the two projects agree on: movement rules, sight limits, the archive format
     traversal table. The live spawn director spawned packs in shallows, reef and streams and excluded
     deep water, dry ground, glacier and walking-blocked stream tiles. Both integration tests passed.
   - After P3-5. Review [10.2], [10.3].
-- [ ] **P3-8 Game: saved positions.** Choose and build the rule for a player whose saved position is in deep
+- [x] **P3-8 Game: saved positions.** (game `f98d545d`) Choose and build the rule for a player whose saved position is in deep
   water or belongs to the old archive. `ServerWorld.PrepareResourceAdmissionAsync` admits a player only if
   the saved position matches the map fingerprint and is clear of collision.
   - Done when: tests admit both kinds of player at a valid position.
+  - Checked: an authenticated local fixed-outworld repack preserves the original checkpoint identity after
+    verifying every original archive entry. Both loopback logins passed. A clear checkpoint stayed at its
+    saved position and a flooded checkpoint resumed at the registered landing with resources and timers
+    preserved. Backend guard tests rejected moves outside the verified local landing and altered timers.
   - After P3-5. Review [10.2].
 - [ ] **P3-9 Game: pin the repackaged Elderglen.** Put the new hash in
   `GameData/Worlds/elderglen-expanse.json`, as was done for the landmark pads. Parcels are prepared again
