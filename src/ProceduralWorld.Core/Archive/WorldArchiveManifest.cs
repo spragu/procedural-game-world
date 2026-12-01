@@ -17,7 +17,7 @@ public sealed class WorldArchiveManifest
     public int? GameplayLayoutVersion { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<GenerationPassVersion>? GenerationPasses { get; set; }
-    public int FingerprintFormatVersion { get; set; } = WorldFingerprint.FormatVersion;
+    public int FingerprintFormatVersion { get; set; } = WorldFingerprint.LegacyFormatVersion;
     public string Fingerprint { get; set; } = string.Empty;
     public string ContentHash { get; set; } = string.Empty;
 

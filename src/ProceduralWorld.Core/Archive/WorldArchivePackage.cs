@@ -44,7 +44,13 @@ public sealed class WorldArchivePackage
 
     public bool VerifyIntegrity(out string? error)
     {
-        string currentFingerprint = WorldFingerprint.Compute(Map);
+        if (!WorldFingerprint.SupportsFormat(Manifest.FingerprintFormatVersion))
+        {
+            error = $"Unsupported world fingerprint format {Manifest.FingerprintFormatVersion}.";
+            return false;
+        }
+
+        string currentFingerprint = WorldFingerprint.ComputeForFormat(Map, Manifest.FingerprintFormatVersion);
         if (!string.Equals(currentFingerprint, Manifest.Fingerprint, StringComparison.OrdinalIgnoreCase))
         {
             error = $"Fingerprint mismatch: expected '{Manifest.Fingerprint}', computed '{currentFingerprint}'.";

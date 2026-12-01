@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.World;
 
@@ -177,10 +178,17 @@ public sealed class WorldMap
 {
     private readonly WorldTile[] _tiles;
 
-    internal WorldMap(WorldGenerationOptions options, WorldTile[] tiles, int generatorVersion = WorldGenerator.AlgorithmVersion)
+    internal WorldMap(
+        WorldGenerationOptions options,
+        WorldTile[] tiles,
+        int generatorVersion = WorldGenerator.AlgorithmVersion,
+        int fingerprintFormatVersion = WorldFingerprint.FormatVersion,
+        int gameplayLayoutVersion = GameplayWorld.LayoutVersion)
     {
         Options = options;
         GeneratorVersion = generatorVersion;
+        FingerprintFormatVersion = fingerprintFormatVersion;
+        GameplayLayoutVersion = gameplayLayoutVersion;
         Width = options.Width;
         Height = options.Height;
         _tiles = tiles;
@@ -189,6 +197,8 @@ public sealed class WorldMap
     public WorldGenerationOptions Options { get; }
 
     public int GeneratorVersion { get; }
+    internal int FingerprintFormatVersion { get; }
+    internal int GameplayLayoutVersion { get; }
 
     public int Width { get; }
 

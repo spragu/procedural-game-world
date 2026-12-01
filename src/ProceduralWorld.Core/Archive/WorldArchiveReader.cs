@@ -112,7 +112,12 @@ public static class WorldArchiveReader
         }
 
         // 3. Reconstruct WorldMap
-        var map = new WorldMap(manifest.Options, mapTiles, manifest.GeneratorVersion);
+        var map = new WorldMap(
+            manifest.Options,
+            mapTiles,
+            manifest.GeneratorVersion,
+            manifest.FingerprintFormatVersion,
+            manifest.GameplayLayoutVersion ?? WorldFingerprint.LegacyGameplayLayoutVersion);
 
         // 4. Reconstruct GameplayWorld if present
         GameplayWorld? gameplayWorld = null;

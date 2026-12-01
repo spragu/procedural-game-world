@@ -167,6 +167,48 @@ public sealed class WorldArchiveTests
         using var archive = new MemoryStream();
         WorldArchiveWriter.Write(world, archive);
 
+        EditManifest(archive, manifest => Assert.True(manifest.Remove("generationPasses")));
+
+        archive.Position = 0;
+        var package = WorldArchiveReader.Read(archive);
+        Assert.Null(package.Manifest.GenerationPasses);
+        Assert.Null(package.ToGenerationResult().GenerationPasses);
+        Assert.True(package.VerifyIntegrity(out var error), error);
+    }
+
+    [Fact]
+    public void VerifyIntegrityHonorsArchiveFingerprintFormat()
+    {
+        var options = new WorldGenerationOptions
+        {
+            Seed = 1337, Width = 16, Height = 16, Shape = ContinentShape.Continent,
+            OceanRim = 0.18f, SeaLevel = 0.42f, TerrainScale = 2.6f, CoastWarp = 0.34f,
+            MountainStrength = 0.42f, LatitudeStrength = 0.85f, TemperatureBias = 0f, MoistureBias = 0f,
+            RiverCount = 42, TransitionSoftness = 0.055f, DifficultyStrength = 0.85f,
+            DifficultyCurve = 1.6f, DifficultyWarp = 0.28f,
+        };
+        var map = new WorldMap(options, new WorldTile[256], generatorVersion: 7, fingerprintFormatVersion: 4);
+        var world = new WorldGenerationResult(map, [], TimeSpan.Zero, 1);
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+
+        EditManifest(archive, manifest =>
+        {
+            manifest.Remove("fingerprintFormatVersion");
+            manifest["fingerprint"] = "2B02C24A9357E22556CDB98EC95EAEDE9985CE48D5D3A1DF351616AEF9D6E8B3";
+        });
+        var legacy = WorldArchiveReader.Read(archive);
+        Assert.Equal(4, legacy.Manifest.FingerprintFormatVersion);
+        Assert.True(legacy.VerifyIntegrity(out var legacyError), legacyError);
+
+        EditManifest(archive, manifest => manifest["fingerprintFormatVersion"] = int.MaxValue);
+        var newer = WorldArchiveReader.Read(archive);
+        Assert.False(newer.VerifyIntegrity(out var error));
+        Assert.Contains("Unsupported world fingerprint format", error);
+    }
+
+    private static void EditManifest(MemoryStream archive, Action<JsonObject> edit)
+    {
         archive.Position = 0;
         using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
         {
@@ -174,17 +216,12 @@ public sealed class WorldArchiveTests
             JsonObject manifest;
             using (var stream = entry.Open())
                 manifest = JsonNode.Parse(stream)!.AsObject();
-            Assert.True(manifest.Remove("generationPasses"));
+            edit(manifest);
             entry.Delete();
             using var replacement = zip.CreateEntry("manifest.json").Open();
             JsonSerializer.Serialize(replacement, manifest);
         }
-
         archive.Position = 0;
-        var package = WorldArchiveReader.Read(archive);
-        Assert.Null(package.Manifest.GenerationPasses);
-        Assert.Null(package.ToGenerationResult().GenerationPasses);
-        Assert.True(package.VerifyIntegrity(out var error), error);
     }
 
     [Fact]

@@ -1,17 +1,27 @@
 using System.Security.Cryptography;
 using System.Text;
-using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.World;
 
 public static class WorldFingerprint
 {
-    public const int FormatVersion = 4;
+    internal const int LegacyFormatVersion = 4;
+    internal const int LegacyGameplayLayoutVersion = 6;
+    public const int FormatVersion = LegacyFormatVersion;
 
     public static string Compute(WorldMap map, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(map);
+        return ComputeForFormat(map, map.FingerprintFormatVersion, cancellationToken);
+    }
+
+    internal static bool SupportsFormat(int formatVersion) => formatVersion == LegacyFormatVersion;
+
+    internal static string ComputeForFormat(WorldMap map, int formatVersion, CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
+        if (!SupportsFormat(formatVersion))
+            throw new NotSupportedException($"Unsupported world fingerprint format {formatVersion}.");
 
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using var header = new MemoryStream();
@@ -19,7 +29,7 @@ public static class WorldFingerprint
         {
             var options = map.Options;
             writer.Write("ProceduralWorld");
-            writer.Write(FormatVersion);
+            writer.Write(formatVersion);
             writer.Write(map.GeneratorVersion);
             writer.Write(options.Seed);
             writer.Write(options.Width);
@@ -41,7 +51,7 @@ public static class WorldFingerprint
             writer.Write(options.Gameplay is not null);
             if (options.Gameplay is { } gameplay)
             {
-                writer.Write(GameplayWorld.LayoutVersion);
+                writer.Write(map.GameplayLayoutVersion);
                 writer.Write(gameplay.WorldExtent);
                 writer.Write(gameplay.PlayerRadius);
                 writer.Write(gameplay.MovementSpeed);
