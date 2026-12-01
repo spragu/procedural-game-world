@@ -161,6 +161,26 @@ public sealed class WorldArchiveTests
     }
 
     [Fact]
+    public void PhysicalWorldSizeDeterminesTerrainOnlyArchiveScale()
+    {
+        var size = new WorldSize(320f, 190f, 5f);
+        var options = new WorldGenerationOptions { Size = size };
+        var world = WorldGenerator.GenerateDetailed(options);
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+
+        archive.Position = 0;
+        var package = WorldArchiveReader.Read(archive);
+        Assert.True(package.VerifyIntegrity(out var error), error);
+        Assert.Equal(size, package.Manifest.Options.Size);
+        Assert.Equal(64, package.Map.Width);
+        Assert.Equal(38, package.Map.Height);
+        Assert.Equal(320f, package.Manifest.Dimensions.WorldWidth);
+        Assert.Equal(190f, package.Manifest.Dimensions.WorldHeight);
+        Assert.Equal(5f, package.Manifest.Dimensions.TileSize);
+    }
+
+    [Fact]
     public void ReadAcceptsArchiveWithoutGenerationPassVersions()
     {
         var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 64, Height = 64 });

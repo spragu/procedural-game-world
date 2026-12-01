@@ -39,6 +39,7 @@ public sealed class WorldFingerprintTests
             float number => number + 0.005f,
             ContinentShape => ContinentShape.Island,
             null when property.PropertyType == typeof(GameplayProfile) => new GameplayProfile { WorldExtent = 16f },
+            null when property.PropertyType == typeof(WorldSize?) => new WorldSize(16f, 16f, 1f),
             _ => throw new InvalidOperationException($"Missing fingerprint test value for {propertyName}."),
         });
 

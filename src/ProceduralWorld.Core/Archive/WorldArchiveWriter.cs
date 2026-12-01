@@ -72,8 +72,7 @@ public static class WorldArchiveWriter
         int chunksX = (width + chunkSize - 1) / chunkSize;
         int chunksY = (height + chunkSize - 1) / chunkSize;
 
-        float extent = gameplay?.Profile.WorldExtent ?? 1024f;
-        float tileSize = extent / Math.Max(width, height);
+        WorldScale scale = map.Scale;
 
         var manifest = new WorldArchiveManifest
         {
@@ -88,8 +87,10 @@ public static class WorldArchiveWriter
             {
                 Width = width,
                 Height = height,
-                WorldExtent = extent,
-                TileSize = tileSize,
+                WorldExtent = Math.Max(scale.Width, scale.Height),
+                WorldWidth = scale.Width,
+                WorldHeight = scale.Height,
+                TileSize = scale.TileSize,
                 HeightScale = options.HeightScale,
                 SeaLevel = map.Options.SeaLevel,
                 ChunkSize = chunkSize,

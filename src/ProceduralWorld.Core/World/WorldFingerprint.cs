@@ -7,7 +7,8 @@ public static class WorldFingerprint
 {
     internal const int LegacyFormatVersion = 4;
     internal const int LegacyGameplayLayoutVersion = 6;
-    public const int FormatVersion = LegacyFormatVersion;
+    internal const int PhysicalScaleFormatVersion = 5;
+    public const int FormatVersion = PhysicalScaleFormatVersion;
 
     public static string Compute(WorldMap map, CancellationToken cancellationToken = default)
     {
@@ -15,7 +16,7 @@ public static class WorldFingerprint
         return ComputeForFormat(map, map.FingerprintFormatVersion, cancellationToken);
     }
 
-    internal static bool SupportsFormat(int formatVersion) => formatVersion == LegacyFormatVersion;
+    internal static bool SupportsFormat(int formatVersion) => formatVersion is LegacyFormatVersion or PhysicalScaleFormatVersion;
 
     internal static string ComputeForFormat(WorldMap map, int formatVersion, CancellationToken cancellationToken = default)
     {
@@ -48,6 +49,19 @@ public static class WorldFingerprint
             writer.Write(options.DifficultyStrength);
             writer.Write(options.DifficultyCurve);
             writer.Write(options.DifficultyWarp);
+            if (formatVersion == PhysicalScaleFormatVersion)
+            {
+                writer.Write(map.Scale.TileSize);
+                writer.Write(map.Scale.Width);
+                writer.Write(map.Scale.Height);
+                writer.Write(options.Size.HasValue);
+                if (options.Size is { } size)
+                {
+                    writer.Write(size.Width);
+                    writer.Write(size.Height);
+                    writer.Write(size.TileSize);
+                }
+            }
             writer.Write(options.Gameplay is not null);
             if (options.Gameplay is { } gameplay)
             {

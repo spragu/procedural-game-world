@@ -22,7 +22,7 @@ if (args.Contains("--help"))
     Console.WriteLine("--quality: measure accepted/rejected gameplay layouts for 100 seeds per shape at 512x320; --quick uses 10 seeds.");
     Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
     Console.WriteLine("--export [path]: export a generated world to a .pworld archive file (default: world.pworld).");
-    Console.WriteLine("  Export options: --seed <int>, --size <WxH>, --shape <Shape>, --chunk <int>, --height-scale <float>, --no-gameplay, --no-hydro.");
+    Console.WriteLine("  Export options: --seed <int>, --world-size <WxH in world units> --tile-size <units>, --size <WxH tiles>, --shape <Shape>, --chunk <int>, --height-scale <float>, --no-gameplay, --no-hydro.");
     return 0;
 }
 
@@ -52,6 +52,11 @@ if (isExport)
     {
         Console.Error.WriteLine("Export cancelled.");
         return 130;
+    }
+    catch (ArgumentException exception)
+    {
+        Console.Error.WriteLine(exception.Message);
+        return 1;
     }
 }
 
@@ -232,6 +237,30 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
         }
     }
 
+    WorldSize? worldSize = null;
+    int worldSizeIndex = Array.IndexOf(args, "--world-size");
+    int tileSizeIndex = Array.IndexOf(args, "--tile-size");
+    if (worldSizeIndex >= 0 || tileSizeIndex >= 0)
+    {
+        if (sizeIndex >= 0 || worldSizeIndex < 0 || tileSizeIndex < 0 ||
+            worldSizeIndex + 1 >= args.Length || tileSizeIndex + 1 >= args.Length)
+        {
+            Console.Error.WriteLine("Use --world-size <WxH> with --tile-size <units>. Use --size separately for legacy raster sizes.");
+            return 1;
+        }
+
+        string[] parts = args[worldSizeIndex + 1].Split('x', 'X');
+        if (parts.Length != 2 ||
+            !float.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out float worldWidth) ||
+            !float.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out float worldHeight) ||
+            !float.TryParse(args[tileSizeIndex + 1], System.Globalization.CultureInfo.InvariantCulture, out float tileSize))
+        {
+            Console.Error.WriteLine("--world-size must be two numbers in WxH format and --tile-size must be a number.");
+            return 1;
+        }
+        worldSize = new WorldSize(worldWidth, worldHeight, tileSize);
+    }
+
     var shape = ContinentShape.Continent;
     int shapeIndex = Array.IndexOf(args, "--shape");
     if (shapeIndex >= 0 && shapeIndex + 1 < args.Length && Enum.TryParse<ContinentShape>(args[shapeIndex + 1], true, out var parsedShape))
@@ -255,12 +284,13 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
         Seed = seed,
         Width = width,
         Height = height,
+        Size = worldSize,
         Shape = shape,
         RiverCount = includeHydro ? 42 : 0,
         Gameplay = includeGameplay ? new GameplayProfile() : null,
     };
 
-    Console.WriteLine($"Generating world (seed {seed}, {shape}, {width}x{height})...");
+    Console.WriteLine($"Generating world (seed {seed}, {shape}, {options.Width}x{options.Height} tiles)...");
     var stopwatch = Stopwatch.StartNew();
     var result = WorldGenerator.GenerateDetailed(options, cancellationToken: cancellationToken);
     stopwatch.Stop();

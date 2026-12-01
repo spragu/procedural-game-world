@@ -183,7 +183,8 @@ public sealed class WorldMap
         WorldTile[] tiles,
         int generatorVersion = WorldGenerator.AlgorithmVersion,
         int fingerprintFormatVersion = WorldFingerprint.FormatVersion,
-        int gameplayLayoutVersion = GameplayWorld.LayoutVersion)
+        int gameplayLayoutVersion = GameplayWorld.LayoutVersion,
+        WorldScale? scale = null)
     {
         Options = options;
         GeneratorVersion = generatorVersion;
@@ -191,6 +192,7 @@ public sealed class WorldMap
         GameplayLayoutVersion = gameplayLayoutVersion;
         Width = options.Width;
         Height = options.Height;
+        Scale = scale ?? options.GetWorldScale(Width, Height);
         _tiles = tiles;
     }
 
@@ -203,6 +205,7 @@ public sealed class WorldMap
     public int Width { get; }
 
     public int Height { get; }
+    public WorldScale Scale { get; }
 
     public int TileCount => _tiles.Length;
 

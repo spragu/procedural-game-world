@@ -18,13 +18,13 @@ public sealed record GameplayProfile
     public WorldScale GetScale(WorldMap map)
     {
         ArgumentNullException.ThrowIfNull(map);
-        return GetScale(map.Width, map.Height);
+        return GetScale(map.Width, map.Height, map.Options.Size?.TileSize);
     }
 
-    internal WorldScale GetScale(int width, int height)
+    internal WorldScale GetScale(int width, int height, float? explicitTileSize = null)
     {
         Validate();
-        float tileSize = WorldExtent / Math.Max(width, height);
+        float tileSize = explicitTileSize ?? WorldExtent / Math.Max(width, height);
         if (tileSize > PlayerRadius * 2f)
             throw new ArgumentException("Gameplay cells must be no larger than the player diameter. Increase map resolution or reduce world extent.");
         return new WorldScale(tileSize, width * tileSize, height * tileSize);

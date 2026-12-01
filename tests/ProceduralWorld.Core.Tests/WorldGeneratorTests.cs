@@ -6,6 +6,34 @@ namespace ProceduralWorld.Core.Tests;
 public sealed class WorldGeneratorTests
 {
     [Fact]
+    public void PhysicalSizeDerivesRasterAndPreservesMatchingLegacyRecipe()
+    {
+        var large = new WorldGenerationOptions
+        {
+            Size = new WorldSize(4096f, 4096f, 2f),
+            Gameplay = new GameplayProfile(),
+        };
+        large.Validate();
+        Assert.Equal(2048, large.Width);
+        Assert.Equal(2048, large.Height);
+
+        var legacy = new WorldGenerationOptions { Gameplay = new GameplayProfile() };
+        var explicitSize = legacy with { Size = new WorldSize(1024f, 640f, 2f) };
+        var oldWorld = WorldGenerator.GenerateDetailed(legacy);
+        var newWorld = WorldGenerator.GenerateDetailed(explicitSize);
+
+        Assert.True(oldWorld.Map.Tiles.SequenceEqual(newWorld.Map.Tiles));
+        Assert.Equal(oldWorld.Map.Scale, newWorld.Map.Scale);
+    }
+
+    [Fact]
+    public void PhysicalSizeRejectsFractionalRaster()
+    {
+        var options = new WorldGenerationOptions { Size = new WorldSize(320f, 192f, 5f) };
+        Assert.Throws<ArgumentOutOfRangeException>(options.Validate);
+    }
+
+    [Fact]
     public void ElderglenLandmassPassesReproducePinnedFingerprints()
     {
         var recipe = new WorldGenerationOptions

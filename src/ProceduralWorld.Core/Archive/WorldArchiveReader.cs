@@ -60,6 +60,15 @@ public static class WorldArchiveReader
         if (dims.Width <= 0 || dims.Height <= 0 || dims.ChunkSize <= 0)
             throw new InvalidDataException($"Invalid world dimensions: {dims.Width}x{dims.Height}, chunk size {dims.ChunkSize}.");
 
+        var scale = new WorldScale(dims.TileSize, dims.Width * dims.TileSize, dims.Height * dims.TileSize);
+        if (manifest.FingerprintFormatVersion == WorldFingerprint.PhysicalScaleFormatVersion &&
+            (!float.IsFinite(scale.Width) || !float.IsFinite(scale.Height) || dims.TileSize <= 0f ||
+             dims.WorldWidth != scale.Width || dims.WorldHeight != scale.Height ||
+             dims.WorldExtent != Math.Max(scale.Width, scale.Height)))
+        {
+            throw new InvalidDataException("Physical world dimensions do not match the raster and tile size.");
+        }
+
         long expectedTileCount = (long)dims.Width * dims.Height;
         long totalEstimatedBytes = expectedTileCount * WorldTile.CanonicalSize +
             (manifest.Layers.HasGameplay ? expectedTileCount * 9 : 0);
@@ -117,7 +126,8 @@ public static class WorldArchiveReader
             mapTiles,
             manifest.GeneratorVersion,
             manifest.FingerprintFormatVersion,
-            manifest.GameplayLayoutVersion ?? WorldFingerprint.LegacyGameplayLayoutVersion);
+            manifest.GameplayLayoutVersion ?? WorldFingerprint.LegacyGameplayLayoutVersion,
+            scale);
 
         // 4. Reconstruct GameplayWorld if present
         GameplayWorld? gameplayWorld = null;

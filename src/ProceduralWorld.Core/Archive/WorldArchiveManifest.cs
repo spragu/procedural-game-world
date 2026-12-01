@@ -33,6 +33,8 @@ public sealed class WorldArchiveDimensions
     public int Width { get; set; }
     public int Height { get; set; }
     public float WorldExtent { get; set; } = 1024f;
+    public float? WorldWidth { get; set; }
+    public float? WorldHeight { get; set; }
     public float TileSize { get; set; } = 2f;
     public float HeightScale { get; set; } = 40f;
     public float SeaLevel { get; set; } = 0.42f;

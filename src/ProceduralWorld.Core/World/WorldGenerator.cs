@@ -61,6 +61,9 @@ public static class WorldGenerator
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
+        var gameplayProfile = options.GetGameplayProfile();
+        if (gameplayProfile != options.Gameplay)
+            options = options with { Gameplay = gameplayProfile };
         options.Validate();
         execution ??= new WorldGenerationExecutionOptions();
         execution.Validate();

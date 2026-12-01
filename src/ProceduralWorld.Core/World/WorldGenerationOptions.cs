@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.World;
@@ -17,6 +18,25 @@ public enum ContinentShape
     Archipelago,
 }
 
+/// <summary>World width, height, and square tile size in world units.</summary>
+public readonly record struct WorldSize(float Width, float Height, float TileSize)
+{
+    internal int RasterWidth() => TileCount(Width, TileSize, nameof(Width));
+    internal int RasterHeight() => TileCount(Height, TileSize, nameof(Height));
+
+    private static int TileCount(float units, float tileSize, string parameterName)
+    {
+        if (!float.IsFinite(tileSize) || tileSize <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(tileSize), tileSize, "Tile size must be positive and finite.");
+
+        double count = units / (double)tileSize;
+        double rounded = Math.Round(count);
+        if (!double.IsFinite(count) || rounded is < 16 or > 4096 || Math.Abs(count - rounded) > rounded * 1e-7)
+            throw new ArgumentOutOfRangeException(parameterName, units, "Each side must span a whole number of tiles between 16 and 4096.");
+        return (int)rounded;
+    }
+}
+
 /// <summary>
 /// Every knob the world generator exposes. Defaults are tuned to produce a
 /// believable continent surrounded by open ocean, with difficulty rising toward
@@ -24,11 +44,19 @@ public enum ContinentShape
 /// </summary>
 public sealed record WorldGenerationOptions
 {
+    private readonly int _width = 512;
+    private readonly int _height = 320;
+
     public int Seed { get; init; } = 1337;
 
-    public int Width { get; init; } = 512;
+    /// <summary>Legacy raster width, or the derived raster width when physical size is set.</summary>
+    public int Width { get => Size?.RasterWidth() ?? _width; init => _width = value; }
 
-    public int Height { get; init; } = 320;
+    /// <summary>Legacy raster height, or the derived raster height when physical size is set.</summary>
+    public int Height { get => Size?.RasterHeight() ?? _height; init => _height = value; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorldSize? Size { get; init; }
 
     public ContinentShape Shape { get; init; } = ContinentShape.Continent;
 
@@ -134,7 +162,24 @@ public sealed record WorldGenerationOptions
         if (DifficultyWarp is < 0f or > 1f)
             throw new ArgumentOutOfRangeException(nameof(DifficultyWarp), DifficultyWarp, "Difficulty warp must be within [0, 1].");
 
-        Gameplay?.GetScale(Width, Height);
+        GetGameplayProfile()?.GetScale(Width, Height, Size?.TileSize);
+    }
+
+    internal GameplayProfile? GetGameplayProfile()
+    {
+        if (Size is not { } size || Gameplay is not { } profile)
+            return Gameplay;
+
+        float extent = Math.Max(size.Width, size.Height);
+        return profile.WorldExtent == extent ? profile : profile with { WorldExtent = extent };
+    }
+
+    internal WorldScale GetWorldScale(int width, int height)
+    {
+        float tileSize = Size?.TileSize ?? (Gameplay is { } profile
+            ? profile.WorldExtent / Math.Max(width, height)
+            : 2f);
+        return new WorldScale(tileSize, width * tileSize, height * tileSize);
     }
 
     private static void RequireFinite(float value, string parameterName)

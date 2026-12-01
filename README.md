@@ -227,6 +227,15 @@ encounter metadata, and measured density. Runtime encounters and authored buildi
 assets remain future work.
 
 The native command line and web atlas export engine-ready `.pworld` archives.
+The native exporter accepts world dimensions and tile size in world units:
+
+```powershell
+dotnet run --project src/ProceduralWorld.Bench -c Release -- --export world.pworld --world-size 4096x4096 --tile-size 2 --no-gameplay
+```
+
+This exports a 2048 by 2048 terrain raster. The legacy `--size` flag accepts
+tile counts. Terrain-only recipes using `--size` use 2-unit tiles.
+
 BulletHellGame loads a pinned Elderglen Expanse archive. Native generation
 matched the browser-generated Elderglen terrain and binary layers for that
 recipe. See the [determinism measurements](docs/world-generator-review.md#61-determinism).
