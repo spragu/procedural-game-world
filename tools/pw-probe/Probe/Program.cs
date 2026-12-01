@@ -987,7 +987,11 @@ static void ResolutionDependence(int[] sizes)
         foreach (int seed in seeds)
         {
             var clock = Stopwatch.StartNew();
-            var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Seed = seed, Width = size, Height = size });
+            var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions
+            {
+                Seed = seed,
+                Size = new WorldSize(extent, extent, tileSize),
+            });
             clock.Stop();
             var tiles = result.Map.Tiles;
             var counts = new long[ids.Length];

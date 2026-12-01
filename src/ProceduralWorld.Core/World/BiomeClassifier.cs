@@ -32,6 +32,15 @@ public static class BiomeClassifier
 {
     public static BiomeId Classify(in ClimateSample s, WorldGenerationOptions options)
     {
+        int width = options.Width;
+        int height = options.Height;
+        float mapRelative = WorldGenerationScale.MapRelativeFactor(width, height);
+        float tileSize = options.GetWorldScale(width, height).TileSize;
+        return Classify(s, options, mapRelative, tileSize);
+    }
+
+    internal static BiomeId Classify(in ClimateSample s, WorldGenerationOptions options, float mapRelative, float tileSize)
+    {
         float sea = options.SeaLevel;
         float soft = options.TransitionSoftness;
         float j = s.Jitter * soft;
@@ -44,7 +53,7 @@ public static class BiomeClassifier
         if (s.RiverFlow > 0.5f) return s.Temperature < 0.16f + j ? BiomeId.Glacier : BiomeId.River;
         if (s.RiverFlow > 0.1f) return BiomeId.Stream;
 
-        var biome = ClassifyLand(s, options, j);
+        var biome = ClassifyLand(s, options, j, mapRelative, tileSize);
         return ApplyDangerOverride(biome, s, options, j);
     }
 
@@ -67,28 +76,30 @@ public static class BiomeClassifier
         return BiomeId.DeepOcean;
     }
 
-    private static BiomeId ClassifyLand(in ClimateSample s, WorldGenerationOptions options, float j)
+    private static BiomeId ClassifyLand(
+        in ClimateSample s, WorldGenerationOptions options, float j, float mapRelative, float tileSize)
     {
         float sea = options.SeaLevel;
         float height = (s.Elevation - sea) / MathF.Max(1e-4f, 1f - sea);
         float temp = Math.Clamp(s.Temperature + j, 0f, 1f);
         float moist = Math.Clamp(s.Moisture + j * 0.8f, 0f, 1f);
+        float slope = s.Slope * mapRelative;
 
         // ---- Coastal band -------------------------------------------------
-        // ShoreDistance is measured in tiles from the nearest water tile, so the
-        // beach strip naturally widens on flat land and vanishes against cliffs.
-        float coastReach = 1.6f + (1f - Math.Clamp(s.Slope * 6f, 0f, 1f)) * 3.4f + s.Jitter * 1.8f;
+        // Convert the chamfer distance to world units. The beach widens on
+        // flatter land and narrows against steep terrain.
+        float coastReach = 3.2f + (1f - Math.Clamp(slope * 6f, 0f, 1f)) * 6.8f + s.Jitter * 3.6f;
 
-        if (s.ShoreDistance <= coastReach && height < 0.16f)
+        if (s.ShoreDistance * tileSize <= coastReach && height < 0.16f)
         {
             if (temp < 0.18f) return BiomeId.RockyShore;
-            if (s.Slope > 0.055f + j) return BiomeId.RockyShore;
-            if (moist > 0.68f - j && s.Slope < 0.02f) return BiomeId.SaltMarsh;
+            if (slope > 0.055f + j) return BiomeId.RockyShore;
+            if (moist > 0.68f - j && slope < 0.02f) return BiomeId.SaltMarsh;
             return BiomeId.Beach;
         }
 
         // Flooded flats just inland of the marshes.
-        if (height < 0.06f && moist > 0.74f - j && s.Slope < 0.025f)
+        if (height < 0.06f && moist > 0.74f - j && slope < 0.025f)
             return temp < 0.22f ? BiomeId.Tundra : BiomeId.Marsh;
 
         // ---- Alpine band --------------------------------------------------

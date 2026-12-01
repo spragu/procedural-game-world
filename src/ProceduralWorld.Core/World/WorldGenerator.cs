@@ -104,7 +104,7 @@ public static class WorldGenerator
         Time("danger", 1, () => BuildDanger(options, fields));
 
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
-        Time("classify", 1, () => Classify(options, fields, tiles));
+        Time("classify", 2, () => Classify(options, fields, tiles));
 
         var map = new WorldMap(options, tiles);
         GameplayWorld? gameplay = null;
@@ -669,6 +669,8 @@ public static class WorldGenerator
     private static void Classify(WorldGenerationOptions o, Fields f, WorldTile[] tiles)
     {
         int w = f.Width, h = f.Height;
+        float mapRelative = WorldGenerationScale.MapRelativeFactor(w, h);
+        float tileSize = o.GetWorldScale(w, h).TileSize;
 
         var jitter = new FractalNoise(o.Seed + 9931, octaves: 2, frequency: 11f, lacunarity: 2.13f, gain: 0.55f);
         var reef = new FractalNoise(o.Seed + 5501, octaves: 2, frequency: 6.5f);
@@ -719,7 +721,7 @@ public static class WorldGenerator
                     Volcanism: volcanism.Sample01(nx, ny));
 
                 tiles[i] = new WorldTile(
-                    BiomeClassifier.Classify(sample, o),
+                    BiomeClassifier.Classify(sample, o, mapRelative, tileSize),
                     elev,
                     temp,
                     moist,
