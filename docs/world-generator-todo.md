@@ -415,9 +415,13 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
 
 ### Output
 
-- [ ] **P2-12 Bake the collision plane.** An optional archive entry of one byte per tile: walking, bullets,
+- [x] **P2-12 Bake the collision plane.** `357d80f` An optional archive entry of one byte per tile: walking, bullets,
   sight, plus spare bits. An existing reader ignores it.
   - Done when: an archive with the plane round-trips, and the game's current reader still loads it.
+  - Checked: all 163,840 plane bytes round-tripped, including 386 walking blockers. Truncated and edited
+    planes were rejected. The current game reader and the pre-plane reference reader both loaded the
+    archive. Windows, Linux and WebAssembly matched the collision digest. Core passed 507/507, browser
+    passed 15/15, and quick quality accepted 30/30.
   - After P2-7. Review [5.6]. Decision 7.
 - [ ] **P2-13 Obstacle view in the atlas.** Show placed obstacles and the keep-out field.
   - Done when: both are visible in the atlas for a generated world.
