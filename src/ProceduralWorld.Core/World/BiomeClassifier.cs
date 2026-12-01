@@ -36,10 +36,11 @@ public static class BiomeClassifier
         int height = options.Height;
         float mapRelative = WorldGenerationScale.MapRelativeFactor(width, height);
         float tileSize = options.GetWorldScale(width, height).TileSize;
-        return Classify(s, options, mapRelative, tileSize);
+        return Classify(s, options, mapRelative, tileSize, applyDangerOverride: true);
     }
 
-    internal static BiomeId Classify(in ClimateSample s, WorldGenerationOptions options, float mapRelative, float tileSize)
+    internal static BiomeId Classify(in ClimateSample s, WorldGenerationOptions options,
+        float mapRelative, float tileSize, bool applyDangerOverride)
     {
         float sea = options.SeaLevel;
         float soft = options.TransitionSoftness;
@@ -54,7 +55,7 @@ public static class BiomeClassifier
         if (s.RiverFlow > 0.1f) return BiomeId.Stream;
 
         var biome = ClassifyLand(s, options, j, mapRelative, tileSize);
-        return ApplyDangerOverride(biome, s, options, j);
+        return applyDangerOverride ? ApplyDangerOverride(biome, s, options, j) : biome;
     }
 
     private static BiomeId ClassifyWater(in ClimateSample s, WorldGenerationOptions options, float j)
@@ -163,10 +164,10 @@ public static class BiomeClassifier
     {
         if (options.DifficultyStrength <= 0f) return biome;
 
-        // Scale the override thresholds by strength so a low-difficulty world
-        // never grows a blighted core at all.
+        // Standalone samples have no world distribution. Compare with the
+        // thresholds on the same scale used to build the danger field.
         float reach = options.DifficultyStrength;
-        float danger = s.Danger + j * 1.4f;
+        float danger = s.Danger / reach + j * 1.4f;
 
         // Snow, ice and standing water resist corruption - it reads better to keep
         // the peaks white and let the blight creep around them.

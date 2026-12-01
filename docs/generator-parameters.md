@@ -64,11 +64,10 @@ Console.WriteLine($"Generator {world.GeneratorVersion}: {fingerprint}");
   successful calls to the original `Generate` method.
 
 `WorldGenerator.AlgorithmVersion` and `WorldMap.GeneratorVersion` currently equal
-`7`. Earlier layouts are intentionally not preserved. Intentional terrain-output
-changes require an algorithm-version change and review of repeatability and quality
-tests. A version identifies behavior; it does not retain old generator implementations.
+`7`. New archives also record the version of each pass. Changes to generated
+tiles increase the relevant pass or generator version.
 
-`WorldFingerprint.FormatVersion` is independently versioned and currently `4`.
+`WorldFingerprint.FormatVersion` is independently versioned and currently `5`.
 Its SHA-256 input contains a binary header with the format version, generator
 version, and every generation option, including the presence of gameplay, its
 layout version and all physical/profile settings (including coastal landing count,
@@ -176,7 +175,7 @@ values because sources must begin at least `0.16` raw elevation above sea level.
 | `LatitudeStrength` | `0.85` | Recommended: `0..1`; not in Atlas | Blends between a mostly uniform baseline and strong cold-pole/warm-equator bands. Elevation cooling still applies at `0`. |
 | `TemperatureBias` | `0` | Recommended: `-1..1`; not in Atlas | Adds a global temperature offset. Negative values expand tundra, snow, and glaciers; positive values expand warm biomes and reefs. The final field is clamped. |
 | `MoistureBias` | `0` | Recommended: `-1..1`; not in Atlas | Adds a global moisture offset. Negative values favor desert, badlands, shrubland, and savanna; positive values favor forests, marshes, and rainforest. |
-| `TransitionSoftness` | `0.055` | Recommended: `0..0.16`; Atlas: `0..0.16` | Widens the jittered band around biome and danger thresholds. `0` gives crisp borders; higher values interleave neighboring biomes more broadly. |
+| `TransitionSoftness` | `0.055` | Recommended: `0..0.16`; Atlas: `0..0.16` | Widens the jittered band around natural biome thresholds. Higher values interleave neighboring biomes more broadly. |
 
 Moisture is calculated before hydrology. Headwaters require a moist source, and
 carved channel tiles receive a minimum moisture of about 0.75. There is not yet a
@@ -227,8 +226,10 @@ selected headwaters, not the number of basins or all outlet channels.
 
 High altitude contributes danger independently of center proximity. Open ocean is
 capped to a lower danger range, while the coastal shelf remains relatively safe.
-Freshwater classification happens before danger-biome overrides, so rivers and lakes
-remain readable through hostile interior zones.
+With positive difficulty strength, the most dangerous eligible land becomes
+Blightlands, targeting 4% of land. The next 6% becomes volcanic or ash terrain,
+with the local volcanism field deciding which. Water, snow peaks, and glaciers
+retain their natural classification. The seed breaks ties at danger band boundaries.
 
 ## Common interactions
 

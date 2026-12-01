@@ -104,7 +104,7 @@ public static class WorldGenerator
         Time("danger", 1, () => BuildDanger(options, fields));
 
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
-        Time("classify", 2, () => Classify(options, fields, tiles));
+        Time("classify", 3, () => Classify(options, fields, tiles));
 
         var map = new WorldMap(options, tiles);
         GameplayWorld? gameplay = null;
@@ -683,7 +683,6 @@ public static class WorldGenerator
 
         var jitter = new FractalNoise(o.Seed + 9931, octaves: 2, frequency: 11f, lacunarity: 2.13f, gain: 0.55f);
         var reef = new FractalNoise(o.Seed + 5501, octaves: 2, frequency: 6.5f);
-        var volcanism = new FractalNoise(o.Seed + 7717, octaves: 3, frequency: 4.2f);
 
         float invW = 1f / w;
         float invH = 1f / h;
@@ -727,10 +726,10 @@ public static class WorldGenerator
                     Reef: reef.Sample01(nx, ny),
                     Jitter: jitter.Sample(nx, ny),
                     Danger: dangerValue,
-                    Volcanism: volcanism.Sample01(nx, ny));
+                    Volcanism: 0f);
 
                 tiles[i] = new WorldTile(
-                    BiomeClassifier.Classify(sample, o, mapRelative, tileSize),
+                    BiomeClassifier.Classify(sample, o, mapRelative, tileSize, applyDangerOverride: false),
                     elev,
                     temp,
                     moist,
@@ -740,6 +739,7 @@ public static class WorldGenerator
                     dangerValue);
             }
         });
+        DangerBiomeAllocation.Apply(o, tiles, danger, f.CancellationToken);
     }
 
     // ------------------------------------------------------------------ helpers
