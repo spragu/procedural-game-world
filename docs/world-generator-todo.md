@@ -157,7 +157,7 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: no preset changes the tile size as a side effect.
   - After P1-4. Review [3.2], [3.6] item 1, [3.7].
   - Headless Edge confirmed all six presets preserved the selected tile size. A custom 128 by 96-unit world exported as 32 by 24 tiles at 4 units per tile.
-- [ ] **P1-6 Relax the cell rule.** `GameplayProfile.GetScale` rejects any tile larger than twice the player
+- [x] **P1-6 Relax the cell rule.** `f9be63b` `GameplayProfile.GetScale` rejects any tile larger than twice the player
   radius, so radii of 0.5 and 0.35 fail at 2 units per tile. The clearance model works for larger tiles. Tie
   the rule to route width instead.
   - Done when: a test accepts radii 0.5 and 0.35 at 2 units per tile.
