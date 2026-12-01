@@ -335,10 +335,12 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
 
 ### Catalogue
 
-- [ ] **P2-3 Start the catalogue folder.** Obstacle archetypes as files in this repository. The file name is
+- [x] **P2-3 Start the catalogue folder.** `a91f275` Obstacle archetypes as files in this repository. The file name is
   the id and is never renamed. Fields: footprint in world units, collision class (solid, low, concealment,
   hazard, cosmetic), height class, tags, variant count, rotation rule.
   - Done when: the `obstacles/oak.yaml` example in [5.2] loads, and an invalid file is rejected by name.
+  - Checked: oak loaded with the reviewed values. Malformed YAML and invalid footprints reported the
+    filename. Core passed 484/484, browser passed 15/15, quick quality accepted 30/30, and Web Release built.
   - Review [5.2], [7.2]. Decisions 7 and 8.
 - [ ] **P2-4 Scatter rules as data.** Biomes, optional region theme and danger range, a weighted archetype
   list, minimum spacing in world units, a patch noise that makes groves and clearings, and limits on slope,
