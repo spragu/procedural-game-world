@@ -123,7 +123,7 @@ older archives keep verifying and Elderglen's continent stays repeatable.
 
 ### Versions first
 
-- [ ] **P1-1 Record pass versions in the manifest.** Give every generation pass a name and a version, and
+- [x] **P1-1 Record pass versions in the manifest.** `cc0b08d` Give every generation pass a name and a version, and
   write the list into the archive manifest. One generator version number then stops having to describe
   everything.
   - Done when: an exported manifest lists each pass with its version, and a manifest without the list still
