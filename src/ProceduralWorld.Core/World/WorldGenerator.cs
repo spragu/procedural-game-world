@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using ProceduralWorld.Core.Noise;
 using ProceduralWorld.Core.Threading;
 using ProceduralWorld.Core.World.Gameplay;
@@ -88,9 +90,7 @@ public static class WorldGenerator
             cancellationToken.ThrowIfCancellationRequested();
         }
 
-        Time("mask", 1, () => BuildContinentMask(options, fields));
-        Time("elevation", 1, () => BuildElevation(options, fields));
-        Time("sea level", 1, () => CalibrateSeaLevel(options, fields));
+        RunLandmassPasses(options, fields, (name, version, pass, _) => Time(name, version, pass));
         Time("slope+shore", 1, () => BuildSlopeAndShore(options, fields));
         Time("temperature", 1, () => BuildTemperature(options, fields));
         Time("moisture", 1, () => BuildMoisture(options, fields));
@@ -112,9 +112,48 @@ public static class WorldGenerator
         return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology, generationPasses);
     }
 
+    private static void RunLandmassPasses(
+        WorldGenerationOptions options,
+        Fields fields,
+        Action<string, int, Action, float[]> run)
+    {
+        run("mask", 1, () => BuildContinentMaskV1(options, fields), fields.Scratch);
+        run("elevation", 1, () => BuildElevationV1(options, fields), fields.Elevation);
+        run("sea level", 1, () => CalibrateSeaLevelV1(options, fields), fields.Elevation);
+    }
+
+    internal static IReadOnlyList<(string Pass, string Fingerprint)> FingerprintLandmass(WorldGenerationOptions options)
+    {
+        options.Validate();
+        var fields = new Fields(options.Width, options.Height, 1, CancellationToken.None);
+        var fingerprints = new List<(string Pass, string Fingerprint)>();
+        RunLandmassPasses(options, fields, (name, _, pass, cells) =>
+        {
+            pass();
+            fingerprints.Add((name, FingerprintCells(cells)));
+        });
+        return fingerprints;
+    }
+
+    private static string FingerprintCells(ReadOnlySpan<float> cells)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        const int cellsPerBlock = 256;
+        Span<byte> bytes = stackalloc byte[cellsPerBlock * sizeof(float)];
+        while (!cells.IsEmpty)
+        {
+            int count = Math.Min(cells.Length, cellsPerBlock);
+            for (int i = 0; i < count; i++)
+                BinaryPrimitives.WriteSingleLittleEndian(bytes[(i * sizeof(float))..], cells[i]);
+            hash.AppendData(bytes[..(count * sizeof(float))]);
+            cells = cells[count..];
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
     // ------------------------------------------------------------------ masks
 
-    private static void BuildContinentMask(WorldGenerationOptions o, Fields f)
+    private static void BuildContinentMaskV1(WorldGenerationOptions o, Fields f)
     {
         int w = f.Width, h = f.Height;
 
@@ -200,7 +239,7 @@ public static class WorldGenerator
 
     // ------------------------------------------------------------- elevation
 
-    private static void BuildElevation(WorldGenerationOptions o, Fields f)
+    private static void BuildElevationV1(WorldGenerationOptions o, Fields f)
     {
         int w = f.Width, h = f.Height;
         float scale = MathF.Max(0.25f, o.TerrainScale);
@@ -262,7 +301,7 @@ public static class WorldGenerator
     /// This makes land/water balance stable across seeds instead of depending on
     /// whatever the noise happened to produce.
     /// </summary>
-    private static void CalibrateSeaLevel(WorldGenerationOptions o, Fields f)
+    private static void CalibrateSeaLevelV1(WorldGenerationOptions o, Fields f)
     {
         float targetWater = o.Shape switch
         {
