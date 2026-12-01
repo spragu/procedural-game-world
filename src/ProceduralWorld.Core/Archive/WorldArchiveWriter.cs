@@ -12,9 +12,12 @@ namespace ProceduralWorld.Core.Archive;
 
 public static class WorldArchiveWriter
 {
+    private static readonly DateTimeOffset EntryTimestamp = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
+        NewLine = "\n",
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new JsonStringEnumConverter() },
     };
@@ -130,7 +133,7 @@ public static class WorldArchiveWriter
                 string terrainSha = ComputeSha256(terrainBytes);
                 hashAggregator.AppendData(Encoding.UTF8.GetBytes(terrainSha));
 
-                var terrainEntry = zip.CreateEntry(terrainEntryPath, options.CompressionLevel);
+                var terrainEntry = CreateEntry(terrainEntryPath);
                 using (var entryStream = terrainEntry.Open())
                 {
                     entryStream.Write(terrainBytes);
@@ -149,7 +152,7 @@ public static class WorldArchiveWriter
                     gameplaySha = ComputeSha256(gameplayBytes);
                     hashAggregator.AppendData(Encoding.UTF8.GetBytes(gameplaySha));
 
-                    var gameplayEntry = zip.CreateEntry(gameplayEntryPath, options.CompressionLevel);
+                    var gameplayEntry = CreateEntry(gameplayEntryPath);
                     using (var entryStream = gameplayEntry.Open())
                     {
                         entryStream.Write(gameplayBytes);
@@ -202,7 +205,7 @@ public static class WorldArchiveWriter
             byte[] gameplayMetaBytes = JsonSerializer.SerializeToUtf8Bytes(gameplayDto, JsonOptions);
             hashAggregator.AppendData(gameplayMetaBytes);
 
-            var metaEntry = zip.CreateEntry("metadata/gameplay.json", options.CompressionLevel);
+            var metaEntry = CreateEntry("metadata/gameplay.json");
             using var metaStream = metaEntry.Open();
             metaStream.Write(gameplayMetaBytes);
         }
@@ -214,7 +217,7 @@ public static class WorldArchiveWriter
             byte[] hydroBytes = JsonSerializer.SerializeToUtf8Bytes(hydrology, JsonOptions);
             hashAggregator.AppendData(hydroBytes);
 
-            var hydroEntry = zip.CreateEntry("metadata/hydrology.json", options.CompressionLevel);
+            var hydroEntry = CreateEntry("metadata/hydrology.json");
             using var hydroStream = hydroEntry.Open();
             hydroStream.Write(hydroBytes);
         }
@@ -222,10 +225,17 @@ public static class WorldArchiveWriter
         // Finalize content hash and manifest
         manifest.ContentHash = Convert.ToHexString(hashAggregator.GetHashAndReset());
 
-        var manifestEntry = zip.CreateEntry("manifest.json", options.CompressionLevel);
+        var manifestEntry = CreateEntry("manifest.json");
         using (var manifestStream = manifestEntry.Open())
         {
             JsonSerializer.Serialize(manifestStream, manifest, JsonOptions);
+        }
+
+        ZipArchiveEntry CreateEntry(string path)
+        {
+            var entry = zip.CreateEntry(path, options.CompressionLevel);
+            entry.LastWriteTime = EntryTimestamp;
+            return entry;
         }
     }
 

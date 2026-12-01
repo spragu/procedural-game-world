@@ -9,7 +9,7 @@ namespace ProceduralWorld.Core.Archive;
 public sealed class WorldArchiveManifest
 {
     public const int CurrentSchemaVersion = 1;
-    public const int CurrentExporterVersion = 1;
+    public const int CurrentExporterVersion = 2;
 
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public int ExporterVersion { get; set; } = CurrentExporterVersion;

@@ -323,7 +323,7 @@ public sealed class WorldArchiveTests
     }
 
     [Fact]
-    public void ExportDeterminismSameWorldProducesSameContentHash()
+    public void ExportingTheSameWorldProducesIdenticalArchiveBytes()
     {
         var options = new WorldGenerationOptions
         {
@@ -345,7 +345,21 @@ public sealed class WorldArchiveTests
         stream2.Position = 0;
         var package2 = WorldArchiveReader.Read(stream2);
 
+        Assert.Equal(stream1.ToArray(), stream2.ToArray());
         Assert.Equal(package1.Manifest.ContentHash, package2.Manifest.ContentHash);
+
+        stream1.Position = 0;
+        using var zip = new ZipArchive(stream1, ZipArchiveMode.Read, leaveOpen: true);
+        var expectedNames = package1.Manifest.Chunks
+            .SelectMany(chunk => new[] { chunk.TerrainEntry, chunk.GameplayEntry! })
+            .Concat(["metadata/gameplay.json", "metadata/hydrology.json", "manifest.json"]);
+        Assert.Equal(expectedNames, zip.Entries.Select(entry => entry.FullName));
+        Assert.All(zip.Entries, entry => Assert.Equal(new DateTime(1980, 1, 1), entry.LastWriteTime.DateTime));
+        foreach (var entry in zip.Entries.Where(entry => entry.Name.EndsWith(".json", StringComparison.Ordinal)))
+        {
+            using var reader = new StreamReader(entry.Open());
+            Assert.DoesNotContain('\r', reader.ReadToEnd());
+        }
     }
 
     [Fact]
