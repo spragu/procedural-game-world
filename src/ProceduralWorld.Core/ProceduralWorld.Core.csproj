@@ -11,6 +11,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ProceduralWorld.Core.Tests" />
     <EmbeddedResource Include="../../catalogue/gameplay-scale.json" LogicalName="ProceduralWorld.Core.GameplayScale.json" />
+    <EmbeddedResource Include="../../catalogue/obstacles/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.Obstacles.%(Filename)%(Extension)" />
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 
 </Project>

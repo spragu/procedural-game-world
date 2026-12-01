@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 0.6 }
+collision: solid
+height: tall
+tags: [vegetation, tree]
+variants: 4
+rotation: free
