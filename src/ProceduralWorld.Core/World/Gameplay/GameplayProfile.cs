@@ -25,8 +25,8 @@ public sealed record GameplayProfile
     {
         Validate();
         float tileSize = explicitTileSize ?? WorldExtent / Math.Max(width, height);
-        if (tileSize > PlayerRadius * 2f)
-            throw new ArgumentException("Gameplay cells must be no larger than the player diameter. Increase map resolution or reduce world extent.");
+        if (tileSize > MinimumRouteWidth)
+            throw new ArgumentException("Gameplay tiles must be no larger than the minimum route width. Reduce the tile size or increase the route width.");
         return new WorldScale(tileSize, width * tileSize, height * tileSize);
     }
 

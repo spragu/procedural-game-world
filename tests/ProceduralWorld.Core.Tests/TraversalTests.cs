@@ -49,6 +49,29 @@ public sealed class TraversalTests
         Assert.Equal(256, WorldGenerator.Generate(map.Options).TileCount);
     }
 
+    [Theory]
+    [InlineData(0.5f)]
+    [InlineData(0.35f)]
+    public void TwoUnitTilesSupportSmallerActors(float radius)
+    {
+        var profile = SmallProfile with { WorldExtent = 32f, PlayerRadius = radius };
+        var map = Terrain(16, 16, (column, _) => column == 8 ? BiomeId.River : BiomeId.Grassland);
+        var traversal = TraversalPlanner.Build(map, profile);
+
+        Assert.Equal(2f, traversal.Scale.TileSize);
+        Assert.True(traversal.CanOccupy(7, 8));
+        Assert.False(traversal.CanOccupy(8, 8));
+    }
+
+    [Fact]
+    public void TilesWiderThanMinimumRouteAreRejected()
+    {
+        var profile = SmallProfile with { WorldExtent = 32f, PlayerRadius = 0.35f, MinimumRouteWidth = 1.5f };
+        var map = Terrain(16, 16, (_, _) => BiomeId.Grassland);
+
+        Assert.Throws<ArgumentException>(() => profile.GetScale(map));
+    }
+
     [Fact]
     public void WaterAndMapEdgesLimitPlayerClearance()
     {
