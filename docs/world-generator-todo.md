@@ -1,0 +1,840 @@
+# Procedural world generator: TODO list
+
+A working checklist made from [world-generator-review.md](world-generator-review.md), reviewed 2026-12-01. The
+review holds the evidence, the measurements and the reasoning. This file holds the work, cut into tasks that
+can be finished one at a time.
+
+Bracketed numbers such as [4.1] link to the review section a task comes from. "Decision 6" means row 6 of the
+decision table in [section 10][10], repeated in short form [below](#decisions-the-tasks-rest-on).
+
+## How to use this list
+
+- **Two repositories.** A task is in this repository, `procedural-game-world`, unless its title starts with
+  **Game:** (`BulletHellGame`) or **Both:**. Read the game's `CLAUDE.md` before changing anything there.
+- **Order.** Phases follow the order in [9.2]. Inside a phase, work from the top. A task is ready when every
+  task on its "After" line is ticked, so work can overlap: track R and the game tasks P3-5 and P3-11 to P3-13
+  need nothing from earlier phases.
+- **Size.** One task is one change. If a task turns out larger, split it here before starting.
+- **Finishing.** Tick the box when the "Done when" check passes, and add the commit after the title. Where a
+  check asks for a result to be noted, write it under the task.
+- **Changes output.** A task marked this way makes the generator produce different worlds. Bump the generator
+  or layout version in the same change, or the pass version once P1-1 is done.
+- **Pinned worlds.** Elderglen is pinned by hash. Nothing here reaches it except the repackaged archive in
+  phase 3. Any change to a pinned world is a new archive with a new hash.
+- **New findings** become new tasks at the end of the phase they belong to. Ids are never reused.
+
+Checks to run before ticking a task:
+
+```powershell
+# procedural-game-world
+dotnet test tests/ProceduralWorld.Core.Tests/ProceduralWorld.Core.Tests.csproj -c Release
+node --test tests/browser/world-canvas.test.mjs
+dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality --quick
+
+# BulletHellGame
+dotnet build .\BulletHellGame.slnx --no-restore --verbosity minimal
+dotnet run --project .\BulletHellServer.IntegrationTests
+dotnet run --project .\BulletHellBackend.Tests
+```
+
+## Phases
+
+| Phase | Ids | Outcome |
+| --- | --- | --- |
+| [0. Housekeeping and baseline](#phase-0-housekeeping-and-baseline) | P0 | A clean working tree and a recorded starting point |
+| [1. Foundations](#phase-1-foundations) | P1 | Scale as an input, worlds that do not depend on resolution, a hardened archive |
+| [2. Obstacles, first version](#phase-2-obstacles-first-version) | P2 | Rule-driven obstacles baked into the archive and read by the game as walls |
+| [3. Contract](#phase-3-contract) | P3 | Blocking water rehearsed on Elderglen, sight limits in world units, schema version 2 |
+| [R. World registry](#track-r-world-registry) | R | The game's registry can hold a generated 2048 x 2048 world. Runs beside phases 1 to 3 |
+| [4. The 4096-unit outworld](#phase-4-the-4096-unit-outworld) | P4 | The next outworld chosen, exported, played locally and released |
+| [5. Structure](#phase-5-structure) | P5 | Cliffs, layout archetypes, regions that follow the land, templates |
+| [6. Scale and semantics](#phase-6-scale-and-semantics) | P6 | A coarse simulation grid; low obstacles, concealment and hazards |
+| [7. Tooling](#phase-7-tooling) | P7 | Command-line tool, diff, override layer, world index, atlas tools, world phases |
+| [Backlog](#backlog) | B | Review items outside its suggested order |
+
+## Decisions the tasks rest on
+
+Made on 2026-12-01 and recorded in [section 10][10]. They are constraints, not tasks.
+
+| # | Decision |
+| --- | --- |
+| 1 | The next outworld uses 2-unit tiles, like dungeons, hubs and arenas. Elderglen stays at 0.5. |
+| 2 | It is 4096 units on its long edge, which is 2048 x 2048 tiles. |
+| 3 | River width follows river size, in world units: streams 2, most rivers 4 to 8, a few great rivers about 16 that roads cross upstream. |
+| 4 | Reveal and enemy disclosure are defined in world units in the game. |
+| 5 | Those limits are capped at 20 tiles per map, so Elderglen keeps its 10-unit radius. |
+| 6 | Deep ocean, ocean, lake and river block walking. Shallow water, reef and streams slow it. |
+| 7 | Blocking obstacles are baked into the archive by the generator. |
+| 8 | The content catalogue lives in this repository, with a snapshot inside each archive. |
+| 9 | Elderglen gets the water rule too, as a new pinned archive with unchanged terrain. |
+| 10 | Site density varies by region and averages about one site per 10 screens: about 215 sites in about 100 regions. |
+| 11 | Glacier stays walkable and slow. |
+| 12 | Elderglen's continent stays a candidate for the next outworld, so today's landmass passes stay selectable. |
+| 13 | The next outworld is released through the world registry, whose limits rise to 2048 x 2048 tiles. |
+
+## Phase 0: Housekeeping and baseline
+
+A clean working tree and a known starting point. Nothing here changes generated output.
+
+- [x] **P0-1 Commit the pending atlas export and import work.** `df123e4` Ten modified files, about 435 added lines,
+  uncommitted since September.
+  - Done when: `git status` shows none of them as modified, and both test suites pass.
+  - Review [7.6].
+- [ ] **P0-2 Clear the untracked files.** Add `publish-webc/` (94 MB) to `.gitignore`, which covers only
+  `publish-web/`. Commit or delete `docs/bullet-hell-mmo-world-streaming-implementation-plan.md` and
+  `global.json`. Commit the review and this list.
+  - Done when: `git status` lists no untracked files.
+  - Review [7.6]. `global.json` is not in the review; it was untracked when this list was written.
+- [ ] **P0-3 Move the unrelated documents out.** `docs/meal-plan.md` and `docs/meal-preferences.yaml` are
+  tracked and have nothing to do with the project.
+  - Done when: `git ls-files docs` lists neither.
+  - Review [7.6].
+- [ ] **P0-4 Keep the measurement probe.** The review's numbers came from three console projects, `Probe`,
+  `TileMem` and `RegistryCheck`, in a scratch folder:
+  `c:\Users\spagu\.copilot\session-state\0933a6f1-4d55-418b-b8de-e127364a0e47\files\pw-probe`. Copy it
+  somewhere permanent. Many checks below repeat its measurements.
+  - Done when: `dotnet build Probe\Probe.csproj -c Release --artifacts-path` with a folder outside both
+    repositories succeeds from the new place.
+  - Review [11.1].
+- [ ] **P0-5 Record a baseline.** Run both test suites and the benchmarks (`--quick`, `--gameplay --quick`
+  and `--quality`) once. The review ran none of them.
+  - Done when: the results are noted here, and each failure is a new task in this phase.
+  - After P0-1. Review [11.2].
+- [ ] **P0-6 Refresh the documents that have drifted.** `docs/unity-world-export-plan.md` describes
+  `WorldArchiveLoader`, `ImportedWorld`, `WorldPalette`, `WorldMapVisualizer` and `WorldImportEditor`, none of
+  which exist in the game, and a 512 x 320 reference world where the game ships 2048 x 2048. `README.md`
+  still lists engine-ready archives as future work. Add what [6.1] measured: the browser and native builds
+  produced an identical Elderglen. That is evidence for one world, not yet a guarantee.
+  - Done when: neither document names a type that does not exist or calls shipped work future work.
+  - After P0-1. Review [6.1], [6.4].
+
+## Phase 1: Foundations
+
+Everything later builds on these. The first three tasks come first, so that changes to output are recorded,
+older archives keep verifying and Elderglen's continent stays repeatable.
+
+### Versions first
+
+- [ ] **P1-1 Record pass versions in the manifest.** Give every generation pass a name and a version, and
+  write the list into the archive manifest. One generator version number then stops having to describe
+  everything.
+  - Done when: an exported manifest lists each pass with its version, and a manifest without the list still
+    reads.
+  - Review [7.1].
+- [ ] **P1-2 Record and honour the fingerprint format.** Adding any generation option changes the fingerprint
+  layout today, so every older archive would fail verification. Record which format an archive uses and
+  verify with that format.
+  - Done when: the pinned Elderglen archive still verifies after an option is added. P1-4 adds the first.
+  - Review [6.2].
+- [ ] **P1-3 Guard Elderglen's continent.** Add a test that regenerates Elderglen's recipe and compares the
+  output of the land mask, elevation and sea level passes with a stored hash. From here on, a change to one
+  of those passes or to its seed offsets is a new pass version, and today's stays selectable.
+  - Done when: the test passes on today's code and fails when a landmass constant is edited.
+  - After P1-1. Review [7.1], [10.2]. Decision 12.
+
+### Scale as an input
+
+- [ ] **P1-4 Make world size and tile size the inputs.** In `WorldGenerationOptions`, the export command and
+  the manifest, state the world size in units and the tile size, and derive the raster. A terrain-only export
+  must stop borrowing an extent of 1024.
+  - Done when: 4096 units at 2 units per tile gives 2048 x 2048 tiles, the manifest records both, and
+    existing recipes produce the same tiles.
+  - After P1-2. Review [3.6] item 1, [6.4]. Decisions 1 and 2.
+- [ ] **P1-5 Atlas presets in world units.** A preset reads "4096 units at 2 units per tile", not
+  "2048 x 2048". Choosing a larger map grows the world instead of shrinking the tile, and the tile size shows
+  before generation. Add movement speed and route width beside extent, player radius and arena radius.
+  - Done when: no preset changes the tile size as a side effect.
+  - After P1-4. Review [3.2], [3.6] item 1, [3.7].
+- [ ] **P1-6 Relax the cell rule.** `GameplayProfile.GetScale` rejects any tile larger than twice the player
+  radius, so radii of 0.5 and 0.35 fail at 2 units per tile. The clearance model works for larger tiles. Tie
+  the rule to route width instead.
+  - Done when: a test accepts radii 0.5 and 0.35 at 2 units per tile.
+  - Review [3.6] item 6. Decision 1.
+- [ ] **P1-7 Add the shared scale file.** One small file with the game's real values: player radius 0.35,
+  movement speed 4 to 10, camera footprint 42 units deep and 74.7 wide at 16:9, enemy acquire range 14 and
+  fire range 10, enemy bullet radius 0.2 and lifetime 4 s. The generator derives road width, court size,
+  obstacle gaps and safe radii from it. Today's defaults are radius 1.0 and speed 6. Choose where the file
+  lives so that both projects can read it.
+  - Done when: the default profile is built from the file.
+  - After P1-6. Changes output. Review [3.7].
+- [ ] **P1-8 Game: agree with the scale file.** The same values live in `ProjectileRules`, `ActorRules`,
+  `GameplayViewRules` and `SPAWN_DIRECTOR.md`. Make the game the file's second reader, or add a check that
+  fails when the two disagree.
+  - Done when: changing a value on one side only fails a check.
+  - After P1-7. Review [3.7].
+
+### Resolution independence
+
+- [ ] **P1-9 Name the two scale factors.** Map-relative, `max(width, height) / 512`, for the shape of the
+  land and the climate across it. World units, 2 divided by the tile size, for anything a player walks past.
+  The two are equal at an extent of 1024, which is why one `resolution` value has served so far. Keep every
+  existing use on the map-relative factor for now.
+  - Done when: both exist under those names and no fingerprint changes.
+  - Review [4.1].
+- [ ] **P1-10 Fix the classifier's units.** In `BiomeClassifier`, the slope thresholds 0.055, 0.02 and 0.025
+  are elevation change per tile, and `coastReach` is at most about 6.8 tiles. Multiply slope by the
+  map-relative factor and measure beach depth in world units.
+  - Done when: a new test finds the coastal band and rocky shore shares of land within a tolerance at 512,
+    1024 and 2048 tiles for a fixed extent. Today the band falls from 7.9% to 2.4% and rocky shore vanishes.
+  - After P1-9. Changes output. Review [4.1], [7.5].
+- [ ] **P1-11 Convert the moisture rates.** In `WorldGenerator.BuildMoisture`, the inland drying
+  (`carry -= 0.0009f`), the relaxation (`Lerp(carry, 0.55f, 0.006f)`), the ocean recharge, the coastal
+  humidity falloff (`MathF.Exp(-shore[i] * 0.055f)`) and the three-by-three smoothing passes all work per
+  tile. Convert them with the map-relative factor.
+  - Done when: the test from P1-10 also holds for forest, marsh and badlands. Today forests run from 8.0% to
+    9.1% of land and marsh from 0.08% to 0.73% across those sizes.
+  - After P1-9. Changes output. Review [4.1].
+- [ ] **P1-12 Size rivers in world units.** `HydrologyPlanner` sizes channels from the raster. Set the width
+  from river size with the world-unit factor: streams 2 units, most rivers 4 to 8, a few great rivers
+  about 16.
+  - Done when: a new test finds the same river widths in world units at 1024, 2048 and 4096 units, all at
+    2 units per tile. Today the median east-west run is 2, 8 and 16 units.
+  - After P1-9. Changes output. Review [4.1], [10.2]. Decision 3.
+- [ ] **P1-13 Route roads around great rivers.** `RoadNetworkConstruction` and `CrossingPlanner` limit a
+  river run and a bridge span to 16 world units, but only after the roads are planned, so one long crossing
+  rejects the whole world. Apply the limit inside the road search, so a road crosses upstream instead.
+  - Done when: no continent from seeds 0 to 19 at 4096 units and 2 units per tile is rejected for "a regional
+    road would require an excessively long river crossing". Today 15 of 20 are.
+  - After P1-12. Changes output. Review [10.1], [10.2]. Decision 3.
+
+### Biome variety
+
+- [ ] **P1-14 Measure the danger-biome lines from the strength.** `BiomeClassifier` puts the Blightlands line
+  at `1 - 0.16 * DifficultyStrength`, and `BuildDanger` multiplies danger by the same strength, so at the
+  default of 0.85 no land can reach the line. Compare `danger / strength` with the lines, or scale the lines.
+  Better still, give these biomes area targets: the top 4% of land by danger is Blightlands, the next 6%
+  volcanic or ash.
+  - Done when: Blightlands covers at least 0.5% of land in each of the 120 worlds measured in [4.2]. Today
+    it does in 21.
+  - Changes output. Review [4.2] fix 1.
+- [ ] **P1-15 Calibrate climate by percentile.** Remap land temperature and moisture so each world spans the
+  whole Whittaker diagram, the way `CalibrateSeaLevel` already calibrates elevation. Today desert needs
+  moisture under about 0.19 against a floor near 0.20, and rainforest needs warm land above 0.72 to 0.78,
+  which the default climate rarely produces.
+  - Done when: a new biome-coverage test over 40 seeds per shape at 512 x 512 finds no natural land biome
+    missing from every world. Today desert, glacier and rainforest are.
+  - Changes output. Review [4.2] fix 2, [7.5].
+
+### Archive
+
+- [ ] **P1-16 Deterministic archive bytes.** Write JSON with a fixed line feed, and zip entries in a fixed
+  order with a fixed timestamp. The game pins archives by file hash, and today the pinned file cannot be
+  reproduced from its recipe.
+  - Done when: a test exports the same world twice and the two files are identical byte for byte.
+  - Review [6.1].
+- [ ] **P1-17 Verify the content hash on read.** The writer computes `contentHash` and no code compares it.
+  `VerifyIntegrity` is optional and checks only the terrain fingerprint, so edited gameplay metadata passes.
+  - Done when: reading an archive whose landmark was renamed and moved fails.
+  - After P1-16. Review [6.2].
+- [ ] **P1-18 Make the reference reader strict.** Move the game's preflight checks
+  (`WorldMapValidation.ReadBounded`) into `WorldArchiveReader.Read`: bounds, exact coverage, overlap, and
+  sizes before allocating. Throw `InvalidDataException` for every malformed input. Remove
+  `WorldArchiveReadOptions.LoadAllChunks` or give it an effect; callers set it and nothing reads it.
+  - Done when: tests cover a missing chunk, a chunk that crosses the right edge, a chunk far outside the map
+    and two overlapping chunks, and each throws `InvalidDataException`.
+  - Review [6.2].
+
+### Tests and CI
+
+- [ ] **P1-19 Golden fingerprints on three runtimes.** Add Linux to `.github/workflows/validate.yml`, and
+  check golden terrain fingerprints and content hashes on Windows, Linux and the browser build.
+  `ExportDeterminismSameWorldProducesSameContentHash` exports twice in one process, so it cannot see a
+  platform difference. Nine lines call `MathF.Pow`, `MathF.Exp`, `Math.Atan2`, `Math.Sin` or `Math.Cos`;
+  replace them only if a platform disagrees.
+  - Done when: CI fails if any of the three produces a different fingerprint or content hash for a golden
+    world.
+  - After P1-16. Review [6.1], [7.5].
+- [ ] **P1-20 Make the staged-archive test real.** `VerifyIntegritySucceedsOnExistingStagedWorldArchive`
+  returns early when its file is missing, and the file is under an ignored folder, so in CI it passes without
+  testing anything. Generate the fixture in the test, or mark the test skipped.
+  - Done when: the test verifies an archive or reports as skipped.
+  - Review [7.5].
+- [ ] **P1-21 Make the quality sweep a gate.** It reports and always exits successfully. Give it thresholds.
+  - Done when: `--quality` exits with an error when a threshold is missed, and CI runs it.
+  - Review [7.5].
+
+## Phase 2: Obstacles, first version
+
+Rule-driven obstacles, placed by the generator and read by the game as walls. The prototype in [5.4] placed
+1,910 obstacles on Elderglen in 0.3 s with no tile cut off. This phase turns it into a pass.
+
+### Groundwork
+
+- [ ] **P2-1 Split gameplay construction into passes.** `GameplayPlanner.Build` is one method of about 360
+  lines with nested local functions. Make a pass a first-class thing with a name, a version, declared inputs
+  and outputs, and its own seed stream. Obstacles, and later cliffs and hazards, each slot in at one point.
+  - Done when: the existing steps run as passes and no fingerprint changes.
+  - After P1-1. Review [7.1].
+- [ ] **P2-2 Widen the reservation flags.** `GameplayReservation` is a byte and uses all eight bits.
+  - Done when: there is room for an obstacle keep-out flag, and archives still round-trip.
+  - Review [7.3].
+
+### Catalogue
+
+- [ ] **P2-3 Start the catalogue folder.** Obstacle archetypes as files in this repository. The file name is
+  the id and is never renamed. Fields: footprint in world units, collision class (solid, low, concealment,
+  hazard, cosmetic), height class, tags, variant count, rotation rule.
+  - Done when: the `obstacles/oak.yaml` example in [5.2] loads, and an invalid file is rejected by name.
+  - Review [5.2], [7.2]. Decisions 7 and 8.
+- [ ] **P2-4 Scatter rules as data.** Biomes, optional region theme and danger range, a weighted archetype
+  list, minimum spacing in world units, a patch noise that makes groves and clearings, and limits on slope,
+  moisture and distance to water or roads.
+  - Done when: the `scatter/temperate-forest.yaml` example in [5.2] loads.
+  - After P2-3. Review [5.2].
+
+### Placement
+
+- [ ] **P2-5 Keep-out field.** Mark every reserved tile (roads, courts, landings, crossings, entrances,
+  sites, no-spawn areas) and compute its distance field. Obstacles stay a margin beyond it; the prototype
+  used 2 units.
+  - Done when: a test finds no placeable tile inside the margin.
+  - After P2-2. Review [5.3] step 1.
+- [ ] **P2-6 Candidates from hashes.** For each rule, lay a grid of cells one spacing wide in world
+  coordinates. Each cell yields at most one candidate whose position, size, variant and acceptance come from
+  a hash of the world seed, the rule and the cell: no shared random stream, no dependence on the raster. A
+  candidate survives if the patch noise at its position, sampled in world units, passes the rule's coverage
+  and the local biome, slope and moisture match.
+  - Done when: a test gets the same candidates whatever order the cells are visited in.
+  - After P2-1 and P2-4. Review [5.3] steps 2 and 3, [7.3].
+- [ ] **P2-7 The gap rule.** Accept a candidate only if every blocker of any kind, including water, the map
+  edge and other obstacles, is at least a gap `G` from its footprint. `G` is at least twice the radius of the
+  largest actor that must pass, plus two tiles; the prototype used 3 units. Commit largest first. The pass
+  runs after roads, sites and encounters are planned and before the final traversal, regions and validation.
+  - Done when: placed obstacles block in the traversal map, and a test finds none closer than `G` to another
+    blocker.
+  - After P1-7, P2-5 and P2-6. Changes output. Review [5.3] steps 4 and 5.
+- [ ] **P2-8 Validate placement independently.** A separate step that knows nothing about how placement was
+  done: every previously playable tile that still fits an actor is still reachable, every road step keeps its
+  clearance, every spawn point is free.
+  - Done when: it runs on every generated world and finds nothing, as the prototype did: no tile cut off at
+    radius 1.0 or 0.35, no road tile below clearance, no spawn point obstructed.
+  - After P2-7. Review [5.3] step 6, [5.4].
+- [ ] **P2-9 Fairness rules.** No obstacle touches another only at a corner, because the game treats a
+  diagonal pinch as closed for walking and for sight. No sight-blocking obstacle within a set distance of a
+  landing or a court entrance. A cap on obstacle coverage per danger tier, so starter areas stay open.
+  - Done when: each rule has a test.
+  - After P2-8. Changes output. Review [5.3].
+- [ ] **P2-10 Structures.** Small tile templates of obstacle and open cells (broken wall, stone circle,
+  pillar ring, fallen log cluster), placed as one compound object and committed before scatter. A structure
+  that forms a wall on purpose needs a local connectivity check; the bridge planner has that pattern.
+  - Done when: a world with structures passes P2-8.
+  - After P2-8. Changes output. Review [5.2], [5.3].
+- [ ] **P2-11 First catalogue content.** Archetypes and scatter rules for forest, shore and road, using art
+  the client already has: mossy boulders, driftwood rocks, a monolith, an archway and a milestone.
+  - Done when: a generated world has obstacles in those biomes and passes P2-8.
+  - After P2-8. Changes output. Review [5.5].
+
+### Output
+
+- [ ] **P2-12 Bake the collision plane.** An optional archive entry of one byte per tile: walking, bullets,
+  sight, plus spare bits. An existing reader ignores it.
+  - Done when: an archive with the plane round-trips, and the game's current reader still loads it.
+  - After P2-7. Review [5.6]. Decision 7.
+- [ ] **P2-13 Obstacle view in the atlas.** Show placed obstacles and the keep-out field.
+  - Done when: both are visible in the atlas for a generated world.
+  - After P2-7. Review [8], [9.2] step 2.
+- [ ] **P2-14 Game: read the collision plane.** `PworldArchiveReader` reads the plane and adds `Obstacle` and
+  `BlocksVision` to the tile flags, keeping the ground biome so blending still works. Movement, bullets,
+  sight and spawning then treat those tiles as walls, and the client draws raised blocks.
+  - Done when: an integration test loads an archive with obstacles and finds them blocking, and the pinned
+    Elderglen archive loads as before.
+  - After P2-12. Review [5.6] stage 1. Update `GameData/README.md`.
+- [ ] **P2-15 Game: play a world with obstacles and tune the rules.** Pin an archive with obstacles in a
+  local fixed-outworld manifest. The prototype shows that the approach is safe and cheap, not that its
+  densities play well: about 15 obstacles per screen, on 1.41% of playable tiles.
+  - Done when: spacing and coverage for the first catalogue are settled and written into the scatter rules.
+  - After P2-11 and P2-14. Review [5.4], [11.2].
+
+## Phase 3: Contract
+
+What the two projects agree on: movement rules, sight limits, the archive format and shared code.
+
+### Blocking water, rehearsed on Elderglen
+
+- [ ] **P3-1 Traversal table in the catalogue.** One table for both projects: deep ocean, ocean, lake and
+  river block; shallow water, reef and stream slow; glacier is walkable and slow. In `TraversalMap`, shallow
+  water, reef and glacier block today and become walkable. Sites and landings are not placed on glacier;
+  roads may cross a frozen river. Define the optional archive entry that carries the table.
+  - Done when: `TraversalMap` takes its rules from the table, with a test for each class.
+  - After P2-3. Changes output. Review [4.3], [10.2]. Decisions 6, 8 and 11.
+- [ ] **P3-2 A `repack` command.** It adds or replaces one entry in an existing archive and copies every
+  other entry byte for byte. Start the command-line tool of P7-1 with it.
+  - Done when: a test repacks an archive and finds every untouched entry identical.
+  - After P1-16. Review [8], [10.2]. Decision 9.
+- [ ] **P3-3 Repackage Elderglen with the traversal table.** Start from the archive the game pins today, the
+  one with the landmark pads. Add the table and change nothing else.
+  - Done when: every existing entry is identical, and the new file's SHA-256 is noted here.
+  - After P3-1 and P3-2. Review [6.5], [10.2]. Decision 9.
+- [ ] **P3-4 Crossing spacing in the quality report.** Bank distance to the nearest bridge, ford or stream.
+  - Done when: the report reproduces Elderglen's figures under the decided rule: median 15 units, 90th
+    percentile 65, longest 146, and 28% of river tiles on a stretch with no crossing.
+  - After P3-1. Review [10.1], [10.2].
+- [ ] **P3-5 Game: walk-only blocking.** Add a bullet-blocking bit separate from `Obstacle`, so a tile can
+  stop walking without stopping bullets or sight and without being drawn as a wall. Tile flags have four free
+  bits and wire enums are append-only, so this is additive. Put the walking test in `TileCollision`, which
+  serves player movement, enemy movement, spawn placement, the clear-landing test and parcel preparation.
+  - Done when: tests show a walk-only tile stops a player and an enemy, lets shots and sight through, and is
+    not drawn as a wall.
+  - Review [5.6] stage 2, [10.2]. Decisions 6 and 9. Update `PROTOCOL.md` if the wire format changes.
+- [ ] **P3-6 Game: read the traversal table.** Deep water gets walk-only blocking from the table in the
+  archive. A world without a table keeps today's rules, so fixtures and captures made against the archive
+  pinned today stay valid.
+  - Done when: the repackaged Elderglen blocks at rivers and lakes, and the archive pinned today behaves as
+    before.
+  - After P3-3 and P3-5. Review [6.5], [10.2]. Update `GameData/README.md`.
+- [ ] **P3-7 Game: enemies and deep water.** Enemies follow the same water rule as players. An encounter
+  marked `AllowWater` spawns only in shallows, reef and streams.
+  - Done when: tests cover an enemy at a river bank and an `AllowWater` spawn.
+  - After P3-5. Review [10.2], [10.3].
+- [ ] **P3-8 Game: saved positions.** Choose and build the rule for a player whose saved position is in deep
+  water or belongs to the old archive. `ServerWorld.PrepareResourceAdmissionAsync` admits a player only if
+  the saved position matches the map fingerprint and is clear of collision.
+  - Done when: tests admit both kinds of player at a valid position.
+  - After P3-5. Review [10.2].
+- [ ] **P3-9 Game: pin the repackaged Elderglen.** Put the new hash in
+  `GameData/Worlds/elderglen-expanse.json`, as was done for the landmark pads. Parcels are prepared again
+  under the new hash. The 34,332 land tiles that touch blocking water stop counting as usable ground, so a
+  parcel site or anchor can move.
+  - Done when: the server starts on the new archive, and a comparison of parcel assignments and anchors is
+    noted here.
+  - After P3-6, P3-7 and P3-8. Review [10.1], [10.2]. Decision 9.
+- [ ] **P3-10 Game: playtest the crossings.** Elderglen has 33 bridges and 65 wadeable stream reaches. Judge
+  whether rivers and lakes shape movement well, and measure how much longer journeys become; the review did
+  not. Too few crossings means a ford or a bridge, which is a terrain change and one more pinned archive.
+  - Done when: the verdict is noted here, with any follow-up as new tasks.
+  - After P3-9. Review [9.2] step 3, [10.3], [11.2].
+
+### Sight limits
+
+- [ ] **P3-11 Game: confirm the radius in play.** The review read the code and did not run the game. On
+  Elderglen, terrain and enemies should appear only within 10 units, inside a view 42 units deep.
+  - Done when: what happens is noted here. If Elderglen looks right, find what compensates before P3-12.
+  - Review [3.4], [11.2].
+- [ ] **P3-12 Game: reveal and disclosure in world units.** Define both as 40 world units, converted per map
+  and capped at 20 tiles, in `GameplayViewRules`, `ServerWorld.EnemyDisclosureDistance`, `PlayerFogState` and
+  the `server.tileDiscoveryRadiusTiles` setting. Nothing changes on a map that exists today: a 2-unit map
+  keeps 40 units and Elderglen keeps 10.
+  - Done when: tests give 20 tiles at tile sizes 0.5, 1 and 2, and 10 tiles at 4.
+  - After P3-11. Review [10.2]. Decisions 4 and 5. Update the backend README, which says "20 map tiles".
+- [ ] **P3-13 Game: the other tile-counted sizes.** The actor interest radius (96 tiles by default), the
+  parcel size (`TargetPlotArea`) and the spawn director's `CellSizeTiles` are counted in tiles too. Express
+  them in world units and convert per map. That would change Elderglen's parcels and spawn cells, so choose
+  for each whether Elderglen keeps today's value.
+  - Done when: each is defined in world units, with a test at tile sizes 0.5 and 2.
+  - After P3-12. Review [3.4], [3.6] item 4.
+
+### Schema version 2
+
+- [ ] **P3-14 Catalogues in the manifest.** Biomes, obstacle archetypes and region themes, each as a stable
+  string id plus a numeric index for that archive. Readers map by id. The biome table moves into the
+  catalogue to get its ids. Today the archive stores the C# enum ordinal and the game adds one, so inserting
+  or appending a biome breaks the mapping.
+  - Done when: a test reorders the biome enum and an archive still reads correctly by id.
+  - After P2-3. Review [6.4], [6.5], [7.2]. Decision 8.
+- [ ] **P3-15 Catalogue snapshot in the archive.** Archetype ids, footprints, classes and tags, plus the
+  traversal table, so the game never depends on generator code or enum order.
+  - Done when: an archive can be interpreted with no catalogue files present.
+  - After P3-1 and P3-14. Review [5.6], [6.5]. Decision 8.
+- [ ] **P3-16 Named planar layers.** Layers as named planes with a declared type, resolution and encoding, so
+  layers can differ in resolution and optional ones can be skipped. Store each value as the difference from
+  its left neighbour. Slope and shore distance can be recomputed from elevation and need not be stored.
+  - Done when: an Elderglen-sized archive is about 7.7 MB or less, down from 20.0 MB, with every field
+    recoverable.
+  - Review [6.3], [6.5].
+- [ ] **P3-17 Options written field by field.** Every field is required. Today options are a serialized C#
+  record, and a property missing from an old manifest takes the current default on read.
+  - Done when: a version 2 manifest with a missing option fails to read.
+  - Review [6.4], [6.5].
+- [ ] **P3-18 Version 2 writer and reader, with version 1 kept.** Version 2 keeps the guarantees of phase 1:
+  deterministic bytes, a content hash verified on read, the fingerprint format recorded. The version 1 reader
+  stays for as long as a version 1 archive is pinned. An archive is the source of truth: the game never
+  regenerates a pinned world from a seed.
+  - Done when: one reader loads the pinned Elderglen archive and a version 2 archive.
+  - After P3-14 to P3-17. Review [6.5].
+- [ ] **P3-19 Shared library.** A small `netstandard2.1` library that holds the reader, the data model and
+  the enums, for the generator, the game server and Unity.
+  - Done when: the generator uses it and its tests pass.
+  - After P3-18. Review [6.5].
+- [ ] **P3-20 Game: adopt the shared library and schema version 2.** Replace the game's own manifest and
+  gameplay DTOs, biome table and danger bands. Map biomes by id instead of ordinal plus one. The 11-byte
+  record is hard-coded in the game's reader and validator; keep that path for version 1.
+  - Done when: the game loads Elderglen through the version 1 path and a version 2 archive through the new
+    one.
+  - After P3-19. Review [6.4], [6.5]. Update `GameData/README.md`.
+
+### Objects and art
+
+- [ ] **P3-21 Object records.** A sparse optional entry indexed by chunk: stable id, archetype index,
+  position, rotation, variant.
+  - Done when: records round-trip and agree with the collision plane.
+  - After P2-12 and P3-15. Review [5.6].
+- [ ] **P3-22 Game: art per archetype.** Send object records for discovered chunks and map archetype id to a
+  prop on the client, with a generic boulder for unknown ids. An unknown id must still block.
+  - Done when: a known archetype shows its prop, an unknown one shows the boulder, and both block.
+  - After P2-14 and P3-21. Review [5.6] stage 3. Update `PROTOCOL.md`.
+- [ ] **P3-23 Both: catalogue and art for the other biome groups.** [5.5] has a starting list for each.
+  Solid archetypes work before their art exists, as raised blocks. Low, concealment and hazard archetypes
+  wait for phase 6.
+  - [ ] Grassland, savanna, shrubland
+  - [ ] Marsh, stream, shallow water
+  - [ ] Desert, badlands
+  - [ ] Tundra, alpine meadow, rocky mountain
+  - [ ] Snow peak, glacier
+  - [ ] Ash waste, volcanic, blightlands
+  - Done when: each ticked group has archetypes, scatter rules and client art, and its worlds pass P2-8.
+  - After P2-15 and P3-22. Changes output. Review [5.5].
+
+## Track R: World registry
+
+The game's world registry, which staged releases and land ownership use, cannot take a generated world today.
+Every task here is in the game repository. The track can run beside phases 1 to 3, and phase 4 cannot finish
+without it.
+
+- [ ] **R-1 Game: raise the registry reader's limits.** `WorldMapValidation.Read` stops at 262,144 tiles and
+  32 MiB expanded. Raise it to what the fixed-outworld reader already allows: 2048 x 2048 tiles and 128 MiB.
+  - Done when: the registry reader accepts a generated 2048 x 2048 world at 2 units per tile.
+  - Review [10.1], [10.2]. Decision 13.
+- [ ] **R-2 Game: allow geometry version 3 in an epoch.** The registry's parcel rule (`RequireGeometry`,
+  geometry version 1) needs every plot to be one connected piece, and it rejected all ten generated
+  continents tried because rivers and inlets split the plots. The fixed-outworld preparation
+  (`FixedOutworldGeometry.Build`, version 3) accepted every one. Today an epoch must name version 1.
+  - Done when: an epoch that names version 3 validates for ten 512 x 512 continents and one 2048 x 2048
+    world, all at 2 units per tile.
+  - Review [10.1], [10.2]. Decision 13.
+- [ ] **R-3 Decide the parcel size.** On the decided world, a target of 977 tiles (Elderglen's parcel size in
+  world units) gives about 2,090 parcels some 62 units across. The registry's default of 1125 tiles gives
+  1,861. Its maximum of 4096 tiles gives 530, some 128 units across. Elderglen has 155. This is a question
+  about the land economy more than about the map.
+  - Done when: the target area is noted here.
+  - Review [10.1], [10.3].
+- [ ] **R-4 Game: plot limits for 2-unit tiles.** Parcel preparation refuses more than 2,048 plots, and more
+  than 150,000,000 plot-to-tile comparisons, which is 35 plots on a 2048 x 2048 map. An epoch's target plot
+  area must be 64 to 4,096 tiles.
+  - Done when: the limits admit the size from R-3 on a 2048 x 2048 map.
+  - After R-2 and R-3. Review [10.1], [10.2].
+- [ ] **R-5 Game: store parcel geometry as an artifact.** The registry stores geometry as JSON with one
+  number per tile, and rebuilds it whenever a map is validated or a server loads it. Preparing about 2,000
+  parcels took over two minutes. Store and verify a compact artifact, as the fixed-outworld path does.
+  - Done when: a server starts on a 2048 x 2048 registry world without preparing its parcels again.
+  - After R-2. Review [10.1], [10.2].
+- [ ] **R-6 Decide the companion world.** The registry cannot be switched on with fewer than two enabled
+  worlds, and a host needs two to four available worlds in each context. The companion can be a second
+  generated world or one that exists already. Elderglen's continent at the new scale and a new seed would
+  make a pair.
+  - Done when: the choice is noted here.
+  - Review [10.1], [10.3].
+- [ ] **R-7 Game: check memory with the registry's worlds loaded.** A world of this size holds 192 MiB of
+  tiles at 47.9 bytes per tile, and the registry wants two to four worlds per context.
+  - Done when: server memory with the planned worlds loaded is noted here, and any reduction needed is a new
+    task.
+  - After R-1. Review [3.3], [10.2].
+- [ ] **R-8 Game: rehearse a publication.** Publish a generated 2048 x 2048 world through the backend's
+  registry on the dev stack and load it on a server. The review called the readers and the parcel preparation
+  as library code. It ran no server, no backend and no publication.
+  - Done when: a server hosts the published world and a client enters it.
+  - After R-1, R-4 and R-5. Review [11.2].
+
+## Phase 4: The 4096-unit outworld
+
+The world that decisions 1, 2, 10, 12 and 13 describe. Phase 5 changes generated terrain, so a world exported
+here gets those features only as a new pinned archive or a new registry epoch.
+
+- [ ] **P4-1 Raise the region limit.** The profile allows at most 64 regions. The decided density needs
+  about 100.
+  - Done when: a world with 100 regions generates and validates.
+  - Review [3.7], [10.1]. Decision 10.
+- [ ] **P4-2 Content budgets as densities.** `RegionCount`, `SitesPerRegion`, the three landmarks and the
+  four to eight landings are counts, so content does not grow with the world: 26 to 28 sites and 12 regions
+  at every size. Express them per unit of area or per region size, with an average of about one site per
+  10 screens. A screen is 74.7 x 42 units.
+  - Done when: a 4096-unit world has about 215 sites in about 100 regions.
+  - After P4-1. Changes output. Review [3.7], [10.1]. Decision 10.
+- [ ] **P4-3 A density weight per region.** Busy regions are as dense as Elderglen, at one site per
+  5 screens, with quiet wilderness between them. The weights are tuning, set when candidate worlds are
+  compared.
+  - Done when: site density differs between regions by a recorded weight, and the world average holds.
+  - After P4-2. Changes output. Review [10.2], [10.3]. Decision 10.
+- [ ] **P4-4 Stable site and landmark ids.** Ids are positional today, `(region - 1) * 6 + slot + 1`. They
+  must be stable before the game stores anything against them.
+  - Done when: adding or removing one site leaves every other id unchanged.
+  - Review [7.3].
+- [ ] **P4-5 Recipe files.** One file holds everything that defines a world: options, profile, layout
+  archetype, catalogue versions, override layer. It is the unit to review, version and regenerate from.
+  - Done when: a world generated from a recipe file equals the same world generated from code, and
+    Elderglen's recipe exists as a file.
+  - After P1-4. Review [8].
+- [ ] **P4-6 Curator.** Generate many seeds for a recipe, score each on measurable properties (biome
+  coverage, route length, chokepoint count, cover density by tier, landing balance, crossing spacing) and
+  write a contact sheet of thumbnails with scores. It must be able to choose more than one world, because the
+  registry needs two.
+  - Done when: a sweep writes a ranked contact sheet, with Elderglen's recipe scored among the candidates.
+  - After P3-4 and P4-5. Review [8], [10.2]. Decisions 12 and 13.
+- [ ] **P4-7 Check acceptance at the decided scale.** Repeat the first table in [10.1]: continents from seeds
+  0 to 19 at 1024, 2048 and 4096 units, all at 2 units per tile. Try islands and archipelagos too; all four
+  tried at 4096 units were rejected.
+  - Done when: 4096 units is accepted as often as the smaller sizes, which are 20 of 20 today, and the island
+    and archipelago results are noted here.
+  - After P1-13 and P4-3. Review [10.1], [11.2].
+- [ ] **P4-8 Epoch draft export.** Export with each world the landings and the boss sites that meet the
+  registry's placement rule: 1 to 32 landings on safe ground, and 1 to 16 required bosses on ground of high
+  danger or above with clear tiles around them. An operator then starts from the generator's records.
+  - Done when: the draft for a generated world passes the registry's landing and boss placement checks in the
+    game.
+  - After P4-4. Review [10.1], [10.2]. Decision 13.
+- [ ] **P4-9 Choose and export the worlds.** Compare the candidates, Elderglen's continent among them. Export
+  the chosen outworld, and a companion if R-6 calls for a generated one, at 4096 units and 2 units per tile,
+  with obstacles, the traversal table and an epoch draft.
+  - Done when: each chosen world has a recipe file, an archive and a hash noted here.
+  - After phases 1 to 3, R-6, P4-6, P4-7 and P4-8. Review [9.2] step 4. Decisions 1, 2 and 12.
+- [ ] **P4-10 Game: outworld detection.** The client enables outworld ground materials only when the map is
+  exactly 2048 x 2048 tiles with a tile of 0.5 (`TileWorldRenderer.OnMapInfoReceived`). Make it hold for an
+  outworld of any size and tile.
+  - Done when: a 2048 x 2048 map at 2 units per tile gets the outworld ground materials, and Elderglen still
+    does.
+  - Review [3.4], [10.2].
+- [ ] **P4-11 Game: run the new world as a fixed outworld.** Add a fixed-outworld manifest for local testing,
+  with the parcel area from R-3.
+  - Done when: the server starts on it with `--fixed-outworld` and `--local-prototype`.
+  - After P4-9, P4-10 and R-3. Review [10.2].
+- [ ] **P4-12 Game: playtest it.** Look at tile scale on screen (30 to 37 by 21 tiles), cover, crossings,
+  site density and travel time: 3.9 to 9.8 minutes from a landing to the endgame at 10 to 4 units per second.
+  If 2-unit cover and coastlines are too coarse, 1-unit tiles are the fallback.
+  - Done when: the verdict is noted here, with any follow-up as new tasks.
+  - After P4-11. Review [3.6] item 3, [3.7].
+- [ ] **P4-13 Game: release through the registry.** Publish the world and its companion with epoch terms:
+  landings, required bosses, spawn and castle profiles.
+  - Done when: both worlds are enabled in the registry and land can be owned on the new one.
+  - After P4-12 and R-8. Review [10.2]. Decision 13.
+
+## Phase 5: Structure
+
+Structure at the scale a fight happens at. Today a seed changes the outline of a world and not its layout.
+
+- [ ] **P5-1 Cliffs and terraces.** In highland and badland biomes, quantize elevation into steps and mark
+  the step edges as blocking where slope per world unit exceeds a threshold. Slope is computed and stored
+  today and never consulted, so mountains and snow peaks are open ground.
+  - Done when: a generated mountain range has blocking edges in the atlas traversal view.
+  - After P3-1. Changes output. Review [4.3] change 2.
+- [ ] **P5-2 Guaranteed passes.** Open passes through cliff lines with the trial-and-rollback pattern the
+  bridge planner already uses.
+  - Done when: with cliffs on, nothing playable is cut off and the quality sweep accepts as many worlds as
+    before.
+  - After P5-1. Changes output. Review [4.3] change 2.
+- [ ] **P5-3 Danger sources.** `BuildDanger` is centre proximity raised to a power, plus noise and altitude.
+  Replace the centre with a small set of danger sources: points or polylines with falloff. One source at the
+  centre is today's radial layout.
+  - Done when: a world with two sources generates with two high-danger areas.
+  - Changes output. Review [4.4].
+- [ ] **P5-4 Roads without a single centre.** `DestinationScore` and `RoadNetworkPlanner.Polar` both assume
+  one centre. Connect landings to the nearest source through junctions.
+  - Done when: a two-source world passes route and clearance validation.
+  - After P5-3. Changes output. Review [4.4].
+- [ ] **P5-5 Layout archetypes.** One at a time, each selectable in a recipe:
+  - [ ] Twin peaks
+  - [ ] Spine range with passes (needs P5-2)
+  - [ ] Caldera with an island endgame
+  - [ ] Island chain with one tier per island
+  - [ ] Frontier with a one-sided gradient
+  - Done when: each ticked archetype passes the quality sweep.
+  - After P5-4. Changes output. Review [4.4].
+- [ ] **P5-6 Region themes as data.** Themes are four hard-coded values chosen by majority vote, and
+  Elderglen shows three of them. Move them to the catalogue, allow more than four, and give regions names and
+  modifiers. With about 100 regions, four themes would repeat about 25 times each.
+  - Done when: themes load from the catalogue and a world uses more than four.
+  - After P2-3. Changes output. Review [4.5], [7.2].
+- [ ] **P5-7 Regions that follow the land.** `RegionPlanner` picks farthest-point seeds and grows them by
+  breadth-first search, so borders ignore rivers, ridges, biomes and danger. Grow with a cost that makes
+  rivers, cliffs and biome changes expensive. Seed regions per danger band, so a region means a difficulty.
+  - Done when: a measured share of border length lies on rivers, cliffs or biome changes, and regions' mean
+    danger spans the bands. Today eleven of Elderglen's twelve regions sit between 0.17 and 0.37.
+  - After P5-1. Changes output. Review [4.5].
+- [ ] **P5-8 Site and landmark templates as data.** Twelve site recipes and three landmark patterns are
+  `switch` statements that paint floor tiles (`WorldSite.cs`, `SiteTemplate.cs`, `LandmarkTemplate.cs`). Make
+  them tile templates in the catalogue, with obstacle cells, entrances and spawn sockets, rotated and
+  mirrored on placement. Move encounter families to data too.
+  - Done when: today's recipes come from files, and one template has walls.
+  - After P2-10. Changes output. Review [4.6], [7.2].
+- [ ] **P5-9 Arena cover templates.** A court with an authored cover pattern (ring of pillars, cross walls,
+  offset blocks) that the encounter's bullet patterns are designed against, with spawn sockets in place of
+  the fixed three-by-three lattice. Arena cover comes from templates, not from scatter.
+  - Done when: an encounter site is built from an arena template and passes P2-8.
+  - After P5-8. Changes output. Review [4.6], [5.3].
+- [ ] **P5-10 Game: a consumer for sites and encounters.** The game reads none of the generator's sites,
+  encounters or regions. It builds its own spawn cells, and its landmark and site stamping is commented out.
+  Cover reaches the game through the collision plane; spawn sockets and arena encounters need a deliberate
+  hand-off.
+  - Done when: the hand-off is designed and its tasks are added here.
+  - After P5-9. Review [2], [4.6].
+
+## Phase 6: Scale and semantics
+
+Cheaper generation for large worlds, and tiles that do more than block or slow.
+
+- [ ] **P6-1 Coarse simulation grid.** Run climate, hydrology and layout on a fixed physical grid of 4 to
+  8 units per cell, and derive gameplay tiles from it. A 4096-unit world is then 512 to 1024 cells a side for
+  the expensive passes, whatever the tile size.
+  - Done when: the time of those passes depends on world size and not on tile size.
+  - Changes output. Review [3.5], [7.4].
+- [ ] **P6-2 Both: low obstacles.** Stumps, logs, fences, pits and rubble block walking and let bullets and
+  sight through. The generator sets only the walking bit in the collision plane, and the game maps it to the
+  walk-only blocking of P3-5.
+  - Done when: a low archetype stops a player in the game and lets shots pass.
+  - After P3-5 and P3-22. Changes output. Review [5.2], [5.6] stage 2.
+- [ ] **P6-3 Both: concealment.** Tall grass, canopy and mist block sight only. The client draws a
+  vision-only tile as a wall today; stop that.
+  - Done when: a concealment tile hides what is behind it and can be walked and shot through.
+  - After P3-22. Changes output. Review [5.2], [5.6] stage 4.
+- [ ] **P6-4 Game: a tile-effect model.** Every walkable tile differs only by speed today. Choose a model
+  that can carry lava that damages, ice that slides, mud that slows and vents that erupt on a timer.
+  - Done when: one hazard works in play.
+  - Review [4.8], [5.6] stage 5.
+- [ ] **P6-5 Hazard archetypes.** Hazards as a collision class in the catalogue, placed by scatter rules and
+  written to the archive.
+  - Done when: a generated hazard patch has its effect in the game.
+  - After P6-4. Changes output. Review [4.8], [5.2].
+
+## Phase 7: Tooling
+
+World management. `repack` (P3-2), recipe files (P4-5) and the curator (P4-6) are above, because earlier
+phases need them.
+
+- [ ] **P7-1 Command-line tool.** Add `generate`, `export`, `validate`, `inspect`, `render` and `sweep`
+  beside `repack`, in a project of its own. The benchmark project is also the export tool today.
+  - Done when: `--export` is gone from the benchmark and the tool does what it did.
+  - After P3-2. Review [7.6], [8].
+- [ ] **P7-2 Game: stop finding the generator by absolute path.** `WorldLoader` searches
+  `C:\Users\spagu\dev\DevRPG\procedural-game-world\artifacts` and shells out to `dotnet run` on the benchmark
+  project to export a seed.
+  - Done when: the game holds no absolute path to this repository and does not call the benchmark.
+  - After P7-1. Review [6.4], [8].
+- [ ] **P7-3 World diff.** Compare two archives tile by tile and record by record, and render a heat map. The
+  game pins every world by hash, so any change means a new archive; this shows what the new one changes.
+  - Done when: `diff` between Elderglen's pinned archive and the repackaged one of P3-3 reports one added
+    entry and no tile change.
+  - After P7-1. Review [8].
+- [ ] **P7-4 Override layer.** A small authored file applied by its own pass: place or remove an obstacle,
+  pin a site, paint a biome patch, mark a no-build zone. It is validated like generated content.
+  - Done when: an override that cuts off land is rejected by P2-8.
+  - After P2-8 and P4-5. Review [8].
+- [ ] **P7-5 Both: landmark pads as overrides.** The pads are a zip entry added by hand, and the game
+  repository stores the 20 MB world twice because the second copy adds that 166-byte entry. Make the pads
+  ordinary authored placements, kept in an override file beside one base archive.
+  - Done when: the game repository holds one copy of each world.
+  - After P7-4. Review [5.6], [6.3].
+- [ ] **P7-6 World index.** An index of built worlds with recipe, fingerprint, content hash, quality report
+  and thumbnail.
+  - Done when: exporting a world adds or updates its entry.
+  - After P4-5. Review [8].
+- [ ] **P7-7 Atlas tools.**
+  - [ ] The game's camera rectangle and player body drawn at the cursor, at true scale
+  - [ ] Recipe import and export (needs P4-5)
+  - [ ] A shareable link that encodes the options
+  - [ ] Two worlds side by side
+  - Done when: each ticked tool works in the published atlas.
+  - Review [3.6] item 7, [8].
+- [ ] **P7-8 World phases.** One recipe plus a phase number gives variants of the same world: seasons, or the
+  blight spreading outward one phase at a time. Each phase is its own pinned archive, which matches the
+  registry's one frozen map per epoch.
+  - Done when: two phases of one recipe share their landmass and differ only where the phase says.
+  - After P2-1 and P4-5. Review [8].
+
+## Backlog
+
+In the review, outside its suggested order. An item gets a "Done when" line when it is scheduled.
+
+- [ ] **B-1 Road cost and smoothing.** `RoutePlanner` is eight-direction A* whose cost is step length, danger
+  and a river penalty, so roads are long straight runs at multiples of 45 degrees. Add slope and biome cost,
+  and smooth the result. Changes output. Review [4.7].
+- [ ] **B-2 Road hierarchy.** Causeway, track and hidden path, instead of one width and surface for every
+  road. Changes output. Review [4.7].
+- [ ] **B-3 Fords and waterfalls.** Let streams form fords, so not every crossing is a stone bridge. Add
+  waterfalls where a river crosses a cliff step. After P5-1. Changes output. Review [4.7].
+- [ ] **B-4 Biome provinces and enclaves.** Give each region a climate offset so neighbours contrast, and
+  allow enclaves: an oasis in desert, a glade in forest, hot springs in tundra. Changes output. Review [4.2]
+  fix 3.
+- [ ] **B-5 Signature biomes.** Salt flats, crystal fields, petrified forest and mushroom groves, each with
+  its own obstacles and hazards. After P3-14. Changes output. Review [4.2] fix 4.
+- [ ] **B-6 Names.** For regions, rivers and peaks. Review [9.1].
+- [ ] **B-7 Dungeon and cave mode.** Rooms and corridors, or cellular caves, built with the same traversal,
+  obstacle, encounter and archive code. The game server can call it in-process for fresh instances. After
+  P2-1. Review [8].
+- [ ] **B-8 Both: parcels from the generator.** Export land parcels that follow roads, rivers and region
+  borders; they are connected by construction. This follows R-2 and needs a registry that accepts supplied
+  parcels. Review [8], [10.2]. Decision 13.
+- [ ] **B-9 Instrument gameplay construction.** It takes 4.5 s of the 8.9 s at 2048 x 2048 and was not
+  profiled. One route search costs 194 ms, and the road planner issues dozens. Review [7.4].
+- [ ] **B-10 Cost fields for roads.** Compute one cost field outward from the core and one from each
+  junction, and read every approach off those, instead of one search per candidate. Or plan roads on a
+  coarser navigation grid and refine the chosen corridor. After B-9. Review [7.4].
+- [ ] **B-11 Bucket queue in the watershed pass.** Replace the general priority queue with a bucket queue
+  over quantized elevation. Hydrology takes 2.4 s at 2048 x 2048. Review [7.4].
+- [ ] **B-12 Seed streams by name.** Fields use `Seed + 11`, `Seed + 12` and so on, so world 1338's first
+  warp field is world 1337's second, and the quality corpus's consecutive seeds are not independent. Derive
+  each stream by hashing the seed with the stream's name. It arrives as a new stream version with the offset
+  scheme still selectable, or Elderglen's continent is lost. After P1-3. Changes output. Review [7.3].
+- [ ] **B-13 Wind direction as an option.** It is fixed west to east and scanned row by row. Changes output.
+  Review [7.3].
+- [ ] **B-14 Both: presentation layer.** Only if finer visual boundaries than the gameplay tile are wanted: a
+  surface-id layer at four samples per gameplay tile, fed to the client's blend baker, while collision,
+  streaming and memory stay at gameplay resolution. After P3-16. Review [3.6] item 5.
+- [ ] **B-15 Runtime archive profile.** An export that holds only what the server reads: about 1.1 MB for an
+  Elderglen-sized world. After P3-16. Review [6.3].
+- [ ] **B-16 Wider determinism checks.** Linux is covered by P1-19. ARM64 and more seeds are untested. Review
+  [11.2].
+
+## Open decisions and assumptions
+
+Two decisions wait until the work reaches them. Both are tasks above: the parcel size on the next outworld
+(R-3) and its companion in the registry (R-6).
+
+The review assumes the following unless you say otherwise ([10.3]):
+
+- Registry parcels come first from the game's fixed-outworld preparation (R-2). Parcels from the generator
+  follow (B-8).
+- Enemies follow the same water rule as players, and an encounter marked `AllowWater` spawns only in
+  shallows, reef and streams (P3-7).
+- Sites and landings are not placed on glacier. Roads may cross a frozen river (P3-1).
+- The density weight of each region is tuning, set when candidate worlds are compared (P4-3).
+- If the Elderglen playtest shows too few crossings, adding a ford or a bridge is a terrain change and one
+  more pinned archive (P3-10).
+
+[2]: world-generator-review.md#2-what-the-game-uses-today
+[3.2]: world-generator-review.md#32-how-05-probably-happened
+[3.3]: world-generator-review.md#33-what-the-tile-size-costs
+[3.4]: world-generator-review.md#34-consequences-in-the-game
+[3.5]: world-generator-review.md#35-industry-norms
+[3.6]: world-generator-review.md#36-recommendation
+[3.7]: world-generator-review.md#37-world-size
+[4.1]: world-generator-review.md#41-the-recipe-is-not-resolution-independent
+[4.2]: world-generator-review.md#42-biome-variety-is-narrower-than-the-catalogue
+[4.3]: world-generator-review.md#43-terrain-never-blocks-movement
+[4.4]: world-generator-review.md#44-every-world-has-the-same-layout
+[4.5]: world-generator-review.md#45-regions-ignore-the-landscape
+[4.6]: world-generator-review.md#46-points-of-interest-are-paving
+[4.7]: world-generator-review.md#47-roads-and-rivers
+[4.8]: world-generator-review.md#48-no-hazards
+[5.2]: world-generator-review.md#52-model
+[5.3]: world-generator-review.md#53-placement
+[5.4]: world-generator-review.md#54-prototype-result
+[5.5]: world-generator-review.md#55-a-starting-catalogue
+[5.6]: world-generator-review.md#56-output-and-hand-off-to-the-game
+[6.1]: world-generator-review.md#61-determinism
+[6.2]: world-generator-review.md#62-the-reference-reader-accepts-damaged-archives
+[6.3]: world-generator-review.md#63-size
+[6.4]: world-generator-review.md#64-where-the-contract-is-fragile
+[6.5]: world-generator-review.md#65-proposed-schema-version-2
+[7.1]: world-generator-review.md#71-a-pass-pipeline
+[7.2]: world-generator-review.md#72-content-as-data
+[7.3]: world-generator-review.md#73-smaller-items
+[7.4]: world-generator-review.md#74-performance
+[7.5]: world-generator-review.md#75-tests-and-ci
+[7.6]: world-generator-review.md#76-housekeeping
+[8]: world-generator-review.md#8-world-management-features
+[9.1]: world-generator-review.md#91-generation-features-by-value-for-the-game
+[9.2]: world-generator-review.md#92-suggested-order
+[10]: world-generator-review.md#10-decisions
+[10.1]: world-generator-review.md#101-what-the-checks-found
+[10.2]: world-generator-review.md#102-work-each-decision-requires
+[10.3]: world-generator-review.md#103-still-open
+[11.1]: world-generator-review.md#111-what-was-measured-and-how
+[11.2]: world-generator-review.md#112-what-i-did-not-do
