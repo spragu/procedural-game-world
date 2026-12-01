@@ -170,11 +170,12 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: the default profile is built from the file.
   - After P1-6. Changes output. Review [3.7].
   - The shared source is `catalogue/gameplay-scale.json`. Gameplay layout v7 uses a 0.35-unit body radius and estimates travel at the 7-unit/s midpoint.
-- [ ] **P1-8 Game: agree with the scale file.** The same values live in `ProjectileRules`, `ActorRules`,
+- [x] **P1-8 Game: agree with the scale file.** Game `ef2a2873` The same values live in `ProjectileRules`, `ActorRules`,
   `GameplayViewRules` and `SPAWN_DIRECTOR.md`. Make the game the file's second reader, or add a check that
   fails when the two disagree.
   - Done when: changing a value on one side only fails a check.
   - After P1-7. Review [3.7].
+  - The matching file passed. Changing only the generator player radius or only the game acquire range produced the expected failure.
 
 ### Resolution independence
 
@@ -265,6 +266,16 @@ older archives keep verifying and Elderglen's continent stays repeatable.
 - [ ] **P1-21 Make the quality sweep a gate.** It reports and always exits successfully. Give it thresholds.
   - Done when: `--quality` exits with an error when a threshold is missed, and CI runs it.
   - Review [7.5].
+
+- [ ] **P1-22 Game: fix the standard Unity solution build.** The installed editor references both the
+  System.Memory shim and netstandard 2.1. The existing `Span<int>` use in `TileWorldRenderer` fails with
+  CS0433. Aliasing the shim in a temporary MSBuild target made the Unity project compile.
+  - Done when: the documented solution build succeeds without a local reference override.
+
+- [ ] **P1-23 Game: restore a passing backend validation baseline.** The default backend suite reported
+  release cache coalescing, staged release measurement and loot pacing failures during P1-8. State tests
+  also require the disposable provider fixture from `.github/scripts/validate.ps1`.
+  - Done when: the backend default and provider lanes both pass using the documented test setup.
 
 ## Phase 2: Obstacles, first version
 
