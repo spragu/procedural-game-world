@@ -6,6 +6,18 @@ namespace ProceduralWorld.Core.World.Gameplay.Obstacles;
 
 internal static class CatalogueYaml
 {
+    internal static IEnumerable<T> ReadEmbedded<T>(string group, Func<Stream, string, T> parse)
+    {
+        string prefix = $"ProceduralWorld.Core.Catalogue.{group}.";
+        var assembly = typeof(CatalogueYaml).Assembly;
+        foreach (string resource in assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+        {
+            using var stream = assembly.GetManifestResourceStream(resource)
+                ?? throw new InvalidOperationException($"Missing catalogue resource '{resource}'.");
+            yield return parse(stream, resource[prefix.Length..]);
+        }
+    }
+
     internal static YamlNode Read(Stream source, string fileName)
     {
         using var reader = new StreamReader(source, leaveOpen: true);
@@ -54,6 +66,12 @@ internal static class CatalogueYaml
     internal static bool IsStableId(string id) => id.Length is > 0 and <= 64 && char.IsAsciiLetterLower(id[0]) &&
         id[^1] != '-' && !id.Contains("--", StringComparison.Ordinal) &&
         id.All(value => char.IsAsciiLetterLower(value) || char.IsAsciiDigit(value) || value == '-');
+
+    internal static string IdFromFile(string fileName)
+    {
+        string id = Path.GetFileNameWithoutExtension(fileName);
+        return IsStableId(id) ? id : throw Invalid(fileName, "The file name must be a lower-case catalogue id.");
+    }
 
     internal static InvalidDataException Invalid(string fileName, string message, Exception? inner = null) =>
         new($"Invalid catalogue file '{fileName}'. {message}", inner);

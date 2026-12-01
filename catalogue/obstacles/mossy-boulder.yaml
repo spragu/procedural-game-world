@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 0.9 }
+collision: solid
+height: low
+tags: [rock, forest]
+variants: 3
+rotation: quarter-turns

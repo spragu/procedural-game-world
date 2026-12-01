@@ -7,8 +7,9 @@ namespace ProceduralWorld.Core.World.Gameplay.Obstacles;
 
 internal static class ObstacleCatalogue
 {
-    private const string ResourcePrefix = "ProceduralWorld.Core.Catalogue.Obstacles.";
-    private static readonly Lazy<IReadOnlyDictionary<string, ObstacleArchetype>> Embedded = new(LoadEmbedded);
+    private static readonly Lazy<IReadOnlyDictionary<string, ObstacleArchetype>> Embedded = new(() =>
+        new ReadOnlyDictionary<string, ObstacleArchetype>(ReadEmbedded("Obstacles", Parse)
+            .ToDictionary(archetype => archetype.Id, StringComparer.Ordinal)));
 
     internal static IReadOnlyDictionary<string, ObstacleArchetype> BuiltIn => Embedded.Value;
 
@@ -18,25 +19,10 @@ internal static class ObstacleCatalogue
         return Parse(stream, Path.GetFileName(path));
     }
 
-    private static ReadOnlyDictionary<string, ObstacleArchetype> LoadEmbedded()
-    {
-        var assembly = typeof(ObstacleCatalogue).Assembly;
-        var result = new Dictionary<string, ObstacleArchetype>(StringComparer.Ordinal);
-        foreach (string resource in assembly.GetManifestResourceNames().Where(name => name.StartsWith(ResourcePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal))
-        {
-            using var stream = assembly.GetManifestResourceStream(resource)
-                ?? throw new InvalidOperationException($"Missing obstacle catalogue resource '{resource}'.");
-            var archetype = Parse(stream, resource[ResourcePrefix.Length..]);
-            result.Add(archetype.Id, archetype);
-        }
-        return new ReadOnlyDictionary<string, ObstacleArchetype>(result);
-    }
-
     private static ObstacleArchetype Parse(Stream stream, string fileName)
     {
         var values = Mapping(Read(stream, fileName), fileName, "footprint", "collision", "height", "tags", "variants", "rotation");
-        string id = Path.GetFileNameWithoutExtension(fileName);
-        if (!IsStableId(id)) throw Invalid(fileName, "The file name must be a lower-case catalogue id.");
+        string id = IdFromFile(fileName);
 
         var footprint = ReadFootprint(Require(values, "footprint", fileName), fileName);
         var collision = Field("collision") switch

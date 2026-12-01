@@ -1,0 +1,8 @@
+biomes: [TemperateForest, BorealForest]
+layers:
+  - archetypes: { oak: 3, birch: 2, mossy-boulder: 1 }
+    spacing: 4.5
+    patch: { wavelength: 40, coverage: 0.58 }
+    slope: { max: 0.012 }
+  - structure: fallen-log-cluster
+    per10000SquareUnits: 0.4

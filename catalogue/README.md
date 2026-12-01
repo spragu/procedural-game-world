@@ -10,3 +10,12 @@ units. They also specify collision (`solid`, `low`, `concealment`, `hazard`, or
 count, and a rotation rule (`fixed`, `quarter-turns`, or `free`).
 
 See [oak.yaml](obstacles/oak.yaml) for an example.
+
+Scatter files select biomes and can also filter by `regionTheme` and `danger`.
+Each archetype layer lists positive weights, spacing in world units, and a
+patch wavelength and coverage. Optional `slope`, `moisture`, `distanceToWater`,
+and `distanceToRoad` ranges accept `min` and `max` bounds. Slope is measured per
+world unit. Moisture, danger, and coverage range from zero to one. A structure
+layer specifies a structure ID and the density per 10,000 square world units.
+
+See [temperate-forest.yaml](scatter/temperate-forest.yaml) for both layer types.
