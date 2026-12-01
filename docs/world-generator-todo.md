@@ -405,9 +405,12 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     world included a fallen-log cluster and passed final obstacle validation. Its hashes matched on Windows,
     Linux and the published atlas. Core passed 504/504, browser passed 15/15, and quick quality accepted 30/30.
   - After P2-8. Changes output. Review [5.2], [5.3].
-- [ ] **P2-11 First catalogue content.** Archetypes and scatter rules for forest, shore and road, using art
+- [x] **P2-11 First catalogue content.** `3b62e62` Archetypes and scatter rules for forest, shore and road, using art
   the client already has: mossy boulders, driftwood rocks, a monolith, an archway and a milestone.
   - Done when: a generated world has obstacles in those biomes and passes P2-8.
+  - Checked: the golden world passed obstacle validation with 104 forest props, 42 driftwood-rock
+    placements on shores and eight roadside landmarks. Windows, Linux and the published atlas hashes
+    matched. Core passed 505/505, browser passed 15/15, and quick quality accepted 30/30.
   - After P2-8. Changes output. Review [5.5].
 
 ### Output
