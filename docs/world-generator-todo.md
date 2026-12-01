@@ -244,10 +244,11 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: a test exports the same world twice and the two files are identical byte for byte.
   - Separate native exports of seed 1337 at 1024 by 640 units and 2 units per tile both had file SHA-256 `BAF57771F8154F8DB7A7FB50B933FE88756B6BD986909A397B5AB411B02080AD`.
   - Review [6.1].
-- [ ] **P1-17 Verify the content hash on read.** The writer computes `contentHash` and no code compares it.
+- [x] **P1-17 Verify the content hash on read.** `dca46dd` The writer computes `contentHash` and no code compares it.
   `VerifyIntegrity` is optional and checks only the terrain fingerprint, so edited gameplay metadata passes.
   - Done when: reading an archive whose landmark was renamed and moved fails.
   - After P1-16. Review [6.2].
+  - Renamed and moved landmark data was rejected with chunk checks enabled and disabled. The pinned Elderglen archive passed both content and terrain verification.
 - [ ] **P1-18 Make the reference reader strict.** Move the game's preflight checks
   (`WorldMapValidation.ReadBounded`) into `WorldArchiveReader.Read`: bounds, exact coverage, overlap, and
   sizes before allocating. Throw `InvalidDataException` for every malformed input. Remove
