@@ -249,7 +249,7 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   - Done when: reading an archive whose landmark was renamed and moved fails.
   - After P1-16. Review [6.2].
   - Renamed and moved landmark data was rejected with chunk checks enabled and disabled. The pinned Elderglen archive passed both content and terrain verification.
-- [ ] **P1-18 Make the reference reader strict.** Move the game's preflight checks
+- [x] **P1-18 Make the reference reader strict.** `d5e3d5e` Move the game's preflight checks
   (`WorldMapValidation.ReadBounded`) into `WorldArchiveReader.Read`: bounds, exact coverage, overlap, and
   sizes before allocating. Throw `InvalidDataException` for every malformed input. Remove
   `WorldArchiveReadOptions.LoadAllChunks` or give it an effect; callers set it and nothing reads it.
