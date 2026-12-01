@@ -429,11 +429,14 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     overview test retained individual blocking tiles. Core passed 508/508, browser passed 15/15, and quick
     quality accepted 30/30.
   - After P2-7. Review [8], [9.2] step 2.
-- [ ] **P2-14 Game: read the collision plane.** `PworldArchiveReader` reads the plane and adds `Obstacle` and
+- [x] **P2-14 Game: read the collision plane.** Game `1c6bd9f7` `PworldArchiveReader` reads the plane and adds `Obstacle` and
   `BlocksVision` to the tile flags, keeping the ground biome so blending still works. Movement, bullets,
   sight and spawning then treat those tiles as walls, and the client draws raised blocks.
   - Done when: an integration test loads an archive with obstacles and finds them blocking, and the pinned
     Elderglen archive loads as before.
+  - Checked: both new integration cases passed, along with the original Elderglen pin. The full game
+    solution built with zero errors and the fixed-outworld filter passed 14/14. The generator's archive
+    mapped all 386 blockers, preserving every ground biome and landing.
   - After P2-12. Review [5.6] stage 1. Update `GameData/README.md`.
 - [ ] **P2-15 Game: play a world with obstacles and tune the rules.** Pin an archive with obstacles in a
   local fixed-outworld manifest. The prototype shows that the approach is safe and cheap, not that its
