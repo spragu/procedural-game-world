@@ -342,10 +342,12 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
   - Checked: oak loaded with the reviewed values. Malformed YAML and invalid footprints reported the
     filename. Core passed 484/484, browser passed 15/15, quick quality accepted 30/30, and Web Release built.
   - Review [5.2], [7.2]. Decisions 7 and 8.
-- [ ] **P2-4 Scatter rules as data.** Biomes, optional region theme and danger range, a weighted archetype
+- [x] **P2-4 Scatter rules as data.** `876057d` Biomes, optional region theme and danger range, a weighted archetype
   list, minimum spacing in world units, a patch noise that makes groves and clearings, and limits on slope,
   moisture and distance to water or roads.
   - Done when: the `scatter/temperate-forest.yaml` example in [5.2] loads.
+  - Checked: both example layers loaded with the reviewed values. Optional filters parsed and an unknown
+    archetype was rejected by filename. Core passed 486/486, browser passed 15/15, and quick quality accepted 30/30.
   - After P2-3. Review [5.2].
 
 ### Placement
