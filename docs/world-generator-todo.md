@@ -185,12 +185,13 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   existing use on the map-relative factor for now.
   - Done when: both exist under those names and no fingerprint changes.
   - Review [4.1].
-- [ ] **P1-10 Fix the classifier's units.** In `BiomeClassifier`, the slope thresholds 0.055, 0.02 and 0.025
+- [x] **P1-10 Fix the classifier's units.** `fac89de` In `BiomeClassifier`, the slope thresholds 0.055, 0.02 and 0.025
   are elevation change per tile, and `coastReach` is at most about 6.8 tiles. Multiply slope by the
   map-relative factor and measure beach depth in world units.
   - Done when: a new test finds the coastal band and rocky shore shares of land within a tolerance at 512,
     1024 and 2048 tiles for a fixed extent. Today the band falls from 7.9% to 2.4% and rocky shore vanishes.
   - After P1-9. Changes output. Review [4.1], [7.5].
+  - At 512, 1024 and 2048 tiles the coastal share was 7.89%, 8.04% and 8.06%. Rocky shore was 0.246%, 0.250% and 0.251%.
 - [ ] **P1-11 Convert the moisture rates.** In `WorldGenerator.BuildMoisture`, the inland drying
   (`carry -= 0.0009f`), the relaxation (`Lerp(carry, 0.55f, 0.006f)`), the ocean recharge, the coastal
   humidity falloff (`MathF.Exp(-shore[i] * 0.055f)`) and the three-by-three smoothing passes all work per
