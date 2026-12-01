@@ -282,10 +282,12 @@ older archives keep verifying and Elderglen's continent stays repeatable.
     landing minimums. The quick sweep accepted 30/30. An isolated threshold mutation exited with status 1.
   - Review [7.5].
 
-- [ ] **P1-22 Game: fix the standard Unity solution build.** The installed editor references both the
+- [x] **P1-22 Game: fix the standard Unity solution build.** Game `56ce0cbe` The installed editor references both the
   System.Memory shim and netstandard 2.1. The existing `Span<int>` use in `TileWorldRenderer` fails with
   CS0433. Aliasing the shim in a temporary MSBuild target made the Unity project compile.
   - Done when: the documented solution build succeeds without a local reference override.
+  - Checked: the full solution built with the checked-in target and zero errors. The existing
+    `SyncUnityClient=false` switch kept the build from writing Unity runtime assets.
 
 - [ ] **P1-23 Game: restore a passing backend validation baseline.** The default backend suite reported
   506/516 passing tests, with release cache coalescing, staged release measurement and pacing failures. State tests
