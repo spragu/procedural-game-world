@@ -483,12 +483,15 @@ What the two projects agree on: movement rules, sight limits, the archive format
     with 15,889 of 56,641 river tiles (28.1%) on stretches without a crossing. The atlas built, the
     golden archive hashes matched, and 523/523 core, 15/15 canvas and 30/30 quick quality checks passed.
   - After P3-1. Review [10.1], [10.2].
-- [ ] **P3-5 Game: walk-only blocking.** Add a bullet-blocking bit separate from `Obstacle`, so a tile can
+- [x] **P3-5 Game: walk-only blocking.** (game `39a3d0f2`) Add a bullet-blocking bit separate from `Obstacle`, so a tile can
   stop walking without stopping bullets or sight and without being drawn as a wall. Tile flags have four free
   bits and wire enums are append-only, so this is additive. Put the walking test in `TileCollision`, which
   serves player movement, enemy movement, spawn placement, the clear-landing test and parcel preparation.
   - Done when: tests show a walk-only tile stops a player and an enemy, lets shots and sight through, and is
     not drawn as a wall.
+  - Checked: the solution, including the Unity assemblies, built with zero errors. All 15 fixed-outworld
+    integration tests passed. The new test exercised player and enemy motion in the same imported barrier,
+    both ray channels, line of sight, and the wall geometry predicate after a client tile round-trip.
   - Review [5.6] stage 2, [10.2]. Decisions 6 and 9. Update `PROTOCOL.md` if the wire format changes.
 - [ ] **P3-6 Game: read the traversal table.** Deep water gets walk-only blocking from the table in the
   archive. A world without a table keeps today's rules, so fixtures and captures made against the archive
