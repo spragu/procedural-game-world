@@ -1,7 +1,10 @@
 # Unity World Export and Visual Production Plan
 
-Status: proposed, not implemented. This document is the incremental roadmap;
-it does not add an exporter, change generation, or create a Unity project.
+The generator exports schema 1 `.pworld` archives from the native command line
+and web atlas. BulletHellGame uses a pinned archive for Elderglen Expanse.
+The remaining milestones cover improvements to the archive, game integration,
+and presentation. Follow the [world-generator checklist](world-generator-todo.md)
+for their current order.
 
 ## Recommended direction
 
@@ -63,12 +66,14 @@ start by writing a custom foliage renderer, navigation engine, or water simulato
   targets .NET 10. Do not assume its assembly or dependencies can run in Unity.
   A portable archive avoids making generator porting a prerequisite.
 
-The existing map fingerprint identifies generation options and terrain fields;
-it is not a checksum of every gameplay and hydrology record in an export. Also,
-native and WASM generation are not currently guaranteed byte-identical. Import
-the actual generated output rather than regenerating a seed in another runtime.
+The map fingerprint identifies generation options and terrain fields. It does
+not cover every gameplay and hydrology record in the export. The native .NET
+build reproduced the browser-generated Elderglen terrain fingerprint and all
+4,194,304 tiles. All 512 binary terrain and gameplay entries matched, and the
+metadata matched after normalizing line endings. The archive hashes differed.
+The result covers this recipe. See the [determinism measurements](world-generator-review.md#61-determinism).
 
-## 1. Separate the responsibilities
+## 1. Proposed presentation architecture
 
 ```text
 Completed WorldGenerationResult
@@ -105,21 +110,18 @@ Engine-independent archive writer --> .pworld file
 
 ## 2. Portable archive contract
 
-Proposed extension: `.pworld`. Start with a ZIP container using standard,
-independently compressed entries, a JSON manifest, and binary dense layers.
-Use established ZIP and JSON libraries supported by each runtime.
-
-Proposed internal layout, not files that exist today:
+The schema 1 `.pworld` format is a ZIP container with a JSON manifest and
+individually compressed binary chunks. A gameplay export with hydrology has
+entries such as these:
 
 ```text
 manifest.json
-preview.png                         optional, bounded overview only
 chunks/0000_0000/terrain.bin
-chunks/0000_0000/gameplay.bin         absent for terrain-only worlds
+chunks/0000_0000/gameplay.bin
 chunks/0001_0000/terrain.bin
 ...
-metadata/gameplay.json               sparse records and ordered paths
-metadata/hydrology.json              currently published water records
+metadata/gameplay.json
+metadata/hydrology.json
 ```
 
 ### Manifest and encoding
@@ -136,7 +138,7 @@ metadata/hydrology.json              currently published water records
 - Include an entry index with uncompressed sizes and SHA-256 checksums. Give the
   archive a logical content hash covering canonical metadata and payload hashes,
   excluding the hash itself and volatile timestamps. A hash detects corruption,
-  not publisher authenticity. ZIP byte-for-byte identity is not required.
+  and reproducible ZIP bytes support pinned releases.
 - Preserve quantized tile fields exactly using field-wise encoding. Existing
   canonical serialization is a useful reference, not permission to dump struct
   memory or permanently couple archive and fingerprint versions.
@@ -339,16 +341,13 @@ transitions under fog, bloom, or foliage.
 
 ## 4. Incremental delivery
 
-Milestones 0, 1, and 2 are complete. Milestones 3 through 8 are planned. Complete each
-acceptance gate before widening the implementation.
+The fixed outworld, schema 1 exporter and reader, and atlas archive workflow are in use. Milestones 4 through 8 describe follow-up presentation work.
 
-### Milestone 0: Lock the small target (Completed)
+### Milestone 0. Shipped reference world
 
-- Confirmed target: stylized 3D world with oblique/top-down camera, Unity 6 LTS / URP or HDRP on Windows desktop.
-- Selected fixed 512 by 320 reference world: Seed 1337 Continent, with default gameplay profile.
-- Physical scale: `WorldExtent` = 1024 (2.0 meters/world units per tile), `PlayerRadius` = 1.0 (2.0m diameter),
-  `HeightScale` = 40.0, sea level = 0.42.
-- Target performance: 60 FPS at 1080p on standard desktop hardware.
+- Elderglen Expanse spans 2048 by 2048 tiles at 0.5 world units per tile.
+- The game pins the landmark-pad archive and streams the resulting map to the Unity client.
+- Treat 60 FPS at 1080p as a provisional target for future visual work.
 
 ### Milestone 1: Archive exporter and reference reader (Completed)
 
@@ -362,26 +361,12 @@ acceptance gate before widening the implementation.
   - Validation: rejection of missing manifest, unsupported schema versions, corrupted chunk checksums, unsafe path traversals (Zip Slip), and oversized allocations.
   - Content hash determinism: identical world produces identical content hash.
 
-### Milestone 2: Unity import and data audit (Completed)
+### Milestone 2. Server import and Unity rendering
 
-- Integrated into project at `C:\Users\spagu\dev\BulletHell\BulletHellGame\BulletHellGame` (Unity 6000.4.8f1, HDRP).
-- Implemented portable, pure-C# runtime loader and world data models in `BulletHellCore.World` (`netstandard2.1`):
-  - `WorldArchiveLoader`: loads full archive or streams single chunks without whole-world decompression.
-  - `ImportedWorld`: spatial coordinate mapping (`TileToWorld` / `WorldToTile`), fast tile queries, clearance/traversal checks, region IDs, spawn reservations, and feature lookups.
-  - `WorldPalette`: exact biome color shading matching the generator atlas.
-  - Staged `world-1337.pworld` test fixture in `Assets/StreamingAssets/Worlds/world-1337.pworld`.
-- Implemented `WorldMapVisualizer` in `Assets/Game/World/WorldMapVisualizer.cs`:
-  - Builds chunked 32-bit index meshes with biome vertex colors and road/court/crossing tints.
-  - Generates labeled 3D feature markers for all 4 Coastal Landings, 3 Progression Landmarks (Wayfarer Gate, Resonance Terraces, Meridian Heart), entrance sockets, and optional sites.
-  - Interactive raycast tile picking with OnGUI HUD showing coordinates, biome, elevation, slope, danger tier, level, region, clearance, walkability, spawnability, reservations, and landmarks.
-- Implemented Editor tools in `Assets/Editor/WorldImportEditor.cs`:
-  - Menu items: `Tools -> Bullet Hell -> World -> Load Default World (1337)` and `Import .pworld Archive...`.
-  - Custom Inspector with world metadata and quick camera focus buttons for landings and landmarks.
-- Added 4 automated integration tests to `BulletHellServer.IntegrationTests`, with 16/16 tests passing:
-  - Manifest & fingerprint verification.
-  - Center and 4 corner coordinate round-trip mapping.
-  - Gameplay landmarks, 4 landings, routes, crossings, and entry clearance validation.
-  - Single-chunk streaming validation against full-world tile data.
+- The server validates the pinned archive through `WorldMapValidation.ReadFixedOutworld`.
+  `PworldArchiveReader` reads biome, danger, elevation, landings and landmark pads for game use.
+- Unity's `TileWorldRenderer` renders streamed map chunks. The game builds parcels and
+  spawn cells from the imported terrain. See the [current consumer contract](world-generator-review.md#2-what-the-game-uses-today).
 
 ### Milestone 3: Atlas export and load workflow (Completed)
 
@@ -491,12 +476,8 @@ The likely expensive work is art consistency, surface/physics agreement, missing
 water geometry data, and large-world streaming, not writing the first download
 button. Protect existing gameplay guarantees throughout those changes.
 
-**Recommended next increment: Milestone 3 or Milestone 4.** Milestones 0, 1, and 2
-are complete (schema v1 defined, writer and portable reader implemented, native
-export CLI working, and Unity runtime importer, visualizer, and audit tests passing).
-The next logical step can either be Milestone 3 (adding an atlas browser export/download
-button in the web atlas UI) or Milestone 4 (playable chunk terrain meshes with seamless
-elevation smoothing and character traversal).
+Follow the [world-generator checklist](world-generator-todo.md) for archive
+and integration work before expanding the visual production milestones.
 
 Related contracts: [gameplay generation](gameplay-generation.md),
 [regional roads](road-network.md), [regional content](regional-content.md), and

@@ -223,12 +223,16 @@ approaches. Set **Sites per region** to zero to keep only the progression landma
 
 These are static world-generation outputs, not live battles or playable dungeon
 instances. See [regional content](docs/regional-content.md) for placement rules,
-encounter metadata, and measured density. Runtime encounters, authored building
-assets, and engine-ready world archives remain future work.
+encounter metadata, and measured density. Runtime encounters and authored building
+assets remain future work.
+
+The native command line and web atlas export engine-ready `.pworld` archives.
+BulletHellGame loads a pinned Elderglen Expanse archive. Native generation
+matched the browser-generated Elderglen terrain and binary layers for that
+recipe. See the [determinism measurements](docs/world-generator-review.md#61-determinism).
 
 The [Unity export and visual production plan](docs/unity-world-export-plan.md)
-breaks map archives, Unity import, biome rendering, and environment polish into
-incremental milestones. It is a proposed roadmap, not an implemented integration.
+describes the shipped archive workflow and remaining visual milestones.
 
 ## Watersheds
 
