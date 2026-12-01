@@ -192,13 +192,14 @@ older archives keep verifying and Elderglen's continent stays repeatable.
     1024 and 2048 tiles for a fixed extent. Today the band falls from 7.9% to 2.4% and rocky shore vanishes.
   - After P1-9. Changes output. Review [4.1], [7.5].
   - At 512, 1024 and 2048 tiles the coastal share was 7.89%, 8.04% and 8.06%. Rocky shore was 0.246%, 0.250% and 0.251%.
-- [ ] **P1-11 Convert the moisture rates.** In `WorldGenerator.BuildMoisture`, the inland drying
+- [x] **P1-11 Convert the moisture rates.** `63a3561` In `WorldGenerator.BuildMoisture`, the inland drying
   (`carry -= 0.0009f`), the relaxation (`Lerp(carry, 0.55f, 0.006f)`), the ocean recharge, the coastal
   humidity falloff (`MathF.Exp(-shore[i] * 0.055f)`) and the three-by-three smoothing passes all work per
   tile. Convert them with the map-relative factor.
   - Done when: the test from P1-10 also holds for forest, marsh and badlands. Today forests run from 8.0% to
     9.1% of land and marsh from 0.08% to 0.73% across those sizes.
   - After P1-9. Changes output. Review [4.1].
+  - Across the three resolutions, forests covered 8.01–8.22%, marsh 0.083–0.105% and badlands 2.95–2.98% of land.
 - [ ] **P1-12 Size rivers in world units.** `HydrologyPlanner` sizes channels from the raster. Set the width
   from river size with the world-unit factor: streams 2 units, most rivers 4 to 8, a few great rivers
   about 16.
