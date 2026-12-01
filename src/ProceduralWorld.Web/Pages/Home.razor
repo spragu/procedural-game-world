@@ -1147,11 +1147,7 @@
 
             var package = await Task.Run(() =>
             {
-                var pkg = WorldArchiveReader.Read(memoryStream, new WorldArchiveReadOptions
-                {
-                    ValidateChecksums = true,
-                    LoadAllChunks = true,
-                }, cancellation.Token);
+                var pkg = WorldArchiveReader.Read(memoryStream, cancellationToken: cancellation.Token);
 
                 if (!pkg.VerifyIntegrity(out string? integrityError))
                     throw new InvalidDataException($"Archive integrity verification failed: {integrityError}");

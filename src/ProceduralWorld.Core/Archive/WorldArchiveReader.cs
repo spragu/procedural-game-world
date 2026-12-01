@@ -12,6 +12,10 @@ namespace ProceduralWorld.Core.Archive;
 
 public static class WorldArchiveReader
 {
+    private const int GameplayTileSize = 9;
+    // The smallest supported chunk size allows 65,536 records in a 4096-square raster.
+    private const long MaximumManifestBytes = 64L * 1024 * 1024;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -39,46 +43,49 @@ public static class WorldArchiveReader
     {
         ArgumentNullException.ThrowIfNull(inputStream);
         options ??= new WorldArchiveReadOptions();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxTotalUncompressedBytes);
         cancellationToken.ThrowIfCancellationRequested();
 
+        try
+        {
+            return ReadArchive(inputStream, options, cancellationToken);
+        }
+        catch (Exception exception) when (exception is JsonException or EndOfStreamException or OverflowException or ArgumentException)
+        {
+            throw new InvalidDataException("World archive contains malformed data.", exception);
+        }
+    }
+
+    private static WorldArchivePackage ReadArchive(
+        Stream inputStream, WorldArchiveReadOptions options, CancellationToken cancellationToken)
+    {
         using var zip = new ZipArchive(inputStream, ZipArchiveMode.Read, leaveOpen: true);
         using var contentHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
-        // 1. Read manifest.json
-        var manifestEntry = zip.GetEntry("manifest.json")
+        var entries = ValidateEntries(zip, options.MaxTotalUncompressedBytes, cancellationToken);
+        var manifestEntry = entries.GetValueOrDefault("manifest.json")
             ?? throw new InvalidDataException("World archive does not contain 'manifest.json'.");
+        if (manifestEntry.Length is < 1 or > MaximumManifestBytes)
+            throw new InvalidDataException("World archive manifest size is out of bounds.");
 
-        WorldArchiveManifest manifest;
-        using (var manifestStream = manifestEntry.Open())
-        {
-            manifest = JsonSerializer.Deserialize<WorldArchiveManifest>(manifestStream, JsonOptions)
-                ?? throw new InvalidDataException("Failed to deserialize 'manifest.json'.");
-        }
+        var manifest = JsonSerializer.Deserialize<WorldArchiveManifest>(ReadEntryBytes(manifestEntry), JsonOptions)
+            ?? throw new InvalidDataException("Failed to deserialize 'manifest.json'.");
 
         if (manifest.SchemaVersion > WorldArchiveManifest.CurrentSchemaVersion)
             throw new NotSupportedException($"Archive schema version {manifest.SchemaVersion} is newer than supported version {WorldArchiveManifest.CurrentSchemaVersion}.");
 
+        ValidateLayout(manifest, entries, cancellationToken);
         var dims = manifest.Dimensions;
-        if (dims.Width <= 0 || dims.Height <= 0 || dims.ChunkSize <= 0)
-            throw new InvalidDataException($"Invalid world dimensions: {dims.Width}x{dims.Height}, chunk size {dims.ChunkSize}.");
 
         var scale = new WorldScale(dims.TileSize, dims.Width * dims.TileSize, dims.Height * dims.TileSize);
         if (manifest.FingerprintFormatVersion == WorldFingerprint.PhysicalScaleFormatVersion &&
-            (!float.IsFinite(scale.Width) || !float.IsFinite(scale.Height) || dims.TileSize <= 0f ||
-             dims.WorldWidth != scale.Width || dims.WorldHeight != scale.Height ||
+            (dims.WorldWidth != scale.Width || dims.WorldHeight != scale.Height ||
              dims.WorldExtent != Math.Max(scale.Width, scale.Height)))
         {
             throw new InvalidDataException("Physical world dimensions do not match the raster and tile size.");
         }
 
-        long expectedTileCount = (long)dims.Width * dims.Height;
-        long totalEstimatedBytes = expectedTileCount * WorldTile.CanonicalSize +
-            (manifest.Layers.HasGameplay ? expectedTileCount * 9 : 0);
-
-        if (totalEstimatedBytes > options.MaxTotalUncompressedBytes)
-            throw new InvalidDataException($"Total uncompressed payload size ({totalEstimatedBytes} bytes) exceeds safety cap ({options.MaxTotalUncompressedBytes} bytes).");
-
-        // 2. Prepare full-world arrays if LoadAllChunks is true
+        int expectedTileCount = dims.Width * dims.Height;
         var mapTiles = new WorldTile[expectedTileCount];
         ushort[]? clearanceArray = manifest.Layers.HasGameplay ? new ushort[expectedTileCount] : null;
         int[]? areaArray = manifest.Layers.HasGameplay ? new int[expectedTileCount] : null;
@@ -90,10 +97,6 @@ public static class WorldArchiveReader
         foreach (var chunkInfo in manifest.Chunks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ValidateSafeZipEntryPath(chunkInfo.TerrainEntry);
-            if (chunkInfo.GameplayEntry is not null)
-                ValidateSafeZipEntryPath(chunkInfo.GameplayEntry);
-
             var chunk = ReadChunkInternal(zip, chunkInfo, options.ValidateChecksums, contentHash);
             loadedChunks[(chunk.IndexX, chunk.IndexY)] = chunk;
 
@@ -124,12 +127,11 @@ public static class WorldArchiveReader
 
         // The content hash covers the chunk digests and the raw metadata bytes
         // in the archive's declared order, including legacy JSON line endings.
-        long metadataBudget = options.MaxTotalUncompressedBytes - totalEstimatedBytes;
         var gameplayDto = manifest.Layers.HasGameplay
-            ? ReadMetadata<GameplayMetadataDto>(zip, "metadata/gameplay.json", contentHash, ref metadataBudget)
+            ? ReadMetadata<GameplayMetadataDto>(entries["metadata/gameplay.json"], contentHash)
             : null;
         var hydrology = manifest.Layers.HasHydrology
-            ? ReadMetadata<WorldHydrology>(zip, "metadata/hydrology.json", contentHash, ref metadataBudget)
+            ? ReadMetadata<WorldHydrology>(entries["metadata/hydrology.json"], contentHash)
             : null;
         string actualContentHash = Convert.ToHexString(contentHash.GetHashAndReset());
         if (!string.Equals(actualContentHash, manifest.ContentHash, StringComparison.OrdinalIgnoreCase))
@@ -148,6 +150,11 @@ public static class WorldArchiveReader
         GameplayWorld? gameplayWorld = null;
         if (gameplayDto is not null && clearanceArray is not null && areaArray is not null && regionArray is not null && reservationArray is not null)
         {
+            if (gameplayDto.ConnectedAreas is null || gameplayDto.Regions is null || gameplayDto.Routes is null ||
+                gameplayDto.Landmark is null || gameplayDto.Landmarks is null || gameplayDto.Crossings is null ||
+                gameplayDto.Sites is null || gameplayDto.Encounters is null || gameplayDto.Quality is null)
+                throw new InvalidDataException("Archive gameplay metadata contains missing records.");
+
             var gameplayProfile = manifest.Options.Gameplay
                 ?? throw new InvalidDataException("Manifest options missing GameplayProfile despite HasGameplay flag.");
 
@@ -173,19 +180,112 @@ public static class WorldArchiveReader
         return new WorldArchivePackage(manifest, map, gameplayWorld, hydrology, loadedChunks);
     }
 
-    private static T ReadMetadata<T>(ZipArchive zip, string path, IncrementalHash contentHash, ref long budget) where T : class
+    private static Dictionary<string, ZipArchiveEntry> ValidateEntries(
+        ZipArchive zip, long maximumExpandedBytes, CancellationToken cancellationToken)
     {
-        var entry = zip.GetEntry(path) ?? throw new InvalidDataException($"Archive metadata missing '{path}'.");
-        if (entry.Length < 0 || entry.Length > budget || entry.Length > int.MaxValue)
-            throw new InvalidDataException($"Archive metadata '{path}' exceeds the remaining uncompressed size allowance.");
+        var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
+        long totalBytes = 0;
+        foreach (var entry in zip.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ValidateSafeZipEntryPath(entry.FullName);
+            if (!entries.TryAdd(entry.FullName, entry))
+                throw new InvalidDataException($"Archive entry '{entry.FullName}' is duplicated.");
+            if (entry.Length < 0 || entry.Length > maximumExpandedBytes - totalBytes)
+                throw new InvalidDataException("Archive entries exceed the total uncompressed size allowance.");
+            totalBytes += entry.Length;
+        }
+        return entries;
+    }
 
-        budget -= entry.Length;
-        byte[] bytes = new byte[(int)entry.Length];
-        using var stream = entry.Open();
-        ReadExact(stream, bytes);
+    private static void ValidateLayout(WorldArchiveManifest manifest,
+        Dictionary<string, ZipArchiveEntry> entries, CancellationToken cancellationToken)
+    {
+        if (manifest.SchemaVersion <= 0 || manifest.Options is null || manifest.Chunks is null ||
+            manifest.Layers is not { HasTerrain: true })
+            throw new InvalidDataException("Archive manifest is missing terrain layout data.");
+        if (manifest.Layers.HasGameplay && manifest.Options.Gameplay is null)
+            throw new InvalidDataException("Archive gameplay layers require a gameplay profile.");
+
+        var dims = ValidateDimensions(manifest.Dimensions);
+        if (manifest.Options.Width != dims.Width || manifest.Options.Height != dims.Height)
+            throw new InvalidDataException("Archive options and terrain dimensions differ.");
+        if (manifest.Chunks.Count != dims.ChunksX * dims.ChunksY)
+            throw new InvalidDataException("Archive chunks do not provide complete terrain coverage.");
+
+        var used = new HashSet<string>(StringComparer.Ordinal) { "manifest.json", "metadata/gameplay.json", "metadata/hydrology.json" };
+        var occupied = new bool[manifest.Chunks.Count];
+        foreach (var chunk in manifest.Chunks)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (chunk is null) throw new InvalidDataException("Archive contains a missing chunk record.");
+            ValidateChunkRectangle(dims, chunk);
+            int index = chunk.IndexY * dims.ChunksX + chunk.IndexX;
+            if (occupied[index])
+                throw new InvalidDataException($"Archive chunks overlap at ({chunk.IndexX}, {chunk.IndexY}).");
+            occupied[index] = true;
+
+            int tileCount = chunk.Width * chunk.Height;
+            CheckPayload(chunk.TerrainEntry, chunk.TerrainBytes, tileCount * WorldTile.CanonicalSize);
+            if (manifest.Layers.HasGameplay)
+                CheckPayload(chunk.GameplayEntry, chunk.GameplayBytes, tileCount * GameplayTileSize);
+            else if (chunk.GameplayEntry is not null)
+                throw new InvalidDataException("Archive contains an undeclared gameplay chunk.");
+        }
+
+        if (manifest.Layers.HasGameplay) CheckMetadata("metadata/gameplay.json");
+        if (manifest.Layers.HasHydrology) CheckMetadata("metadata/hydrology.json");
+
+        void CheckPayload(string? path, long? declared, int expected)
+        {
+            if (path is null || !entries.TryGetValue(path, out var entry))
+                throw new InvalidDataException($"Archive is missing chunk payload '{path}'.");
+            if (!used.Add(path))
+                throw new InvalidDataException($"Archive payload '{path}' is referenced more than once.");
+            if (declared != expected || entry.Length != expected)
+                throw new InvalidDataException($"Archive payload '{path}' does not match its declared chunk dimensions.");
+        }
+
+        void CheckMetadata(string path)
+        {
+            if (!entries.TryGetValue(path, out var entry) || entry.Length is < 1 or > int.MaxValue)
+                throw new InvalidDataException($"Archive metadata '{path}' is missing or has an invalid size.");
+        }
+    }
+
+    private static WorldArchiveDimensions ValidateDimensions(WorldArchiveDimensions? dims)
+    {
+        if (dims is null || dims.Width is < 1 or > 4096 || dims.Height is < 1 or > 4096 ||
+            dims.ChunkSize is < 16 or > 2048 || !float.IsFinite(dims.TileSize) || dims.TileSize <= 0f ||
+            !float.IsFinite(dims.Width * dims.TileSize) || !float.IsFinite(dims.Height * dims.TileSize) ||
+            !float.IsFinite(dims.WorldExtent) || dims.WorldExtent <= 0f ||
+            !float.IsFinite(dims.HeightScale) || dims.HeightScale <= 0f)
+            throw new InvalidDataException("Archive world dimensions or tile size are out of bounds.");
+        if (dims.ChunksX != (dims.Width + dims.ChunkSize - 1) / dims.ChunkSize ||
+            dims.ChunksY != (dims.Height + dims.ChunkSize - 1) / dims.ChunkSize)
+            throw new InvalidDataException("Archive chunk grid does not match the terrain dimensions.");
+        return dims;
+    }
+
+    private static void ValidateChunkRectangle(WorldArchiveDimensions dims, WorldArchiveChunkInfo chunk)
+    {
+        if ((uint)chunk.IndexX >= (uint)dims.ChunksX || (uint)chunk.IndexY >= (uint)dims.ChunksY)
+            throw new InvalidDataException("Archive chunk index is outside the chunk grid.");
+
+        int expectedX = chunk.IndexX * dims.ChunkSize;
+        int expectedY = chunk.IndexY * dims.ChunkSize;
+        if (chunk.TileX != expectedX || chunk.TileY != expectedY ||
+            chunk.Width != Math.Min(dims.ChunkSize, dims.Width - expectedX) ||
+            chunk.Height != Math.Min(dims.ChunkSize, dims.Height - expectedY))
+            throw new InvalidDataException($"Archive chunk ({chunk.IndexX}, {chunk.IndexY}) has invalid bounds.");
+    }
+
+    private static T ReadMetadata<T>(ZipArchiveEntry entry, IncrementalHash contentHash) where T : class
+    {
+        byte[] bytes = ReadEntryBytes(entry);
         contentHash.AppendData(bytes);
         return JsonSerializer.Deserialize<T>(bytes, JsonOptions)
-            ?? throw new InvalidDataException($"Failed to deserialize '{path}'.");
+            ?? throw new InvalidDataException($"Failed to deserialize '{entry.FullName}'.");
     }
 
     public static WorldArchiveChunk ReadChunk(
@@ -197,10 +297,12 @@ public static class WorldArchiveReader
     {
         ArgumentNullException.ThrowIfNull(archive);
         ArgumentNullException.ThrowIfNull(manifest);
+        var dims = ValidateDimensions(manifest.Dimensions);
 
-        var chunkInfo = manifest.Chunks.FirstOrDefault(c => c.IndexX == chunkX && c.IndexY == chunkY)
+        var chunkInfo = manifest.Chunks?.FirstOrDefault(c => c is not null && c.IndexX == chunkX && c.IndexY == chunkY)
             ?? throw new ArgumentOutOfRangeException(nameof(chunkX), $"Chunk ({chunkX}, {chunkY}) not found in manifest.");
 
+        ValidateChunkRectangle(dims, chunkInfo);
         ValidateSafeZipEntryPath(chunkInfo.TerrainEntry);
         if (chunkInfo.GameplayEntry is not null)
             ValidateSafeZipEntryPath(chunkInfo.GameplayEntry);
@@ -219,14 +321,10 @@ public static class WorldArchiveReader
 
         int tileCount = info.Width * info.Height;
         int expectedTerrainBytes = tileCount * WorldTile.CanonicalSize;
-        if (terrainEntry.Length != expectedTerrainBytes)
+        if (info.TerrainBytes != expectedTerrainBytes || terrainEntry.Length != expectedTerrainBytes)
             throw new InvalidDataException($"Chunk '{info.TerrainEntry}' uncompressed length ({terrainEntry.Length}) does not match expected ({expectedTerrainBytes}).");
 
-        byte[] terrainBytes = new byte[expectedTerrainBytes];
-        using (var stream = terrainEntry.Open())
-        {
-            ReadExact(stream, terrainBytes);
-        }
+        byte[] terrainBytes = ReadEntryBytes(terrainEntry);
 
         CheckChunkHash(info.TerrainEntry, terrainBytes, info.TerrainSha256, validateChecksum, contentHash);
 
@@ -235,6 +333,8 @@ public static class WorldArchiveReader
         for (int i = 0; i < tileCount; i++)
         {
             tiles[i] = WorldTile.ReadCanonical(terrainBytes.AsSpan(offset, WorldTile.CanonicalSize));
+            if (!Enum.IsDefined(tiles[i].Biome))
+                throw new InvalidDataException($"Chunk '{info.TerrainEntry}' contains an unknown terrain biome.");
             offset += WorldTile.CanonicalSize;
         }
 
@@ -244,15 +344,11 @@ public static class WorldArchiveReader
             var gpEntry = zip.GetEntry(info.GameplayEntry)
                 ?? throw new InvalidDataException($"Missing gameplay chunk entry: '{info.GameplayEntry}'.");
 
-            int expectedGpBytes = tileCount * 9;
-            if (gpEntry.Length != expectedGpBytes)
+            int expectedGpBytes = tileCount * GameplayTileSize;
+            if (info.GameplayBytes != expectedGpBytes || gpEntry.Length != expectedGpBytes)
                 throw new InvalidDataException($"Gameplay chunk '{info.GameplayEntry}' length ({gpEntry.Length}) does not match expected ({expectedGpBytes}).");
 
-            byte[] gpBytes = new byte[expectedGpBytes];
-            using (var stream = gpEntry.Open())
-            {
-                ReadExact(stream, gpBytes);
-            }
+            byte[] gpBytes = ReadEntryBytes(gpEntry);
 
             CheckChunkHash(info.GameplayEntry, gpBytes, info.GameplaySha256,
                 validateChecksum && info.GameplaySha256 is not null, contentHash);
@@ -269,7 +365,7 @@ public static class WorldArchiveReader
                 area[i] = BinaryPrimitives.ReadInt32LittleEndian(gpBytes.AsSpan(gpOffset + 2, 4));
                 region[i] = BinaryPrimitives.ReadUInt16LittleEndian(gpBytes.AsSpan(gpOffset + 6, 2));
                 reservations[i] = (GameplayReservation)gpBytes[gpOffset + 8];
-                gpOffset += 9;
+                gpOffset += GameplayTileSize;
             }
 
             gameplayData = new GameplayChunkData(clearance, area, region, reservations);
@@ -296,23 +392,28 @@ public static class WorldArchiveReader
         contentHash?.AppendData(Encoding.UTF8.GetBytes(actual));
     }
 
-    private static void ReadExact(Stream stream, byte[] buffer)
+    private static byte[] ReadEntryBytes(ZipArchiveEntry entry)
     {
+        byte[] buffer = new byte[checked((int)entry.Length)];
+        using var stream = entry.Open();
         int totalRead = 0;
         while (totalRead < buffer.Length)
         {
             int read = stream.Read(buffer, totalRead, buffer.Length - totalRead);
             if (read == 0)
-                throw new EndOfStreamException($"Premature end of stream after reading {totalRead} of {buffer.Length} bytes.");
+                throw new InvalidDataException($"Premature end of stream after reading {totalRead} of {buffer.Length} bytes.");
             totalRead += read;
         }
+        if (stream.ReadByte() != -1)
+            throw new InvalidDataException($"Archive entry '{entry.FullName}' contains trailing bytes.");
+        return buffer;
     }
 
     private static void ValidateSafeZipEntryPath(string entryPath)
     {
         if (string.IsNullOrWhiteSpace(entryPath))
             throw new InvalidDataException("Archive entry path is empty.");
-        if (entryPath.Contains("..") || entryPath.StartsWith('/') || entryPath.StartsWith('\\') || entryPath.Contains(':'))
+        if (entryPath.Contains("..") || entryPath.StartsWith('/') || entryPath.Contains('\\') || entryPath.Contains(':'))
             throw new InvalidDataException($"Unsafe entry path in archive: '{entryPath}'.");
     }
 

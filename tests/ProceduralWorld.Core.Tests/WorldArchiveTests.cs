@@ -46,11 +46,7 @@ public sealed class WorldArchiveTests
         });
 
         memoryStream.Position = 0;
-        var package = WorldArchiveReader.Read(memoryStream, new WorldArchiveReadOptions
-        {
-            ValidateChecksums = true,
-            LoadAllChunks = true,
-        });
+        var package = WorldArchiveReader.Read(memoryStream);
 
         Assert.True(package.VerifyIntegrity(out string? error), error);
 
@@ -402,6 +398,42 @@ public sealed class WorldArchiveTests
         Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(memoryStream));
     }
 
+    [Theory]
+    [InlineData("missing", "complete terrain coverage")]
+    [InlineData("right edge", "invalid bounds")]
+    [InlineData("far outside", "invalid bounds")]
+    [InlineData("overlap", "chunks overlap")]
+    public void ReaderRejectsMalformedChunkCoverage(string problem, string message)
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 64, Height = 64 });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive, new WorldArchiveExportOptions { ChunkSize = 32 });
+
+        EditJsonEntry(archive, "manifest.json", manifest =>
+        {
+            var chunks = manifest["chunks"]!.AsArray();
+            switch (problem)
+            {
+                case "missing":
+                    chunks.RemoveAt(1);
+                    break;
+                case "right edge":
+                    chunks[1]!["width"] = 33;
+                    break;
+                case "far outside":
+                    chunks[1]!["tileX"] = int.MaxValue;
+                    break;
+                case "overlap":
+                    chunks[1]!["indexX"] = 0;
+                    chunks[1]!["tileX"] = 0;
+                    break;
+            }
+        });
+
+        var failure = Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive));
+        Assert.Contains(message, failure.Message);
+    }
+
     [Fact]
     public void ReaderRejectsNewerSchemaVersion()
     {
@@ -540,11 +572,7 @@ public sealed class WorldArchiveTests
 
         if (!File.Exists(path)) return; // Skip if run in isolation without artifacts folder
 
-        var package = WorldArchiveReader.ReadFromFile(path, new WorldArchiveReadOptions
-        {
-            ValidateChecksums = true,
-            LoadAllChunks = true,
-        });
+        var package = WorldArchiveReader.ReadFromFile(path);
 
         Assert.True(package.VerifyIntegrity(out string? error), error);
         Assert.Equal(512, package.Map.Width);
