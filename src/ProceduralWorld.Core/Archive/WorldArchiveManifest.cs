@@ -48,6 +48,8 @@ public sealed class WorldArchiveLayers
     public bool HasTerrain { get; set; } = true;
     public bool HasGameplay { get; set; }
     public bool HasHydrology { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? GameplayReservationBytes { get; set; }
 }
 
 public sealed class WorldArchiveChunkInfo

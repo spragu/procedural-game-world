@@ -79,12 +79,12 @@ public sealed class EncounterPlannerTests
         var terrain = TraversalTests.Terrain(16, 16, (_, _) => BiomeId.Grassland);
         var traversal = TraversalPlanner.Build(terrain, TraversalTests.SmallProfile with { RegionCount = 1 });
         var regions = RegionPlanner.Build(traversal, new(2, 8));
-        var reservations = new byte[256];
-        reservations[8 * 16 + 9] = (byte)GameplayReservation.NoSpawn;
+        var reservations = new GameplayReservation[256];
+        reservations[8 * 16 + 9] = GameplayReservation.NoSpawn;
 
         Assert.False(SitePlacement.CanSpawn(regions, reservations, new(8, 8), 0.5f));
         Assert.True(SitePlacement.CanSpawn(regions, reservations, new(7, 8), 0.5f));
-        reservations[8 * 16 + 9] = (byte)GameplayReservation.Arena;
+        reservations[8 * 16 + 9] = GameplayReservation.Arena;
         Assert.True(SitePlacement.CanSpawn(regions, reservations, new(8, 8), 0.5f));
     }
 }

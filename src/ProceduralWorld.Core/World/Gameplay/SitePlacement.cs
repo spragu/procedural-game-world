@@ -4,22 +4,22 @@ internal static class SitePlacement
 {
     public static bool CanPlace(
         RegionMap regions,
-        ReadOnlySpan<byte> reservations,
+        ReadOnlySpan<GameplayReservation> reservations,
         TilePosition center,
         float radius,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(regions);
-        return CheckFootprint(regions, reservations, center, radius, radius + regions.Traversal.Profile.PlayerRadius, byte.MaxValue, cancellationToken);
+        return CheckFootprint(regions, reservations, center, radius, radius + regions.Traversal.Profile.PlayerRadius, (GameplayReservation)ushort.MaxValue, cancellationToken);
     }
 
     public static bool CanSpawn(
-        RegionMap regions, ReadOnlySpan<byte> reservations, TilePosition center, float actorRadius, CancellationToken cancellationToken = default)
-        => CheckFootprint(regions, reservations, center, actorRadius, actorRadius, (byte)GameplayReservation.NoSpawn, cancellationToken);
+        RegionMap regions, ReadOnlySpan<GameplayReservation> reservations, TilePosition center, float actorRadius, CancellationToken cancellationToken = default)
+        => CheckFootprint(regions, reservations, center, actorRadius, actorRadius, GameplayReservation.NoSpawn, cancellationToken);
 
     private static bool CheckFootprint(
-        RegionMap regions, ReadOnlySpan<byte> reservations, TilePosition center, float radius, float clearanceRadius,
-        byte prohibited, CancellationToken cancellationToken)
+        RegionMap regions, ReadOnlySpan<GameplayReservation> reservations, TilePosition center, float radius, float clearanceRadius,
+        GameplayReservation prohibited, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(regions);
         var traversal = regions.Traversal;

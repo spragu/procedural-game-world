@@ -45,6 +45,9 @@ public sealed class WorldArchiveChunk
 
 public sealed class GameplayChunkData
 {
+    internal const int ReservationOffset = 8;
+    internal const int CompactTileSize = ReservationOffset + 1;
+
     public ushort[] ClearanceSteps { get; }
     public int[] ConnectedAreas { get; }
     public ushort[] Regions { get; }

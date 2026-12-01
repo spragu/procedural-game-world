@@ -68,6 +68,7 @@ public static class WorldArchiveWriter
         var map = result.Map;
         var gameplay = options.IncludeGameplay ? result.Gameplay : null;
         var hydrology = options.IncludeHydrology ? result.Hydrology : null;
+        bool wideReservations = gameplay is not null && HasWideReservations(gameplay.Reservations, cancellationToken);
 
         int width = map.Width;
         int height = map.Height;
@@ -105,6 +106,7 @@ public static class WorldArchiveWriter
                 HasTerrain = true,
                 HasGameplay = gameplay is not null,
                 HasHydrology = hydrology is not null,
+                GameplayReservationBytes = wideReservations ? 2 : null,
             },
             Options = map.Options,
         };
@@ -147,7 +149,7 @@ public static class WorldArchiveWriter
                 if (gameplay is not null)
                 {
                     gameplayEntryPath = $"chunks/{cx:D4}_{cy:D4}/gameplay.bin";
-                    byte[] gameplayBytes = EncodeGameplayChunk(gameplay, tileX, tileY, chunkW, chunkH, width);
+                    byte[] gameplayBytes = EncodeGameplayChunk(gameplay, tileX, tileY, chunkW, chunkH, width, wideReservations);
                     gameplayBytesLength = gameplayBytes.Length;
                     gameplaySha = ComputeSha256(gameplayBytes);
                     hashAggregator.AppendData(Encoding.UTF8.GetBytes(gameplaySha));
@@ -255,11 +257,21 @@ public static class WorldArchiveWriter
         return buffer;
     }
 
-    private const int GameplayTileSize = 9;
-
-    private static byte[] EncodeGameplayChunk(GameplayWorld gameplay, int tileX, int tileY, int width, int height, int mapWidth)
+    private static bool HasWideReservations(ReadOnlySpan<GameplayReservation> reservations, CancellationToken cancellationToken)
     {
-        byte[] buffer = new byte[width * height * GameplayTileSize];
+        for (int index = 0; index < reservations.Length; index++)
+        {
+            if ((index & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if ((ushort)reservations[index] > byte.MaxValue) return true;
+        }
+        return false;
+    }
+
+    private static byte[] EncodeGameplayChunk(GameplayWorld gameplay, int tileX, int tileY, int width, int height,
+        int mapWidth, bool wideReservations)
+    {
+        int gameplayTileSize = GameplayChunkData.CompactTileSize + (wideReservations ? 1 : 0);
+        byte[] buffer = new byte[width * height * gameplayTileSize];
         int offset = 0;
         var clearance = gameplay.Traversal.ClearanceSteps;
         var regions = gameplay.Regions.Labels;
@@ -274,13 +286,17 @@ public static class WorldArchiveWriter
                 ushort clear = clearance[mapIndex];
                 int area = connectivity.AreaAt(tileX + x, tileY + y);
                 ushort reg = regions[mapIndex];
-                byte res = reservations[mapIndex];
+                ushort res = (ushort)reservations[mapIndex];
 
                 BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(offset, 2), clear);
                 BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(offset + 2, 4), area);
                 BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(offset + 6, 2), reg);
-                buffer[offset + 8] = res;
-                offset += GameplayTileSize;
+                int reservationOffset = offset + GameplayChunkData.ReservationOffset;
+                if (wideReservations)
+                    BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(reservationOffset, 2), res);
+                else
+                    buffer[reservationOffset] = (byte)res;
+                offset += gameplayTileSize;
             }
         }
         return buffer;

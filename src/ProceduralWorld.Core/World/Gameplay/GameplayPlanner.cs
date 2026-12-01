@@ -88,7 +88,7 @@ internal static partial class GameplayPlanner
     private sealed record ProgressionLayout(GameplayInput Input, List<WorldCrossing> Crossings,
         RouteSearchWorkspace SearchWorkspace, TilePosition Entry, WorldRoute Primary, WorldRoute Alternate,
         TilePosition Arena, TilePosition[] Entrances, WorldLandmark[] Landmarks, int PlacementAttempts);
-    private sealed record ConstructedLayout(ProgressionLayout Layout, byte[] Reservations, WorldRoadNetwork? RoadNetwork);
-    private sealed record ValidatedLayout(ProgressionLayout Layout, byte[] Reservations, RegionMap Regions,
+    private sealed record ConstructedLayout(ProgressionLayout Layout, GameplayReservation[] Reservations, WorldRoadNetwork? RoadNetwork);
+    private sealed record ValidatedLayout(ProgressionLayout Layout, GameplayReservation[] Reservations, RegionMap Regions,
         WorldRoadNetwork? RoadNetwork, WorldRoute[] Routes, float MinimumClearance, float ArenaClearance);
 }

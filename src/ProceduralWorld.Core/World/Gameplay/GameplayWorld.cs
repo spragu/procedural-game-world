@@ -1,7 +1,7 @@
 namespace ProceduralWorld.Core.World.Gameplay;
 
 [Flags]
-public enum GameplayReservation : byte
+public enum GameplayReservation : ushort
 {
     None = 0,
     PrimaryRoute = 1,
@@ -12,6 +12,7 @@ public enum GameplayReservation : byte
     Starter = 32,
     OptionalSite = 64,
     NetworkRoad = 128,
+    ObstacleKeepOut = 256,
 }
 
 public enum ProgressionStage : byte
@@ -63,7 +64,7 @@ public sealed record GameplayQualityReport(
 
 public sealed class GameplayWorld
 {
-    private readonly byte[] _reservations;
+    private readonly GameplayReservation[] _reservations;
 
     internal GameplayWorld(
         RegionMap regions,
@@ -71,7 +72,7 @@ public sealed class GameplayWorld
         WorldLandmark landmark,
         WorldRoute[] routes,
         List<WorldCrossing> crossings,
-        byte[] reservations,
+        GameplayReservation[] reservations,
         GameplayQualityReport quality,
         WorldLandmark[]? landmarks = null,
         WorldSite[]? sites = null,
@@ -112,7 +113,7 @@ public sealed class GameplayWorld
     public IReadOnlyList<WorldCrossing> Crossings { get; }
     public GameplayQualityReport Quality { get; }
     public GameplayReservation ReservationAt(int x, int y) => Terrain.InBounds(x, y)
-        ? (GameplayReservation)_reservations[y * Terrain.Width + x] : GameplayReservation.None;
+        ? _reservations[y * Terrain.Width + x] : GameplayReservation.None;
     public bool CanSpawnAt(int x, int y) => Traversal.CanOccupy(x, y) && Regions.RegionAt(x, y) != 0 &&
         (ReservationAt(x, y) & GameplayReservation.NoSpawn) == 0;
     public WorldLanding? LandingAt(int x, int y)
@@ -163,7 +164,7 @@ public sealed class GameplayWorld
         }
         return null;
     }
-    internal ReadOnlySpan<byte> Reservations => _reservations;
+    internal ReadOnlySpan<GameplayReservation> Reservations => _reservations;
 }
 
 public sealed class GameplayGenerationException(string reason) : InvalidOperationException(reason);

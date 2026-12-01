@@ -10,7 +10,7 @@ internal static partial class GameplayPlanner
         var (entry, primary, alternate, landmarks) = (layout.Entry, layout.Primary, layout.Alternate, layout.Landmarks);
         var crossings = layout.Crossings;
         var searchWorkspace = layout.SearchWorkspace;
-        var reservations = new byte[terrain.TileCount];
+        var reservations = new GameplayReservation[terrain.TileCount];
         float startDanger = Math.Min(terrain[entry.X, entry.Y].Danger, profile.MaximumStarterDanger);
         float endgameDanger = landmarks[^1].TargetDanger;
         foreach (var landmark in landmarks)
@@ -22,7 +22,7 @@ internal static partial class GameplayPlanner
                     (position.X - landmark.Center.X) * scale.TileSize, (position.Y - landmark.Center.Y) * scale.TileSize, scale.TileSize);
                 tiles[index] = CrossingPlanner.Surface(tiles[index], surface ?? tiles[index].Biome,
                     elevation: surface.HasValue ? floor : tiles[index].Elevation, danger: landmark.TargetDanger);
-                reservations[index] |= (byte)GameplayReservation.Arena;
+                reservations[index] |= GameplayReservation.Arena;
             });
         }
 
@@ -30,7 +30,7 @@ internal static partial class GameplayPlanner
         BuildRoad(alternate, GameplayReservation.AlternateRoute);
         PaintDisk(entry, profile.MinimumRouteWidth * 2f, (index, _) =>
         {
-            reservations[index] |= (byte)(GameplayReservation.Starter | GameplayReservation.NoSpawn);
+            reservations[index] |= (GameplayReservation.Starter | GameplayReservation.NoSpawn);
             tiles[index] = CrossingPlanner.Surface(tiles[index], tiles[index].Biome,
                 danger: Math.Min(tiles[index].Danger, MathF.Floor(profile.MaximumStarterDanger * 255f) / 255f));
         });
@@ -46,12 +46,12 @@ internal static partial class GameplayPlanner
                 cancellationToken.ThrowIfCancellationRequested();
                 for (int column = minX; column <= maxX; column++)
                     if (crossing.DistanceTo(new TilePosition(column, row), scale.TileSize) <= profile.PlayerRadius)
-                        reservations[terrain.Index(column, row)] |= (byte)(GameplayReservation.Crossing | GameplayReservation.NoSpawn);
+                        reservations[terrain.Index(column, row)] |= (GameplayReservation.Crossing | GameplayReservation.NoSpawn);
             }
         }
         foreach (var landmark in landmarks)
             foreach (var entrance in landmark.Entrances)
-                PaintDisk(entrance, profile.ArenaExitWidth / 2f, (index, _) => reservations[index] |= (byte)GameplayReservation.NoSpawn);
+                PaintDisk(entrance, profile.ArenaExitWidth / 2f, (index, _) => reservations[index] |= GameplayReservation.NoSpawn);
 
         WorldRoadNetwork? roadNetwork = null;
         if (profile.CoastalLandingCount > 0)
@@ -80,13 +80,13 @@ internal static partial class GameplayPlanner
                         break;
                     }
                     if (!courtInterior)
-                        reservations[index] |= (byte)GameplayReservation.NoSpawn;
+                        reservations[index] |= GameplayReservation.NoSpawn;
                 });
                 PaintDisk(position, profile.MinimumRouteWidth / 2f, (index, _) =>
                 {
-                    reservations[index] |= (byte)reservation;
+                    reservations[index] |= reservation;
                     var tile = tiles[index];
-                    if ((reservations[index] & (byte)GameplayReservation.Arena) != 0 || !Biomes.Get(tile.Biome).IsPassable) return;
+                    if ((reservations[index] & GameplayReservation.Arena) != 0 || !Biomes.Get(tile.Biome).IsPassable) return;
                     tiles[index] = CrossingPlanner.Surface(tile, tile.Biome == BiomeId.RiverBridge ? BiomeId.RiverBridge : BiomeId.AncientRoad, danger: danger);
                 });
             }
@@ -120,7 +120,7 @@ internal static partial class GameplayPlanner
                     float deltaY = (terrain.Clamped(column, row + 1).Elevation - terrain.Clamped(column, row - 1).Elevation) * 0.5f;
                     int index = terrain.Index(column, row);
                     if (tiles[index].Biome == BiomeId.RiverBridge)
-                        reservations[index] |= (byte)(GameplayReservation.Crossing | GameplayReservation.NoSpawn);
+                        reservations[index] |= (GameplayReservation.Crossing | GameplayReservation.NoSpawn);
                     tiles[index] = CrossingPlanner.Surface(tiles[index], tiles[index].Biome, slope: MathF.Sqrt(deltaX * deltaX + deltaY * deltaY));
                 }
             }

@@ -352,7 +352,7 @@ The fixed outworld, schema 1 exporter and reader, and atlas archive workflow are
 ### Milestone 1: Archive exporter and reference reader (Completed)
 
 - Specified schema v1 and created engine-independent `WorldArchiveWriter` and `WorldArchiveReader` in `ProceduralWorld.Core.Archive`.
-- Packed chunked `.pworld` ZIP container with `manifest.json`, binary tile chunks (`terrain.bin` @ 11 bytes/tile, `gameplay.bin` @ 9 bytes/tile), and `metadata/` JSON entries for gameplay and hydrology.
+- Packed chunked `.pworld` ZIP container with `manifest.json`, 11-byte `terrain.bin` tile records, and `metadata/` JSON entries for gameplay and hydrology. The `gameplay.bin` tile records use 9 bytes with an 8-bit reservation field by default. With `layers.gameplayReservationBytes` set to `2`, all gameplay chunks use 10-byte records with a little-endian 16-bit reservation field.
 - Added native CLI command: `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export [path]`.
 - Implemented and verified comprehensive tests in `WorldArchiveTests`:
   - 100% field-wise round trip equality on all 11 tile fields and all gameplay/hydrology structures.

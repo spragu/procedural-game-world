@@ -7,7 +7,7 @@ internal static class EncounterPlanner
 
     public static WorldEncounter[] Build(
         RegionMap regions,
-        byte[] reservations,
+        GameplayReservation[] reservations,
         IReadOnlyList<WorldLandmark> landmarks,
         IReadOnlyList<WorldSite> sites,
         CancellationToken cancellationToken)

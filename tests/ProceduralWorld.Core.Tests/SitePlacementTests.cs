@@ -9,7 +9,7 @@ public sealed class SitePlacementTests
     public void ClearConnectedRegionCanHostASite()
     {
         var regions = Regions((_, _) => BiomeId.Grassland);
-        Assert.True(SitePlacement.CanPlace(regions, new byte[256], new(8, 8), 2f));
+        Assert.True(SitePlacement.CanPlace(regions, new GameplayReservation[256], new(8, 8), 2f));
     }
 
     [Theory]
@@ -19,13 +19,14 @@ public sealed class SitePlacementTests
     [InlineData(GameplayReservation.Arena)]
     [InlineData(GameplayReservation.Crossing)]
     [InlineData(GameplayReservation.Starter)]
+    [InlineData(GameplayReservation.ObstacleKeepOut)]
     public void EntireFootprintMustAvoidReservedTiles(GameplayReservation reservation)
     {
         var regions = Regions((_, _) => BiomeId.Grassland);
-        var reservations = new byte[256];
-        reservations[8 * 16 + 10] = (byte)reservation;
+        var reservations = new GameplayReservation[256];
+        reservations[8 * 16 + 10] = reservation;
 
-        Assert.Equal((byte)0, reservations[8 * 16 + 8]);
+        Assert.Equal(GameplayReservation.None, reservations[8 * 16 + 8]);
         Assert.False(SitePlacement.CanPlace(regions, reservations, new(8, 8), 2f));
     }
 
@@ -33,8 +34,8 @@ public sealed class SitePlacementTests
     public void TouchingReservedTileBoundsCountsAsOverlap()
     {
         var regions = Regions((_, _) => BiomeId.Grassland);
-        var reservations = new byte[256];
-        reservations[8 * 16 + 11] = (byte)GameplayReservation.NoSpawn;
+        var reservations = new GameplayReservation[256];
+        reservations[8 * 16 + 11] = GameplayReservation.NoSpawn;
 
         Assert.True(SitePlacement.CanPlace(regions, reservations, new(8, 8), 2.4f));
         Assert.False(SitePlacement.CanPlace(regions, reservations, new(8, 8), 2.5f));
@@ -44,7 +45,7 @@ public sealed class SitePlacementTests
     public void WaterAndUnconnectedIslandsCannotHostSites()
     {
         var regions = Regions((column, _) => column == 8 ? BiomeId.River : BiomeId.Grassland);
-        var reservations = new byte[256];
+        var reservations = new GameplayReservation[256];
 
         Assert.False(SitePlacement.CanPlace(regions, reservations, new(8, 8), 1f));
         Assert.False(SitePlacement.CanPlace(regions, reservations, new(6, 8), 2f));
@@ -58,7 +59,7 @@ public sealed class SitePlacementTests
         var terrain = TraversalTests.Terrain(16, 16, (_, _) => BiomeId.Grassland);
         var traversal = TraversalPlanner.Build(terrain, TraversalTests.SmallProfile with { RegionCount = 2 });
         var regions = RegionPlanner.Build(traversal, new(2, 8));
-        var reservations = new byte[256];
+        var reservations = new GameplayReservation[256];
         bool testedBoundary = false;
         for (int row = 3; row < 13; row++)
             for (int column = 3; column < 12; column++)
@@ -74,11 +75,11 @@ public sealed class SitePlacementTests
     public void PlacementChecksAreReadOnlyAndCancellable()
     {
         var regions = Regions((_, _) => BiomeId.Grassland);
-        var reservations = new byte[256];
+        var reservations = new GameplayReservation[256];
         string before = WorldFingerprint.Compute(regions.Traversal.Terrain);
         SitePlacement.CanPlace(regions, reservations, new(8, 8), 2f);
         Assert.Equal(before, WorldFingerprint.Compute(regions.Traversal.Terrain));
-        Assert.All(reservations, value => Assert.Equal((byte)0, value));
+        Assert.All(reservations, value => Assert.Equal(GameplayReservation.None, value));
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() => SitePlacement.CanPlace(regions, reservations, new(8, 8), 2f, cancellation.Token));

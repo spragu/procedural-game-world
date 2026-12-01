@@ -4,7 +4,7 @@ internal static class RoadNetworkConstruction
 {
     public static WorldRoadNetwork Build(WorldMap terrain, WorldTile[] tiles, GameplayProfile profile,
         TilePosition entry, WorldLandmark core, int landingCount, RouteSearchWorkspace workspace, CancellationToken cancellationToken,
-        byte[]? reservations = null)
+        GameplayReservation[]? reservations = null)
     {
         var natural = TraversalPlanner.Build(terrain, profile, cancellationToken);
         var planning = TraversalPlanner.BuildForRoadConstruction(terrain, profile, cancellationToken);
@@ -51,8 +51,8 @@ internal static class RoadNetworkConstruction
                     var protectedSurface = GameplayReservation.Arena | GameplayReservation.Starter |
                         GameplayReservation.PrimaryRoute | GameplayReservation.AlternateRoute;
                     if (!Biomes.Get(tiles[index].Biome).IsPassable) return;
-                    reservations[index] |= (byte)GameplayReservation.NetworkRoad;
-                    if ((reservations[index] & (byte)protectedSurface) != 0) return;
+                    reservations[index] |= GameplayReservation.NetworkRoad;
+                    if ((reservations[index] & protectedSurface) != 0) return;
                     var biome = tiles[index].Biome == BiomeId.RiverBridge ? BiomeId.RiverBridge : BiomeId.AncientRoad;
                     tiles[index] = CrossingPlanner.Surface(tiles[index], biome, danger: danger);
                 });
@@ -61,9 +61,9 @@ internal static class RoadNetworkConstruction
         foreach (var landing in network.Landings)
             Paint(landing.Center, landing.SafeRadius, index =>
             {
-                if (!Biomes.Get(tiles[index].Biome).IsPassable || (reservations[index] & (byte)GameplayReservation.Arena) != 0)
+                if (!Biomes.Get(tiles[index].Biome).IsPassable || (reservations[index] & GameplayReservation.Arena) != 0)
                     throw new GameplayGenerationException("A coastal landing overlaps blocked terrain or a progression landmark.");
-                reservations[index] |= (byte)(GameplayReservation.Starter | GameplayReservation.NoSpawn);
+                reservations[index] |= (GameplayReservation.Starter | GameplayReservation.NoSpawn);
                 tiles[index] = CrossingPlanner.Surface(tiles[index], tiles[index].Biome,
                     danger: Math.Min(tiles[index].Danger, MathF.Floor(profile.MaximumStarterDanger * 255f) / 255f));
             });
@@ -77,7 +77,7 @@ internal static class RoadNetworkConstruction
             bool clear = true;
             Paint(position, safeRadius + profile.PlayerRadius, index =>
             {
-                if ((reservations[index] & (byte)GameplayReservation.Arena) != 0) clear = false;
+                if ((reservations[index] & GameplayReservation.Arena) != 0) clear = false;
             });
             return clear;
         }

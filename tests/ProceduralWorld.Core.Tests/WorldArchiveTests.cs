@@ -60,6 +60,8 @@ public sealed class WorldArchiveTests
         Assert.True(package.Manifest.Layers.HasTerrain);
         Assert.True(package.Manifest.Layers.HasGameplay);
         Assert.True(package.Manifest.Layers.HasHydrology);
+        Assert.Null(package.Manifest.Layers.GameplayReservationBytes);
+        Assert.All(package.Manifest.Chunks, chunk => Assert.Equal(9L * chunk.Width * chunk.Height, chunk.GameplayBytes));
         string[] passNames = ["mask", "elevation", "sea level", "slope+shore", "temperature",
             "moisture", "hydrology", "danger", "classify", "gameplay crossings", "gameplay progression",
             "gameplay construction", "gameplay regions", "gameplay sites and encounters"];
@@ -126,6 +128,42 @@ public sealed class WorldArchiveTests
         Assert.Equal(origHydro.Lakes.Count, restHydro.Lakes.Count);
         Assert.Equal(origHydro.Headwaters.Count, restHydro.Headwaters.Count);
         Assert.Equal(origHydro.Confluences.Count, restHydro.Confluences.Count);
+    }
+
+    [Fact]
+    public void WideReservationFlagsRoundTripInBothArchiveReaders()
+    {
+        var original = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });
+        var gameplay = original.Gameplay!;
+        var reservations = gameplay.Reservations.ToArray();
+        var entry = gameplay.Entry;
+        int index = original.Map.Index(entry.X, entry.Y);
+        reservations[index] |= GameplayReservation.ObstacleKeepOut;
+        var withKeepOut = new GameplayWorld(gameplay.Regions, entry, gameplay.Landmark, gameplay.Routes.ToArray(),
+            gameplay.Crossings.ToList(), reservations, gameplay.Quality, gameplay.Landmarks.ToArray(),
+            gameplay.Sites.ToArray(), gameplay.Encounters.ToArray(), gameplay.RoadNetwork);
+        var world = new WorldGenerationResult(original.Map, original.Timings.ToList(), original.Elapsed,
+            original.MaxDegreeOfParallelism, withKeepOut, original.Hydrology, original.GenerationPasses?.ToList());
+
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive, new WorldArchiveExportOptions { ChunkSize = 128 });
+        archive.Position = 0;
+        var package = WorldArchiveReader.Read(archive);
+
+        Assert.True(package.VerifyIntegrity(out string? error), error);
+        Assert.Equal(2, package.Manifest.Layers.GameplayReservationBytes);
+        Assert.Equal(reservations, package.Gameplay!.Reservations.ToArray());
+        Assert.All(package.Manifest.Chunks, chunk => Assert.Equal(10L * chunk.Width * chunk.Height, chunk.GameplayBytes));
+        archive.Position = 0;
+        using var zip = new ZipArchive(archive, ZipArchiveMode.Read);
+        int chunkX = entry.X / 128;
+        int chunkY = entry.Y / 128;
+        var chunk = WorldArchiveReader.ReadChunk(zip, package.Manifest, chunkX, chunkY);
+        int localIndex = (entry.Y - chunk.TileY) * chunk.Width + entry.X - chunk.TileX;
+        Assert.Equal(reservations[index], chunk.Gameplay!.Reservations[localIndex]);
+
+        package.Manifest.Layers.GameplayReservationBytes = 3;
+        Assert.Throws<InvalidDataException>(() => WorldArchiveReader.ReadChunk(zip, package.Manifest, chunkX, chunkY));
     }
 
     [Fact]

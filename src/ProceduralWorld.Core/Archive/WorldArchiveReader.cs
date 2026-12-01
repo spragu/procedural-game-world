@@ -12,7 +12,6 @@ namespace ProceduralWorld.Core.Archive;
 
 public static class WorldArchiveReader
 {
-    private const int GameplayTileSize = 9;
     // The smallest supported chunk size allows 65,536 records in a 4096-square raster.
     private const long MaximumManifestBytes = 64L * 1024 * 1024;
 
@@ -74,7 +73,8 @@ public static class WorldArchiveReader
         if (manifest.SchemaVersion > WorldArchiveManifest.CurrentSchemaVersion)
             throw new NotSupportedException($"Archive schema version {manifest.SchemaVersion} is newer than supported version {WorldArchiveManifest.CurrentSchemaVersion}.");
 
-        ValidateLayout(manifest, entries, cancellationToken);
+        int gameplayTileSize = GetGameplayTileSize(manifest.Layers);
+        ValidateLayout(manifest, entries, gameplayTileSize, cancellationToken);
         var dims = manifest.Dimensions;
 
         var scale = new WorldScale(dims.TileSize, dims.Width * dims.TileSize, dims.Height * dims.TileSize);
@@ -90,14 +90,14 @@ public static class WorldArchiveReader
         ushort[]? clearanceArray = manifest.Layers.HasGameplay ? new ushort[expectedTileCount] : null;
         int[]? areaArray = manifest.Layers.HasGameplay ? new int[expectedTileCount] : null;
         ushort[]? regionArray = manifest.Layers.HasGameplay ? new ushort[expectedTileCount] : null;
-        byte[]? reservationArray = manifest.Layers.HasGameplay ? new byte[expectedTileCount] : null;
+        GameplayReservation[]? reservationArray = manifest.Layers.HasGameplay ? new GameplayReservation[expectedTileCount] : null;
 
         var loadedChunks = new Dictionary<(int X, int Y), WorldArchiveChunk>(manifest.Chunks.Count);
 
         foreach (var chunkInfo in manifest.Chunks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var chunk = ReadChunkInternal(zip, chunkInfo, options.ValidateChecksums, contentHash);
+            var chunk = ReadChunkInternal(zip, chunkInfo, gameplayTileSize, options.ValidateChecksums, contentHash);
             loadedChunks[(chunk.IndexX, chunk.IndexY)] = chunk;
 
             // Copy chunk into global world arrays
@@ -119,7 +119,7 @@ public static class WorldArchiveReader
                         clearanceArray[worldIndex] = gp.ClearanceSteps[chunkIndex];
                         areaArray[worldIndex] = gp.ConnectedAreas[chunkIndex];
                         regionArray[worldIndex] = gp.Regions[chunkIndex];
-                        reservationArray[worldIndex] = (byte)gp.Reservations[chunkIndex];
+                        reservationArray[worldIndex] = gp.Reservations[chunkIndex];
                     }
                 }
             }
@@ -199,7 +199,7 @@ public static class WorldArchiveReader
     }
 
     private static void ValidateLayout(WorldArchiveManifest manifest,
-        Dictionary<string, ZipArchiveEntry> entries, CancellationToken cancellationToken)
+        Dictionary<string, ZipArchiveEntry> entries, int gameplayTileSize, CancellationToken cancellationToken)
     {
         if (manifest.SchemaVersion <= 0 || manifest.Options is null || manifest.Chunks is null ||
             manifest.Layers is not { HasTerrain: true })
@@ -228,7 +228,7 @@ public static class WorldArchiveReader
             int tileCount = chunk.Width * chunk.Height;
             CheckPayload(chunk.TerrainEntry, chunk.TerrainBytes, tileCount * WorldTile.CanonicalSize);
             if (manifest.Layers.HasGameplay)
-                CheckPayload(chunk.GameplayEntry, chunk.GameplayBytes, tileCount * GameplayTileSize);
+                CheckPayload(chunk.GameplayEntry, chunk.GameplayBytes, tileCount * gameplayTileSize);
             else if (chunk.GameplayEntry is not null)
                 throw new InvalidDataException("Archive contains an undeclared gameplay chunk.");
         }
@@ -307,12 +307,21 @@ public static class WorldArchiveReader
         if (chunkInfo.GameplayEntry is not null)
             ValidateSafeZipEntryPath(chunkInfo.GameplayEntry);
 
-        return ReadChunkInternal(archive, chunkInfo, validateChecksum);
+        return ReadChunkInternal(archive, chunkInfo, GetGameplayTileSize(manifest.Layers), validateChecksum);
+    }
+
+    private static int GetGameplayTileSize(WorldArchiveLayers? layers)
+    {
+        int reservationBytes = layers?.GameplayReservationBytes ?? 1;
+        if (reservationBytes is < 1 or > 2 || layers is { HasGameplay: false, GameplayReservationBytes: not null })
+            throw new InvalidDataException("Archive has an invalid gameplay reservation width.");
+        return GameplayChunkData.ReservationOffset + reservationBytes;
     }
 
     private static WorldArchiveChunk ReadChunkInternal(
         ZipArchive zip,
         WorldArchiveChunkInfo info,
+        int gameplayTileSize,
         bool validateChecksum,
         IncrementalHash? contentHash = null)
     {
@@ -344,7 +353,7 @@ public static class WorldArchiveReader
             var gpEntry = zip.GetEntry(info.GameplayEntry)
                 ?? throw new InvalidDataException($"Missing gameplay chunk entry: '{info.GameplayEntry}'.");
 
-            int expectedGpBytes = tileCount * GameplayTileSize;
+            int expectedGpBytes = tileCount * gameplayTileSize;
             if (info.GameplayBytes != expectedGpBytes || gpEntry.Length != expectedGpBytes)
                 throw new InvalidDataException($"Gameplay chunk '{info.GameplayEntry}' length ({gpEntry.Length}) does not match expected ({expectedGpBytes}).");
 
@@ -364,8 +373,11 @@ public static class WorldArchiveReader
                 clearance[i] = BinaryPrimitives.ReadUInt16LittleEndian(gpBytes.AsSpan(gpOffset, 2));
                 area[i] = BinaryPrimitives.ReadInt32LittleEndian(gpBytes.AsSpan(gpOffset + 2, 4));
                 region[i] = BinaryPrimitives.ReadUInt16LittleEndian(gpBytes.AsSpan(gpOffset + 6, 2));
-                reservations[i] = (GameplayReservation)gpBytes[gpOffset + 8];
-                gpOffset += GameplayTileSize;
+                int reservationOffset = gpOffset + GameplayChunkData.ReservationOffset;
+                reservations[i] = (GameplayReservation)(gameplayTileSize == GameplayChunkData.CompactTileSize
+                    ? gpBytes[reservationOffset]
+                    : BinaryPrimitives.ReadUInt16LittleEndian(gpBytes.AsSpan(reservationOffset, 2)));
+                gpOffset += gameplayTileSize;
             }
 
             gameplayData = new GameplayChunkData(clearance, area, region, reservations);

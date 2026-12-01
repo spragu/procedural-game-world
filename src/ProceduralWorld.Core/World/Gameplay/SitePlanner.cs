@@ -8,7 +8,7 @@ internal static class SitePlanner
 
     public static WorldSite[] Plan(
         RegionMap regions,
-        ReadOnlySpan<byte> reservations,
+        ReadOnlySpan<GameplayReservation> reservations,
         TilePosition entry,
         CancellationToken cancellationToken = default)
     {
@@ -19,7 +19,7 @@ internal static class SitePlanner
 
     private static WorldSite[] Plan(
         RegionMap regions,
-        ReadOnlySpan<byte> reservations,
+        ReadOnlySpan<GameplayReservation> reservations,
         TilePosition entry,
         ulong seed,
         CancellationToken cancellationToken)
@@ -99,7 +99,7 @@ internal static class SitePlanner
     public static WorldSite[] Build(
         RegionMap regions,
         WorldTile[] tiles,
-        byte[] reservations,
+        GameplayReservation[] reservations,
         TilePosition entry,
         ulong seed,
         CancellationToken cancellationToken)
@@ -121,12 +121,12 @@ internal static class SitePlanner
                     float offsetY = (row - site.Center.Y) * tileSize;
                     if (offsetX * offsetX + offsetY * offsetY > site.Radius * site.Radius) continue;
                     int index = terrain.Index(column, row);
-                    reservations[index] |= (byte)GameplayReservation.OptionalSite;
+                    reservations[index] |= GameplayReservation.OptionalSite;
                     var surface = SiteTemplate.SurfaceAt(site, offsetX, offsetY, tileSize);
                     if (surface.HasValue) tiles[index] = CrossingPlanner.Surface(tiles[index], surface.Value);
                     if (site.Kind != WorldSiteKind.PublicEvent ||
                         IsArrival(column, row, site.Arrival) || IsArrival(column, row, site.Retreat))
-                        reservations[index] |= (byte)GameplayReservation.NoSpawn;
+                        reservations[index] |= GameplayReservation.NoSpawn;
                 }
             }
         }

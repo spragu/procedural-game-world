@@ -71,8 +71,8 @@ public sealed class SitePlannerTests
     {
         var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });
         var world = result.Gameplay!;
-        var reservations = new byte[result.Map.TileCount];
-        Array.Fill(reservations, (byte)GameplayReservation.NoSpawn);
+        var reservations = new GameplayReservation[result.Map.TileCount];
+        Array.Fill(reservations, GameplayReservation.NoSpawn);
 
         Assert.Empty(SitePlanner.Plan(world.Regions, reservations, world.Entry));
     }
