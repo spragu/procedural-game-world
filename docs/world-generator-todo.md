@@ -162,13 +162,14 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   the rule to route width instead.
   - Done when: a test accepts radii 0.5 and 0.35 at 2 units per tile.
   - Review [3.6] item 6. Decision 1.
-- [ ] **P1-7 Add the shared scale file.** One small file with the game's real values: player radius 0.35,
+- [x] **P1-7 Add the shared scale file.** `218c31a` One small file with the game's real values: player radius 0.35,
   movement speed 4 to 10, camera footprint 42 units deep and 74.7 wide at 16:9, enemy acquire range 14 and
   fire range 10, enemy bullet radius 0.2 and lifetime 4 s. The generator derives road width, court size,
   obstacle gaps and safe radii from it. Today's defaults are radius 1.0 and speed 6. Choose where the file
   lives so that both projects can read it.
   - Done when: the default profile is built from the file.
   - After P1-6. Changes output. Review [3.7].
+  - The shared source is `catalogue/gameplay-scale.json`. Gameplay layout v7 uses a 0.35-unit body radius and estimates travel at the 7-unit/s midpoint.
 - [ ] **P1-8 Game: agree with the scale file.** The same values live in `ProjectileRules`, `ActorRules`,
   `GameplayViewRules` and `SPAWN_DIRECTOR.md`. Make the game the file's second reader, or add a check that
   fails when the two disagree.
