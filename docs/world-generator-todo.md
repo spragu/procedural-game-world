@@ -259,13 +259,15 @@ older archives keep verifying and Elderglen's continent stays repeatable.
 
 ### Tests and CI
 
-- [ ] **P1-19 Golden fingerprints on three runtimes.** Add Linux to `.github/workflows/validate.yml`, and
+- [x] **P1-19 Golden fingerprints on three runtimes.** `72b7b80` Add Linux to `.github/workflows/validate.yml`, and
   check golden terrain fingerprints and content hashes on Windows, Linux and the browser build.
   `ExportDeterminismSameWorldProducesSameContentHash` exports twice in one process, so it cannot see a
   platform difference. Nine lines call `MathF.Pow`, `MathF.Exp`, `Math.Atan2`, `Math.Sin` or `Math.Cos`;
   replace them only if a platform disagrees.
   - Done when: CI fails if any of the three produces a different fingerprint or content hash for a golden
     world.
+  - Checked: Windows, Linux and the published WebAssembly atlas exported the same pinned fingerprint and
+    content hash. No math changes were needed.
   - After P1-16. Review [6.1], [7.5].
 - [ ] **P1-20 Make the staged-archive test real.** `VerifyIntegritySucceedsOnExistingStagedWorldArchive`
   returns early when its file is missing, and the file is under an ignored folder, so in CI it passes without
