@@ -134,7 +134,7 @@ older archives keep verifying and Elderglen's continent stays repeatable.
   verify with that format.
   - Done when: the pinned Elderglen archive still verifies after an option is added. P1-4 adds the first.
   - Review [6.2].
-  - The pinned landmark-pads archive verified with fingerprint format 4. Repeat this check in P1-4.
+  - The pinned landmark-pads archive verified as format 4 before and after P1-4 added the physical-size option.
 - [x] **P1-3 Guard Elderglen's continent.** `c27694b` Add a test that regenerates Elderglen's recipe and compares the
   output of the land mask, elevation and sea level passes with a stored hash. From here on, a change to one
   of those passes or to its seed offsets is a new pass version, and today's stays selectable.
@@ -144,12 +144,13 @@ older archives keep verifying and Elderglen's continent stays repeatable.
 
 ### Scale as an input
 
-- [ ] **P1-4 Make world size and tile size the inputs.** In `WorldGenerationOptions`, the export command and
+- [x] **P1-4 Make world size and tile size the inputs.** `dd566a7` In `WorldGenerationOptions`, the export command and
   the manifest, state the world size in units and the tile size, and derive the raster. A terrain-only export
   must stop borrowing an extent of 1024.
   - Done when: 4096 units at 2 units per tile gives 2048 x 2048 tiles, the manifest records both, and
     existing recipes produce the same tiles.
   - After P1-2. Review [3.6] item 1, [6.4]. Decisions 1 and 2.
+  - A native terrain export at 4096 by 4096 units and 2 units per tile verified at 2048 by 2048 tiles, with all dimensions recorded in the manifest.
 - [ ] **P1-5 Atlas presets in world units.** A preset reads "4096 units at 2 units per tile", not
   "2048 x 2048". Choosing a larger map grows the world instead of shrinking the tile, and the tile size shows
   before generation. Add movement speed and route width beside extent, player radius and arena radius.
