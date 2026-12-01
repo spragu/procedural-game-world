@@ -453,11 +453,14 @@ What the two projects agree on: movement rules, sight limits, the archive format
 
 ### Blocking water, rehearsed on Elderglen
 
-- [ ] **P3-1 Traversal table in the catalogue.** One table for both projects: deep ocean, ocean, lake and
+- [x] **P3-1 Traversal table in the catalogue.** (`70706ed`) One table for both projects: deep ocean, ocean, lake and
   river block; shallow water, reef and stream slow; glacier is walkable and slow. In `TraversalMap`, shallow
   water, reef and glacier block today and become walkable. Sites and landings are not placed on glacier;
   roads may cross a frozen river. Define the optional archive entry that carries the table.
   - Done when: `TraversalMap` takes its rules from the table, with a test for each class.
+  - Checked: 519/519 core tests, 15/15 canvas tests and 30/30 quick quality seeds passed. The full
+    sweep accepted 100/100 islands, 100/100 continents and 97/100 archipelagos. Windows and Linux
+    golden worlds matched the fingerprint and the base, collision and traversal hashes.
   - After P2-3. Changes output. Review [4.3], [10.2]. Decisions 6, 8 and 11.
 - [ ] **P3-2 A `repack` command.** It adds or replaces one entry in an existing archive and copies every
   other entry byte for byte. Start the command-line tool of P7-1 with it.
