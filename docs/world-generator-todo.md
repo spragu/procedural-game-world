@@ -459,16 +459,22 @@ What the two projects agree on: movement rules, sight limits, the archive format
   roads may cross a frozen river. Define the optional archive entry that carries the table.
   - Done when: `TraversalMap` takes its rules from the table, with a test for each class.
   - Checked: 519/519 core tests, 15/15 canvas tests and 30/30 quick quality seeds passed. The full
-    sweep accepted 100/100 islands, 100/100 continents and 97/100 archipelagos. Windows and Linux
-    golden worlds matched the fingerprint and the base, collision and traversal hashes.
+    sweep accepted 100/100 islands, 100/100 continents and 97/100 archipelagos. Windows, Linux and
+    published WebAssembly matched the golden fingerprint and the base, collision and traversal hashes.
   - After P2-3. Changes output. Review [4.3], [10.2]. Decisions 6, 8 and 11.
-- [ ] **P3-2 A `repack` command.** It adds or replaces one entry in an existing archive and copies every
+- [x] **P3-2 A `repack` command.** (`d89dbf0`) It adds or replaces one entry in an existing archive and copies every
   other entry byte for byte. Start the command-line tool of P7-1 with it.
   - Done when: a test repacks an archive and finds every untouched entry identical.
+  - Checked: the addition and replacement test matched every untouched entry by SHA-256. The CLI built
+    and repacked a generated archive. 520/520 core tests and 30/30 quick quality seeds passed.
   - After P1-16. Review [8], [10.2]. Decision 9.
-- [ ] **P3-3 Repackage Elderglen with the traversal table.** Start from the archive the game pins today, the
+- [x] **P3-3 Repackage Elderglen with the traversal table.** (game `a5895b68`) Start from the archive the game pins today, the
   one with the landmark pads. Add the table and change nothing else.
   - Done when: every existing entry is identical, and the new file's SHA-256 is noted here.
+  - Checked: all 516 previous entry hashes match, including the manifest and the landmark pads.
+    `metadata/traversal.json` is the sole addition. The current live pin still matches the source archive.
+    The new `elderglen-expanse-traversal.pworld` SHA-256 is
+    `853b44a877d351d2b5aaea1fc82734b9c12cc113d0d0f4338942d6412c47cd87`.
   - After P3-1 and P3-2. Review [6.5], [10.2]. Decision 9.
 - [ ] **P3-4 Crossing spacing in the quality report.** Bank distance to the nearest bridge, ford or stream.
   - Done when: the report reproduces Elderglen's figures under the decided rule: median 15 units, 90th
