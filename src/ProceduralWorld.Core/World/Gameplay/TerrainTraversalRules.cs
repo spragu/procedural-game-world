@@ -1,0 +1,57 @@
+using System.Text;
+using System.Text.Json;
+
+namespace ProceduralWorld.Core.World.Gameplay;
+
+internal sealed class TerrainTraversalRules(float[] movementMultipliers, byte[]? archiveJson)
+{
+    internal const string ArchiveEntryName = "metadata/traversal.json";
+    internal const int MaximumArchiveBytes = 16 * 1024;
+    internal static TerrainTraversalRules Legacy { get; } = new(DefaultMultipliers(), null);
+    internal static TerrainTraversalRules Current { get; } = LoadCurrent();
+
+    internal ReadOnlySpan<byte> ArchiveJson => archiveJson;
+    internal float Multiplier(BiomeId biome) => movementMultipliers[(byte)biome];
+    internal bool CanWalk(BiomeId biome) => Multiplier(biome) > 0f;
+    internal bool AllowsSiteOrLanding(BiomeId biome) => CanWalk(biome) && !Biomes.Get(biome).IsWater && biome != BiomeId.Glacier;
+
+    internal static TerrainTraversalRules Read(byte[] json)
+    {
+        if (json.Length is < 1 or > MaximumArchiveBytes) throw new InvalidDataException("Traversal table size is out of bounds.");
+        using var document = JsonDocument.Parse(json);
+        var table = document.RootElement;
+        if (table.ValueKind != JsonValueKind.Object || !table.TryGetProperty("version", out var version) ||
+            version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int format) || format != 1 ||
+            !table.TryGetProperty("movementMultipliers", out var entries) || entries.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Expected a version 1 traversal table with movement multipliers.");
+
+        var multipliers = DefaultMultipliers();
+        var seen = new HashSet<BiomeId>();
+        foreach (var entry in entries.EnumerateObject())
+        {
+            if (!Enum.TryParse<BiomeId>(entry.Name, out var biome) || Enum.GetName(biome) != entry.Name || !seen.Add(biome) ||
+                entry.Value.ValueKind != JsonValueKind.Number || !entry.Value.TryGetSingle(out float multiplier) ||
+                !float.IsFinite(multiplier) || multiplier is < 0f or > 1f)
+                throw new InvalidDataException($"Invalid traversal multiplier for '{entry.Name}'.");
+            multipliers[(byte)biome] = multiplier;
+        }
+
+        return new(multipliers, json);
+    }
+
+    private static TerrainTraversalRules LoadCurrent()
+    {
+        using var stream = typeof(TerrainTraversalRules).Assembly.GetManifestResourceStream("ProceduralWorld.Core.Catalogue.Traversal.json")
+            ?? throw new InvalidOperationException("The embedded traversal table is missing.");
+        using var reader = new StreamReader(stream);
+        return Read(Encoding.UTF8.GetBytes(reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal)));
+    }
+
+    private static float[] DefaultMultipliers()
+    {
+        var multipliers = new float[256];
+        foreach (BiomeId biome in Enum.GetValues<BiomeId>())
+            multipliers[(byte)biome] = Biomes.Get(biome).IsPassable ? 1f : 0f;
+        return multipliers;
+    }
+}

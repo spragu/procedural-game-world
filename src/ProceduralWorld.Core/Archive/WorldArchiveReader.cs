@@ -77,6 +77,8 @@ public static class WorldArchiveReader
         int gameplayTileSize = GetGameplayTileSize(manifest.Layers);
         ValidateLayout(manifest, entries, gameplayTileSize, cancellationToken);
         var dims = manifest.Dimensions;
+        var traversalRules = entries.TryGetValue(TerrainTraversalRules.ArchiveEntryName, out var traversalEntry)
+            ? TerrainTraversalRules.Read(ReadEntryBytes(traversalEntry)) : TerrainTraversalRules.Legacy;
 
         var scale = new WorldScale(dims.TileSize, dims.Width * dims.TileSize, dims.Height * dims.TileSize);
         if (manifest.FingerprintFormatVersion == WorldFingerprint.PhysicalScaleFormatVersion &&
@@ -160,7 +162,7 @@ public static class WorldArchiveReader
                 ?? throw new InvalidDataException("Manifest options missing GameplayProfile despite HasGameplay flag.");
 
             var worldScale = gameplayProfile.GetScale(map);
-            var traversal = new TraversalMap(map, gameplayProfile, worldScale, clearanceArray);
+            var traversal = new TraversalMap(map, gameplayProfile, worldScale, clearanceArray, traversalRules);
             var connectivity = new ConnectivityMap(traversal, areaArray, gameplayDto.ConnectedAreas);
             var regionMap = new RegionMap(traversal, connectivity, gameplayDto.PlayableAreaId, regionArray, gameplayDto.Regions);
 
@@ -179,7 +181,7 @@ public static class WorldArchiveReader
                 ReadCollisionPlane(manifest, entries, expectedTileCount, cancellationToken));
         }
 
-        return new WorldArchivePackage(manifest, map, gameplayWorld, hydrology, loadedChunks);
+        return new WorldArchivePackage(manifest, map, gameplayWorld, hydrology, loadedChunks) { TraversalRules = traversalRules };
     }
 
     private static Dictionary<string, ZipArchiveEntry> ValidateEntries(
@@ -216,7 +218,8 @@ public static class WorldArchiveReader
             throw new InvalidDataException("Archive chunks do not provide complete terrain coverage.");
 
         var used = new HashSet<string>(StringComparer.Ordinal)
-            { "manifest.json", "metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName };
+            { "manifest.json", "metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName,
+                TerrainTraversalRules.ArchiveEntryName };
         var occupied = new bool[manifest.Chunks.Count];
         foreach (var chunk in manifest.Chunks)
         {
@@ -238,6 +241,9 @@ public static class WorldArchiveReader
 
         if (manifest.Layers.HasGameplay) CheckMetadata("metadata/gameplay.json");
         if (manifest.Layers.HasHydrology) CheckMetadata("metadata/hydrology.json");
+        if (entries.TryGetValue(TerrainTraversalRules.ArchiveEntryName, out var table) &&
+            table.Length is < 1 or > TerrainTraversalRules.MaximumArchiveBytes)
+            throw new InvalidDataException("Archive traversal table size is out of bounds.");
         if (entries.TryGetValue(WorldArchiveManifest.CollisionEntryName, out var collisionEntry))
         {
             if (!manifest.Layers.HasGameplay || manifest.CollisionSha256 is null || collisionEntry.Length != dims.Width * dims.Height)

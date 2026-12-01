@@ -38,7 +38,7 @@ WorldLandmark endgame = world.Landmark;
 The default atlas requests a gameplay profile. Set `Gameplay = null` in the core
 or uncheck **Construct playable world** in the atlas for terrain-only generation.
 The profile and layout version are included in the world fingerprint. Generator
-version is 7, gameplay layout version is 9, and fingerprint format is 5.
+version is 7, gameplay layout version is 10, and fingerprint format is 5.
 
 Gameplay runs eight versioned passes in order. Crossings prepare terrain for route
 search, progression places the entry and landmarks, construction builds the
@@ -47,6 +47,12 @@ and clearance. Sites and encounters are placed before obstacles. The final trave
 pass rebuilds clearance and regions, and obstacle validation checks reachability,
 roads, and spawn points. Each pass has a stable seed
 domain and a typed result for the next pass. The archive manifest records their versions.
+
+The movement table in `catalogue/traversal.json` blocks deep ocean, ocean, lakes,
+and rivers. Shallows, coral reefs, streams, and glaciers allow walking at 65%, 60%,
+75%, and 80% of normal speed, respectively. Route travel times account for these
+speeds. Landing pads and landmark footprints are selected using dry-ground
+clearance, while roads can cross ice.
 
 `GameplayGenerationException` means a valid profile could not be satisfied by the
 chosen terrain within bounded placement attempts. No partial world is returned and

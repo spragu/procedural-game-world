@@ -5,6 +5,38 @@ namespace ProceduralWorld.Core.Tests;
 
 public sealed class TraversalTests
 {
+    [Theory]
+    [InlineData(BiomeId.DeepOcean, 0f)]
+    [InlineData(BiomeId.Ocean, 0f)]
+    [InlineData(BiomeId.Lake, 0f)]
+    [InlineData(BiomeId.River, 0f)]
+    [InlineData(BiomeId.ShallowWater, 0.65f)]
+    [InlineData(BiomeId.CoralReef, 0.60f)]
+    [InlineData(BiomeId.Stream, 0.75f)]
+    [InlineData(BiomeId.Glacier, 0.80f)]
+    [InlineData(BiomeId.Grassland, 1f)]
+    public void SharedTraversalTableControlsWalkingAndSpeed(BiomeId biome, float multiplier)
+    {
+        var map = Terrain(16, 16, (_, _) => biome);
+        var traversal = TraversalPlanner.Build(map, SmallProfile);
+        Assert.Equal(multiplier > 0f, traversal.CanOccupy(8, 8));
+        Assert.Equal(multiplier, traversal.TerrainSpeedMultiplierAt(8, 8));
+        Assert.Equal(biome == BiomeId.Grassland, traversal.Rules.AllowsSiteOrLanding(biome));
+    }
+
+    [Fact]
+    public void RoutesCanCrossGlacierAndAccountForSlowerTravel()
+    {
+        var map = Terrain(16, 16, (x, _) => x == 8 ? BiomeId.Glacier : BiomeId.Grassland);
+        var traversal = TraversalPlanner.Build(map, SmallProfile);
+        var route = RoutePlanner.Find(traversal, new(3, 8), new(12, 8), SmallProfile.PlayerRadius);
+        Assert.NotNull(route);
+        Assert.Contains(new TilePosition(8, 8), route.Tiles);
+        Assert.InRange(route.TravelSeconds * SmallProfile.MovementSpeed, 9.24f, 9.26f);
+        var regions = RegionPlanner.Build(traversal, new(3, 8));
+        Assert.False(SitePlacement.CanPlace(regions, new GameplayReservation[map.TileCount], new(8, 8), 1f));
+    }
+
     internal static GameplayProfile SmallProfile => new()
     {
         WorldExtent = 16f,

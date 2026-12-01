@@ -105,7 +105,7 @@ public sealed class GameplayWorld
         });
     }
 
-    public const int LayoutVersion = 9;
+    public const int LayoutVersion = 10;
     public WorldMap Terrain => Regions.Traversal.Terrain;
     public GameplayProfile Profile => Regions.Traversal.Profile;
     public TraversalMap Traversal => Regions.Traversal;

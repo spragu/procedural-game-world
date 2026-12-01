@@ -20,7 +20,7 @@ internal static class ObstaclePlacement
         var originalBlockers = TraversalPlanner.BuildClearanceSteps(terrain.Width, terrain.Height, index =>
         {
             var biome = Biomes.Get(terrain.Tiles[index].Biome);
-            return biome.IsWater || !biome.IsPassable;
+            return biome.IsWater || !traversal.Rules.CanWalk(biome.Id);
         }, edgesBlock: true, cancellationToken);
         var collision = new WorldTileCollision[terrain.TileCount];
         var obstacles = new List<WorldObstacle>();

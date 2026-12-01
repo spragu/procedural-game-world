@@ -4,17 +4,21 @@ public sealed class TraversalMap
 {
     private readonly ushort[] _clearance;
 
-    internal TraversalMap(WorldMap terrain, GameplayProfile profile, WorldScale scale, ushort[] clearance)
+    internal TraversalMap(WorldMap terrain, GameplayProfile profile, WorldScale scale, ushort[] clearance, TerrainTraversalRules rules)
     {
         Terrain = terrain;
         Profile = profile;
         Scale = scale;
         _clearance = clearance;
+        Rules = rules;
     }
 
     public WorldMap Terrain { get; }
     public GameplayProfile Profile { get; }
     public WorldScale Scale { get; }
+    internal TerrainTraversalRules Rules { get; }
+
+    public float TerrainSpeedMultiplierAt(int x, int y) => Terrain.InBounds(x, y) ? Rules.Multiplier(Terrain[x, y].Biome) : 0f;
 
     public float ClearanceAt(int x, int y) => Terrain.InBounds(x, y)
         ? Math.Max(0f, _clearance[y * Terrain.Width + x] - 0.5f) * Scale.TileSize
@@ -43,16 +47,19 @@ public sealed class TraversalMap
 public static class TraversalPlanner
 {
     public static TraversalMap Build(WorldMap terrain, GameplayProfile profile, CancellationToken cancellationToken = default)
-        => Build(terrain, profile, false, default, cancellationToken);
+        => Build(terrain, profile, false, false, default, cancellationToken);
+
+    internal static TraversalMap BuildForFoundations(WorldMap terrain, GameplayProfile profile, CancellationToken cancellationToken)
+        => Build(terrain, profile, false, true, default, cancellationToken);
 
     internal static TraversalMap BuildForRoadConstruction(WorldMap terrain, GameplayProfile profile, CancellationToken cancellationToken)
-        => Build(terrain, profile, true, default, cancellationToken);
+        => Build(terrain, profile, true, false, default, cancellationToken);
 
     internal static TraversalMap BuildWithObstacles(WorldMap terrain, GameplayProfile profile,
         ReadOnlyMemory<WorldTileCollision> collision, CancellationToken cancellationToken)
-        => Build(terrain, profile, false, collision, cancellationToken);
+        => Build(terrain, profile, false, false, collision, cancellationToken);
 
-    private static TraversalMap Build(WorldMap terrain, GameplayProfile profile, bool bridgeRivers,
+    private static TraversalMap Build(WorldMap terrain, GameplayProfile profile, bool bridgeRivers, bool foundationsOnly,
         ReadOnlyMemory<WorldTileCollision> collision, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(terrain);
@@ -61,13 +68,14 @@ public static class TraversalPlanner
             throw new ArgumentException("Collision dimensions do not match the terrain.", nameof(collision));
         WorldScale scale = profile.GetScale(terrain);
         var clearance = BuildClearanceSteps(terrain.Width, terrain.Height, IsBlocked, edgesBlock: true, cancellationToken);
-        return new TraversalMap(terrain, profile, scale, clearance);
+        return new TraversalMap(terrain, profile, scale, clearance, TerrainTraversalRules.Current);
 
         bool IsBlocked(int index)
         {
             if (!collision.IsEmpty && (collision.Span[index] & WorldTileCollision.BlocksWalking) != 0) return true;
             var biome = terrain.Tiles[index].Biome;
-            return !Biomes.Get(biome).IsPassable && !(bridgeRivers && biome == BiomeId.River);
+            if (foundationsOnly) return !TerrainTraversalRules.Current.AllowsSiteOrLanding(biome);
+            return !TerrainTraversalRules.Current.CanWalk(biome) && !(bridgeRivers && biome == BiomeId.River);
         }
     }
 

@@ -29,7 +29,8 @@ public sealed class WorldGenerationResult
         int maxDegreeOfParallelism,
         GameplayWorld? gameplay = null,
         WorldHydrology? hydrology = null,
-        List<GenerationPassVersion>? generationPasses = null)
+        List<GenerationPassVersion>? generationPasses = null,
+        TerrainTraversalRules? traversalRules = null)
     {
         Map = map;
         Timings = timings.AsReadOnly();
@@ -38,6 +39,7 @@ public sealed class WorldGenerationResult
         Gameplay = gameplay;
         Hydrology = hydrology;
         GenerationPasses = generationPasses?.AsReadOnly();
+        TraversalRules = traversalRules ?? gameplay?.Traversal.Rules ?? TerrainTraversalRules.Current;
     }
 
     public WorldMap Map { get; }
@@ -48,6 +50,7 @@ public sealed class WorldGenerationResult
 
     public IReadOnlyList<GenerationPassTiming> Timings { get; }
     public IReadOnlyList<GenerationPassVersion>? GenerationPasses { get; }
+    internal TerrainTraversalRules TraversalRules { get; }
 
     public TimeSpan Elapsed { get; }
 

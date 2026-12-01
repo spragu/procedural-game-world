@@ -172,6 +172,7 @@ public static class RoutePlanner
             var path = new List<TilePosition>();
             int current = destinationIndex;
             float length = 0f;
+            float slowTerrainCost = 0f;
             while (current != startIndex)
             {
                 if ((path.Count & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
@@ -182,13 +183,16 @@ public static class RoutePlanner
                 {
                     path.Add(new(current % width, current / width));
                     length += stepLength;
+                    float multiplier = traversal.Rules.Multiplier(terrain.Tiles[current].Biome);
+                    if (multiplier is > 0f and < 1f) slowTerrainCost += stepLength * (1f / multiplier - 1f);
                     current -= direction.Y * width + direction.X;
                 }
             }
             path.Add(start);
             path.Reverse();
             length *= traversal.Scale.TileSize;
-            return new WorldRoute("Route", path.AsReadOnly(), length, length / traversal.Profile.MovementSpeed);
+            float travelDistance = length + slowTerrainCost * traversal.Scale.TileSize;
+            return new WorldRoute("Route", path.AsReadOnly(), length, travelDistance / traversal.Profile.MovementSpeed);
         }
     }
 }

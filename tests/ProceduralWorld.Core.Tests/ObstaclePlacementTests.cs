@@ -10,7 +10,7 @@ public sealed class ObstaclePlacementTests
     public void PlacesLargestFirstAndLeavesAGapFromEveryBlocker()
     {
         var terrain = TraversalTests.Terrain(64, 64, (x, y) => x == 8 ? BiomeId.Lake :
-            (x, y) == (30, 34) ? BiomeId.Glacier : BiomeId.TemperateForest);
+            (x, y) == (30, 34) ? BiomeId.Stream : BiomeId.TemperateForest);
         var profile = TraversalTests.SmallProfile with { WorldExtent = 64f };
         var traversal = TraversalPlanner.Build(terrain, profile);
         var regions = RegionPlanner.Build(traversal, new(20, 16));

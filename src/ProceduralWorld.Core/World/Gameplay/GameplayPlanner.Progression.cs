@@ -9,6 +9,7 @@ internal static partial class GameplayPlanner
         var crossings = prepared.Crossings;
         var traversal = prepared.Traversal;
         var cancellationToken = context.CancellationToken;
+        var foundations = TraversalPlanner.BuildForFoundations(terrain, profile, cancellationToken);
         float routeRadius = RouteRadius(profile);
         float planningRadius = routeRadius + Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth);
         var connections = ConnectivityMap.Build(traversal, routeRadius, cancellationToken);
@@ -65,7 +66,7 @@ internal static partial class GameplayPlanner
                     try
                     {
                         IReadOnlyList<WorldCrossing> plannedCrossings = trial is null ? crossings : crossings.Append(trial).ToArray();
-                        candidateLandmarks = ProgressionPlanner.Plan(traversal, mainRoute,
+                        candidateLandmarks = ProgressionPlanner.Plan(foundations, mainRoute,
                             new WorldLandmark("Meridian Heart", candidate, profile.ArenaRadius,
                                 Array.AsReadOnly(new[] { firstEntrance, secondEntrance })), cancellationToken, plannedCrossings);
                     }
@@ -103,7 +104,7 @@ internal static partial class GameplayPlanner
                 int area = connections.Labels[index];
                 if (area == 0) continue;
                 var position = new TilePosition(index % terrain.Width, index / terrain.Width);
-                if (traversal.ClearanceAt(position.X, position.Y) < profile.ArenaRadius + profile.PlayerRadius) continue;
+                if (!foundations.CanOccupy(position.X, position.Y, profile.ArenaRadius + profile.PlayerRadius)) continue;
                 (destinations[area] ??= []).Add((position, DestinationScore(position)));
             }
             foreach (var choices in destinations)
@@ -125,7 +126,8 @@ internal static partial class GameplayPlanner
                     if (area == 0 || choices is null ||
                         tile.ShoreDistance * scale.TileSize > profile.WorldExtent * 0.125f) continue;
                     var position = new TilePosition(index % terrain.Width, index / terrain.Width);
-                    if (traversal.ClearanceAt(position.X, position.Y) < profile.MinimumRouteWidth * 3f) continue;
+                    if (!foundations.CanOccupy(position.X, position.Y,
+                        Math.Max(profile.MinimumRouteWidth * 3f, profile.MinimumRouteWidth * 2f + profile.PlayerRadius))) continue;
                     bool tooClose = false;
                     foreach (var previous in selected)
                         if (Distance(position, previous) < profile.MinimumLandmarkDistance) { tooClose = true; break; }
@@ -165,7 +167,7 @@ internal static partial class GameplayPlanner
                 var position = new TilePosition(index % terrain.Width, index / terrain.Width);
                 float distance = Distance(position, entry);
                 if (distance < profile.MinimumLandmarkDistance ||
-                    traversal.ClearanceAt(position.X, position.Y) < profile.ArenaRadius + profile.PlayerRadius) continue;
+                    !foundations.CanOccupy(position.X, position.Y, profile.ArenaRadius + profile.PlayerRadius)) continue;
                 suitable.Add((position, DestinationScore(position)));
             }
             var selected = new List<TilePosition>();

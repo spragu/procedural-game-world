@@ -9,7 +9,7 @@ internal static partial class GameplayPlanner
     private static readonly GameplayPass<GameplayInput, CrossingLayout> Crossings =
         new("gameplay crossings", 1, 0x43524F5353494E47UL, PrepareCrossings);
     private static readonly GameplayPass<CrossingLayout, ProgressionLayout> Progression =
-        new("gameplay progression", 1, 0x50524F4752455353UL, PlanProgression);
+        new("gameplay progression", 2, 0x50524F4752455353UL, PlanProgression);
     private static readonly GameplayPass<ProgressionLayout, ConstructedLayout> Construction =
         new("gameplay construction", 1, 0x434F4E5354525543UL, ConstructTerrain);
     private static readonly GameplayPass<ConstructedLayout, ValidatedLayout> Regions =

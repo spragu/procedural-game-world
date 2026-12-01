@@ -68,7 +68,7 @@ public sealed class WorldArchiveTests
             "gameplay final traversal", "gameplay obstacle validation"];
         Assert.NotNull(package.Manifest.GenerationPasses);
         Assert.Equal(passNames.Select(name => new GenerationPassVersion(name,
-                name switch { "classify" or "gameplay obstacles" => 4, "moisture" or "hydrology" => 2, _ => 1 })),
+                name switch { "classify" or "gameplay obstacles" => 4, "moisture" or "hydrology" or "gameplay progression" => 2, _ => 1 })),
             package.Manifest.GenerationPasses);
         Assert.Equal(package.Manifest.GenerationPasses, package.ToGenerationResult().GenerationPasses);
 
@@ -95,6 +95,8 @@ public sealed class WorldArchiveTests
         Assert.NotNull(package.Gameplay);
         var origGp = original.Gameplay!;
         var restGp = package.Gameplay!;
+        Assert.Equal(original.TraversalRules.ArchiveJson.ToArray(), package.TraversalRules.ArchiveJson.ToArray());
+        Assert.Equal(0.8f, restGp.Traversal.Rules.Multiplier(BiomeId.Glacier));
         Assert.NotNull(package.Manifest.CollisionSha256);
         Assert.Contains(origGp.Collision.ToArray(), value => value != WorldTileCollision.None);
         Assert.Equal(origGp.Collision.ToArray(), restGp.Collision.ToArray());
@@ -264,6 +266,30 @@ public sealed class WorldArchiveTests
     }
 
     [Fact]
+    public void ArchiveWithoutTraversalTableRetainsLegacyRulesOnReexport()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 64, Height = 64 });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+        archive.Position = 0;
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
+            zip.GetEntry(TerrainTraversalRules.ArchiveEntryName)!.Delete();
+
+        archive.Position = 0;
+        var package = WorldArchiveReader.Read(archive);
+        Assert.True(package.VerifyIntegrity(out var error), error);
+        Assert.False(package.TraversalRules.CanWalk(BiomeId.Glacier));
+        Assert.False(package.TraversalRules.CanWalk(BiomeId.ShallowWater));
+        Assert.True(package.TraversalRules.CanWalk(BiomeId.Stream));
+
+        using var copy = new MemoryStream();
+        WorldArchiveWriter.Write(package.ToGenerationResult(), copy);
+        copy.Position = 0;
+        using var rewritten = new ZipArchive(copy, ZipArchiveMode.Read);
+        Assert.Null(rewritten.GetEntry(TerrainTraversalRules.ArchiveEntryName));
+    }
+
+    [Fact]
     public void VerifyIntegrityHonorsArchiveFingerprintFormat()
     {
         var options = new WorldGenerationOptions
@@ -417,7 +443,8 @@ public sealed class WorldArchiveTests
         using var zip = new ZipArchive(stream1, ZipArchiveMode.Read, leaveOpen: true);
         var expectedNames = package1.Manifest.Chunks
             .SelectMany(chunk => new[] { chunk.TerrainEntry, chunk.GameplayEntry! })
-            .Concat(["metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName, "manifest.json"]);
+            .Concat(["metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName,
+                TerrainTraversalRules.ArchiveEntryName, "manifest.json"]);
         Assert.Equal(expectedNames, zip.Entries.Select(entry => entry.FullName));
         Assert.All(zip.Entries, entry => Assert.Equal(new DateTime(1980, 1, 1), entry.LastWriteTime.DateTime));
         foreach (var entry in zip.Entries.Where(entry => entry.Name.EndsWith(".json", StringComparison.Ordinal)))

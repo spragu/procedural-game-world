@@ -10,16 +10,18 @@ internal static class SitePlacement
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(regions);
-        return CheckFootprint(regions, reservations, center, radius, radius + regions.Traversal.Profile.PlayerRadius, (GameplayReservation)ushort.MaxValue, cancellationToken);
+        return CheckFootprint(regions, reservations, center, radius, radius + regions.Traversal.Profile.PlayerRadius,
+            (GameplayReservation)ushort.MaxValue, requiresBuildableLand: true, cancellationToken);
     }
 
     public static bool CanSpawn(
         RegionMap regions, ReadOnlySpan<GameplayReservation> reservations, TilePosition center, float actorRadius, CancellationToken cancellationToken = default)
-        => CheckFootprint(regions, reservations, center, actorRadius, actorRadius, GameplayReservation.NoSpawn, cancellationToken);
+        => CheckFootprint(regions, reservations, center, actorRadius, actorRadius, GameplayReservation.NoSpawn,
+            requiresBuildableLand: false, cancellationToken);
 
     private static bool CheckFootprint(
         RegionMap regions, ReadOnlySpan<GameplayReservation> reservations, TilePosition center, float radius, float clearanceRadius,
-        GameplayReservation prohibited, CancellationToken cancellationToken)
+        GameplayReservation prohibited, bool requiresBuildableLand, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(regions);
         var traversal = regions.Traversal;
@@ -41,7 +43,9 @@ internal static class SitePlacement
                 float nearestX = Math.Max(0f, Math.Abs(column - center.X) * tileSize - tileSize * 0.5f);
                 float nearestY = Math.Max(0f, Math.Abs(row - center.Y) * tileSize - tileSize * 0.5f);
                 if (nearestX * nearestX + nearestY * nearestY > squaredRadius) continue;
-                if (regions.RegionAt(column, row) != regionId || (reservations[row * terrain.Width + column] & prohibited) != 0) return false;
+                int index = row * terrain.Width + column;
+                if (regions.RegionAt(column, row) != regionId || (reservations[index] & prohibited) != 0 ||
+                    requiresBuildableLand && !traversal.Rules.AllowsSiteOrLanding(terrain.Tiles[index].Biome)) return false;
             }
         }
         return true;

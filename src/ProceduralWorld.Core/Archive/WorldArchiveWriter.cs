@@ -234,6 +234,13 @@ public static class WorldArchiveWriter
             collisionStream.Write(collision);
         }
 
+        if (!result.TraversalRules.ArchiveJson.IsEmpty)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var traversalStream = CreateEntry(TerrainTraversalRules.ArchiveEntryName).Open();
+            traversalStream.Write(result.TraversalRules.ArchiveJson);
+        }
+
         // Finalize the base content hash and manifest. Optional collision carries its own digest.
         manifest.ContentHash = Convert.ToHexString(hashAggregator.GetHashAndReset());
 

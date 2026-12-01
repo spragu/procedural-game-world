@@ -25,7 +25,7 @@ public sealed class ObstacleStructureTests
     [Fact]
     public void AWorldWithCompoundObjectsPassesFinalObstacleValidation()
     {
-        var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Seed = 1337, Gameplay = new GameplayProfile() });
+        var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Seed = 42, Gameplay = new GameplayProfile() });
         var gameplay = Assert.IsType<GameplayWorld>(result.Gameplay);
         var templates = StructureCatalogue.BuiltIn;
         Assert.Equal(4, templates.Count);

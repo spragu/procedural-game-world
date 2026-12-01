@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "movementMultipliers": {
+    "DeepOcean": 0,
+    "Ocean": 0,
+    "Lake": 0,
+    "River": 0,
+    "ShallowWater": 0.65,
+    "CoralReef": 0.60,
+    "Stream": 0.75,
+    "Glacier": 0.80
+  }
+}

@@ -36,6 +36,17 @@ try {
             throw "Golden archive collision hash mismatch. Expected $($fixture.collisionSha256), received $collisionHash."
         }
     }
+    if ($null -ne $fixture.traversalSha256) {
+        $traversalEntry = $zip.GetEntry('metadata/traversal.json')
+        if ($null -eq $traversalEntry) { throw 'Golden archive has no traversal table.' }
+        $traversalStream = $traversalEntry.Open()
+        try {
+            $traversalHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($traversalStream))
+        } finally { $traversalStream.Dispose() }
+        if ($traversalHash -cne $fixture.traversalSha256) {
+            throw "Golden archive traversal hash mismatch. Expected $($fixture.traversalSha256), received $traversalHash."
+        }
+    }
 } finally { $zip.Dispose() }
 
 if ($manifest.options.seed -ne $fixture.seed -or $manifest.options.shape -cne $fixture.shape -or

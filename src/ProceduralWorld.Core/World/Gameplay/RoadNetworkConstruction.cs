@@ -6,7 +6,7 @@ internal static class RoadNetworkConstruction
         TilePosition entry, WorldLandmark core, int landingCount, RouteSearchWorkspace workspace, CancellationToken cancellationToken,
         GameplayReservation[]? reservations = null)
     {
-        var natural = TraversalPlanner.Build(terrain, profile, cancellationToken);
+        var natural = TraversalPlanner.BuildForFoundations(terrain, profile, cancellationToken);
         var planning = TraversalPlanner.BuildForRoadConstruction(terrain, profile, cancellationToken);
         var network = RoadNetworkPlanner.Plan(planning, natural, entry, core, landingCount, workspace, CanPlaceLanding, cancellationToken);
         float routeRadius = profile.MinimumRouteWidth / 2f + profile.PlayerRadius;
