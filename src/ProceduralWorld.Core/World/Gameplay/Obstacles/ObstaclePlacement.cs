@@ -9,12 +9,14 @@ internal static class ObstaclePlacement
     internal static float MinimumGap(TraversalMap traversal) =>
         Math.Max(3f, 2f * Math.Max(LargeActorRadius, traversal.Profile.PlayerRadius) + 2f * traversal.Scale.TileSize);
 
-    internal static ObstaclePlacementResult Place(TraversalMap traversal, GameplayReservation[] reservations,
-        IReadOnlyList<ObstacleCandidate> candidates, CancellationToken cancellationToken)
+    internal static ObstaclePlacementResult Place(RegionMap regions, GameplayReservation[] reservations,
+        IReadOnlyList<ObstacleCandidate> candidates, IReadOnlyList<TilePosition> sightAnchors, CancellationToken cancellationToken)
     {
+        var traversal = regions.Traversal;
         var terrain = traversal.Terrain;
         var scale = traversal.Scale;
         var keepOut = ObstacleKeepOutField.Build(traversal, reservations, cancellationToken);
+        var fairness = new ObstacleFairness(regions, sightAnchors, cancellationToken);
         var originalBlockers = TraversalPlanner.BuildClearanceSteps(terrain.Width, terrain.Height, index =>
         {
             var biome = Biomes.Get(terrain.Tiles[index].Biome);
@@ -35,6 +37,7 @@ internal static class ObstaclePlacement
             if (footprint.Any(Blocked)) continue;
 
             var flags = FlagsFor(candidate.Archetype.Collision);
+            if (!fairness.TryReserve(footprint, flags)) continue;
             foreach (int tile in footprint) collision[tile] |= flags;
             acceptedCells.Add((candidate.RuleId, candidate.LayerIndex, candidate.CellX, candidate.CellY), candidate);
             obstacles.Add(new(candidate.Archetype.Id, candidate.WorldX, candidate.WorldY, candidate.Scale, candidate.Variant,

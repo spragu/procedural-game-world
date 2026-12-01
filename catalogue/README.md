@@ -30,4 +30,8 @@ units from water, the map edge, and other blockers. The minimum increases to
 twice the larger of the configured player radius and one world unit, plus two
 tiles, whenever that requires more space.
 
+Sight blockers keep 12 world units clear around landings and court entrances.
+The pass rejects corner-only contacts. Blocking footprints can cover up to
+0.5% of safe land, then 1%, 2%, 2.5%, 3.5%, and 5% in the higher danger tiers.
+
 See [temperate-forest.yaml](scatter/temperate-forest.yaml) for both layer types.

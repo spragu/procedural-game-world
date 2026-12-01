@@ -13,18 +13,19 @@ public sealed class ObstaclePlacementTests
             (x, y) == (30, 34) ? BiomeId.Glacier : BiomeId.TemperateForest);
         var profile = TraversalTests.SmallProfile with { WorldExtent = 64f };
         var traversal = TraversalPlanner.Build(terrain, profile);
+        var regions = RegionPlanner.Build(traversal, new(20, 16));
         var reservations = new GameplayReservation[terrain.TileCount];
         reservations[terrain.Index(45, 18)] = GameplayReservation.PrimaryRoute;
-        var large = Candidate("mossy-boulder", 20.5f, 16.5f);
+        var large = Candidate("mossy-boulder", 24.5f, 16.5f);
         var far = Candidate("oak", 43.5f, 42.5f);
         ObstacleCandidate[] candidates =
         [
-            Candidate("oak", 23.5f, 16.5f), Candidate("oak", 11.5f, 42.5f), Candidate("oak", 31.5f, 34.5f),
+            Candidate("oak", 27.5f, 16.5f), Candidate("oak", 11.5f, 42.5f), Candidate("oak", 31.5f, 34.5f),
             Candidate("oak", 3.5f, 42.5f), Candidate("oak", 43.5f, 18.5f), far, large,
         ];
 
-        var result = ObstaclePlacement.Place(traversal, reservations, candidates, CancellationToken.None);
-        var reversed = ObstaclePlacement.Place(traversal, reservations, candidates.Reverse().ToArray(), CancellationToken.None);
+        var result = ObstaclePlacement.Place(regions, reservations, candidates, [], CancellationToken.None);
+        var reversed = ObstaclePlacement.Place(regions, reservations, candidates.Reverse().ToArray(), [], CancellationToken.None);
         Assert.Equal(result.Collision, reversed.Collision);
         Assert.Equal(result.Obstacles, reversed.Obstacles);
         Assert.Collection(result.Obstacles, obstacle => Assert.Equal(large.WorldX, obstacle.WorldX),

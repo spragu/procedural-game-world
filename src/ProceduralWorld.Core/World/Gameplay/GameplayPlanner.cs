@@ -17,7 +17,7 @@ internal static partial class GameplayPlanner
     private static readonly GameplayPass<ValidatedLayout, PlannedActivities> SitesAndEncounters =
         new("gameplay sites and encounters", 1, SitePlanner.SeedSalt, PopulateSitesAndEncounters);
     private static readonly GameplayPass<(PlannedActivities Planned, IReadOnlyList<ScatterRule> Rules), ObstructedLayout> Obstacles =
-        new("gameplay obstacles", 1, 0x4F42535441434C45UL, PlaceObstacles);
+        new("gameplay obstacles", 2, 0x4F42535441434C45UL, PlaceObstacles);
     private static readonly GameplayPass<ObstructedLayout, GameplayWorld> Finalize =
         new("gameplay final traversal", 1, 0x46494E414C495A45UL, FinalizeGameplay);
     private static readonly GameplayPass<(RegionMap Before, GameplayWorld World), GameplayWorld> ValidateObstacles =
@@ -77,8 +77,8 @@ internal static partial class GameplayPlanner
         var candidates = ObstacleCandidatePlanner.Build(validated.Regions, validated.Reservations, input.Rules,
             context.Seed, context.CancellationToken);
         var obstacles = candidates.Count == 0 ? new ObstaclePlacementResult([], []) :
-            ObstaclePlacement.Place(validated.Regions.Traversal, ProtectObstacleClearance(planned, context.CancellationToken),
-                candidates, context.CancellationToken);
+            ObstaclePlacement.Place(validated.Regions, ProtectObstacleClearance(planned, context.CancellationToken),
+                candidates, ObstacleSightAnchors(validated), context.CancellationToken);
         return new(planned, obstacles);
     }
 
