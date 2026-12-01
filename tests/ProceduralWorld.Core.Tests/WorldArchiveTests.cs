@@ -563,24 +563,34 @@ public sealed class WorldArchiveTests
     }
 
     [Fact]
-    public void VerifyIntegritySucceedsOnExistingStagedWorldArchive()
+    public void VerifyIntegritySucceedsOnStagedWorldArchive()
     {
-        // Check if artifacts/world-1337.pworld is present
-        string path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "artifacts", "world-1337.pworld"));
-        if (!File.Exists(path))
-            path = Path.GetFullPath("artifacts/world-1337.pworld");
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions
+        {
+            Seed = 1337,
+            Width = 512,
+            Height = 320,
+            Shape = ContinentShape.Continent,
+            Gameplay = new GameplayProfile(),
+        });
+        string path = Path.Combine(Path.GetTempPath(), $"world-1337-{Guid.NewGuid():N}.pworld");
+        try
+        {
+            WorldArchiveWriter.WriteToFile(world, path);
+            var package = WorldArchiveReader.ReadFromFile(path);
 
-        if (!File.Exists(path)) return; // Skip if run in isolation without artifacts folder
-
-        var package = WorldArchiveReader.ReadFromFile(path);
-
-        Assert.True(package.VerifyIntegrity(out string? error), error);
-        Assert.Equal(512, package.Map.Width);
-        Assert.Equal(320, package.Map.Height);
-        Assert.NotNull(package.Gameplay);
-        Assert.NotNull(package.Hydrology);
-        Assert.Equal(4, package.Gameplay.Landings.Count);
-        Assert.Equal(3, package.Gameplay.Landmarks.Count);
+            Assert.True(package.VerifyIntegrity(out string? error), error);
+            Assert.Equal(512, package.Map.Width);
+            Assert.Equal(320, package.Map.Height);
+            Assert.NotNull(package.Gameplay);
+            Assert.NotNull(package.Hydrology);
+            Assert.Equal(4, package.Gameplay.Landings.Count);
+            Assert.Equal(3, package.Gameplay.Landmarks.Count);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }
 
