@@ -397,10 +397,13 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     starts at 0.5% of playable tiles. Golden hashes matched, core passed 502/502, browser passed 15/15,
     and quick quality accepted 30/30.
   - After P2-8. Changes output. Review [5.3].
-- [ ] **P2-10 Structures.** Small tile templates of obstacle and open cells (broken wall, stone circle,
+- [x] **P2-10 Structures.** `0ce7fe8` Small tile templates of obstacle and open cells (broken wall, stone circle,
   pillar ring, fallen log cluster), placed as one compound object and committed before scatter. A structure
   that forms a wall on purpose needs a local connectivity check; the bridge planner has that pattern.
   - Done when: a world with structures passes P2-8.
+  - Checked: the local flood rejected a sealed courtyard and accepted one with an opening. The golden
+    world included a fallen-log cluster and passed final obstacle validation. Its hashes matched on Windows,
+    Linux and the published atlas. Core passed 504/504, browser passed 15/15, and quick quality accepted 30/30.
   - After P2-8. Changes output. Review [5.2], [5.3].
 - [ ] **P2-11 First catalogue content.** Archetypes and scatter rules for forest, shore and road, using art
   the client already has: mossy boulders, driftwood rocks, a monolith, an archway and a milestone.
