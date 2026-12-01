@@ -36,11 +36,11 @@ public static class BiomeClassifier
         int height = options.Height;
         float mapRelative = WorldGenerationScale.MapRelativeFactor(width, height);
         float tileSize = options.GetWorldScale(width, height).TileSize;
-        return Classify(s, options, mapRelative, tileSize, applyDangerOverride: true);
+        return Classify(s, options, mapRelative, tileSize, s.Temperature, applyDangerOverride: true);
     }
 
     internal static BiomeId Classify(in ClimateSample s, WorldGenerationOptions options,
-        float mapRelative, float tileSize, bool applyDangerOverride)
+        float mapRelative, float tileSize, float physicalTemperature, bool applyDangerOverride)
     {
         float sea = options.SeaLevel;
         float soft = options.TransitionSoftness;
@@ -54,7 +54,7 @@ public static class BiomeClassifier
         if (s.RiverFlow > 0.5f) return s.Temperature < 0.16f + j ? BiomeId.Glacier : BiomeId.River;
         if (s.RiverFlow > 0.1f) return BiomeId.Stream;
 
-        var biome = ClassifyLand(s, options, j, mapRelative, tileSize);
+        var biome = ClassifyLand(s, options, j, mapRelative, tileSize, physicalTemperature);
         return applyDangerOverride ? ApplyDangerOverride(biome, s, options, j) : biome;
     }
 
@@ -78,13 +78,16 @@ public static class BiomeClassifier
     }
 
     private static BiomeId ClassifyLand(
-        in ClimateSample s, WorldGenerationOptions options, float j, float mapRelative, float tileSize)
+        in ClimateSample s, WorldGenerationOptions options, float j, float mapRelative, float tileSize,
+        float physicalTemperature)
     {
         float sea = options.SeaLevel;
         float height = (s.Elevation - sea) / MathF.Max(1e-4f, 1f - sea);
         float temp = Math.Clamp(s.Temperature + j, 0f, 1f);
         float moist = Math.Clamp(s.Moisture + j * 0.8f, 0f, 1f);
         float slope = s.Slope * mapRelative;
+        // Relative climate ranks extend habitat without freezing a warm world.
+        float freezingTemperature = physicalTemperature + j;
 
         // ---- Coastal band -------------------------------------------------
         // Convert the chamfer distance to world units. The beach widens on
@@ -111,7 +114,7 @@ public static class BiomeClassifier
         float alpineLine = 0.46f + temp * 0.16f + j;
 
         if (height > snowLine)
-            return moist > 0.55f - j && temp < 0.30f ? BiomeId.Glacier : BiomeId.SnowPeak;
+            return moist > 0.55f - j && temp < 0.30f && freezingTemperature < 0.40f ? BiomeId.Glacier : BiomeId.SnowPeak;
 
         if (height > rockLine) return BiomeId.RockyMountain;
 
@@ -123,7 +126,7 @@ public static class BiomeClassifier
         }
 
         // ---- Whittaker diagram -------------------------------------------
-        if (temp < 0.10f && moist > 0.60f - j) return BiomeId.Glacier;
+        if (temp < 0.10f && freezingTemperature < 0.10f && moist > 0.60f - j) return BiomeId.Glacier;
 
         if (temp < 0.20f) return BiomeId.Tundra;
 

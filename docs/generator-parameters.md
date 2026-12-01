@@ -182,6 +182,12 @@ carved channel tiles receive a minimum moisture of about 0.75. There is not yet 
 separate floodplain or riparian moisture-distance field. Prevailing wind
 runs west to east, so mountains can create a wet windward side and a dry rain shadow.
 
+Before classification, land temperature and moisture are mapped to their
+percentiles within the world. This preserves the relative climate patterns and
+reaches the cold, hot, dry, and wet regions of the biome diagram. Authored climate
+biases shift the calibrated distributions. The original temperature also
+constrains permanent ice. Water keeps its original samples.
+
 ## Rivers and lakes
 
 | Parameter | Default | Range | Influence |

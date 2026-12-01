@@ -104,7 +104,7 @@ public static class WorldGenerator
         Time("danger", 1, () => BuildDanger(options, fields));
 
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
-        Time("classify", 3, () => Classify(options, fields, tiles));
+        Time("classify", 4, () => Classify(options, fields, tiles));
 
         var map = new WorldMap(options, tiles);
         GameplayWorld? gameplay = null;
@@ -697,6 +697,7 @@ public static class WorldGenerator
         var danger = f.Danger;
         var lake = f.Lake;
 
+        var calibrated = LandClimateCalibration.Build(o, elevation, lake, river, temperature, moisture, f.CancellationToken);
         f.ForEachRow(y =>
         {
             float ny = y * invH;
@@ -708,8 +709,10 @@ public static class WorldGenerator
                 float nx = x * invW;
 
                 float elev = elevation[i];
-                float temp = temperature[i] * Inv255;
-                float moist = moisture[i] * Inv255;
+                float physicalTemperature = temperature[i] * Inv255;
+                bool isLand = LandClimateCalibration.IsLand(elev, o.SeaLevel, lake[i], river[i]);
+                float temp = isLand ? calibrated.Temperature[temperature[i]] * Inv255 : physicalTemperature;
+                float moist = (isLand ? calibrated.Moisture[moisture[i]] : moisture[i]) * Inv255;
                 float shoreDist = shore[i];
                 float slopeValue = DequantiseSlope(slope[i]);
                 float riverFlow = river[i] * Inv255;
@@ -729,7 +732,7 @@ public static class WorldGenerator
                     Volcanism: 0f);
 
                 tiles[i] = new WorldTile(
-                    BiomeClassifier.Classify(sample, o, mapRelative, tileSize, applyDangerOverride: false),
+                    BiomeClassifier.Classify(sample, o, mapRelative, tileSize, physicalTemperature, applyDangerOverride: false),
                     elev,
                     temp,
                     moist,
