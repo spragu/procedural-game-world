@@ -1,3 +1,4 @@
+# Fixed-outworld pilot baseline for roadside cover.
 biomes: [Grassland, Shrubland, TemperateForest, BorealForest, Savanna, AlpineMeadow]
 danger: { min: 0.16 }
 layers:

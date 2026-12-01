@@ -44,4 +44,26 @@ The first catalogue pairs `mossy-boulder`, `driftwood-rocks`,
 existing `MossyBoulders`, `DriftwoodRocks`, `MeridianMonolith`, `RuinedArchway`,
 and `RoadsideMilestone` props. Roadside placements stay beside protected roads.
 
+## Fixed-outworld obstacle pilot
+
+Seed 1337 was pinned in two local manifests under
+`artifacts/obstacle-pilot/` in the generator checkout. The pilot used a
+1,024 × 640-unit continent, the `alpha` spawn profile and the game's 0.35-unit
+player radius. Both archives were loaded by the game as fixed outworlds.
+
+| Units per tile | Placed objects | Objects per 74.7 × 42-unit camera area | Playable tiles blocked by placed objects | Clear game route steps |
+| ---: | ---: | ---: | ---: | ---: |
+| 2.0 | 155 | 1.97 | 0.62% | 935/935 |
+| 0.5 | 377 | 5.11 | 0.42% | 5,524/5,524 |
+
+A loopback client walked the opening approach and moved around an imported
+blocker in both worlds. The direct movement, projectile ray and sight line hit cover. These
+checks settle the first catalogue at the measured spacing and patch coverage.
+
+| Scatter layer | Spacing in world units | Patch coverage |
+| --- | ---: | ---: |
+| Temperate forest | 4.5 | 0.58 |
+| Shore rocks | 5.5 | 0.62 |
+| Roadside ruins | 14 | 0.55 |
+
 See [temperate-forest.yaml](scatter/temperate-forest.yaml) for both layer types.

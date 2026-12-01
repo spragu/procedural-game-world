@@ -1,3 +1,4 @@
+# Fixed-outworld pilot baseline for shoreline cover.
 biomes: [Beach, RockyShore, SaltMarsh, Marsh]
 layers:
   - archetypes: { driftwood-rocks: 1 }

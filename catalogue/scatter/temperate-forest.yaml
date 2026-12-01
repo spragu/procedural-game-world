@@ -1,3 +1,4 @@
+# Fixed-outworld pilot baseline for forest cover.
 biomes: [TemperateForest, BorealForest]
 layers:
   - archetypes: { oak: 3, birch: 2, mossy-boulder: 1 }
