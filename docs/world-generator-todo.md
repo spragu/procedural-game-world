@@ -238,10 +238,11 @@ older archives keep verifying and Elderglen's continent stays repeatable.
 
 ### Archive
 
-- [ ] **P1-16 Deterministic archive bytes.** Write JSON with a fixed line feed, and zip entries in a fixed
+- [x] **P1-16 Deterministic archive bytes.** `3359072` Write JSON with a fixed line feed, and zip entries in a fixed
   order with a fixed timestamp. The game pins archives by file hash, and today the pinned file cannot be
   reproduced from its recipe.
   - Done when: a test exports the same world twice and the two files are identical byte for byte.
+  - Separate native exports of seed 1337 at 1024 by 640 units and 2 units per tile both had file SHA-256 `BAF57771F8154F8DB7A7FB50B933FE88756B6BD986909A397B5AB411B02080AD`.
   - Review [6.1].
 - [ ] **P1-17 Verify the content hash on read.** The writer computes `contentHash` and no code compares it.
   `VerifyIntegrity` is optional and checks only the terrain fingerprint, so edited gameplay metadata passes.
