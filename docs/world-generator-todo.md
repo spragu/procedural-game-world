@@ -423,8 +423,11 @@ Rule-driven obstacles, placed by the generator and read by the game as walls. Th
     archive. Windows, Linux and WebAssembly matched the collision digest. Core passed 507/507, browser
     passed 15/15, and quick quality accepted 30/30.
   - After P2-7. Review [5.6]. Decision 7.
-- [ ] **P2-13 Obstacle view in the atlas.** Show placed obstacles and the keep-out field.
+- [x] **P2-13 Obstacle view in the atlas.** `0f7c0c0` Show placed obstacles and the keep-out field.
   - Done when: both are visible in the atlas for a generated world.
+  - Checked: headless Edge rendered both legend colors and the screenshots showed both overlays. The
+    overview test retained individual blocking tiles. Core passed 508/508, browser passed 15/15, and quick
+    quality accepted 30/30.
   - After P2-7. Review [8], [9.2] step 2.
 - [ ] **P2-14 Game: read the collision plane.** `PworldArchiveReader` reads the plane and adds `Obstacle` and
   `BlocksVision` to the tile flags, keeping the ground biome so blending still works. Movement, bullets,
