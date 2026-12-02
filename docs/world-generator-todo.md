@@ -786,9 +786,12 @@ here gets those features only as a new pinned archive or a new registry epoch.
     ranged from 0.143 to 1.993 and averaged 1.000 by area. The quietest and busiest quartiles held
     11.6 and 44.9 sites per million square units, respectively. Schema 2 verification passed.
   - After P4-2. Changes output. Review [10.2], [10.3]. Decision 10.
-- [ ] **P4-4 Stable site and landmark ids.** Ids are positional today, `(region - 1) * 6 + slot + 1`. They
+- [x] **P4-4 Stable site and landmark ids.** (`e90ef34`) Ids are positional today, `(region - 1) * 6 + slot + 1`. They
   must be stable before the game stores anything against them.
   - Done when: adding or removing one site leaves every other id unchanged.
+  - Checked: reserving one placed site removed it and preserved every other site's ID. Density layout 14
+    keys sites and landmarks by tile coordinate. The 4096-unit schema 2 archive verified with unique site,
+    landmark and encounter IDs. All 61 targeted planner and profile tests passed.
   - Review [7.3].
 - [ ] **P4-5 Recipe files.** One file holds everything that defines a world: options, profile, layout
   archetype, catalogue versions, override layer. It is the unit to review, version and regenerate from.
