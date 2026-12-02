@@ -678,9 +678,12 @@ The game's world registry, which staged releases and land ownership use, cannot 
 Every task here is in the game repository. The track can run beside phases 1 to 3, and phase 4 cannot finish
 without it.
 
-- [ ] **R-1 Game: raise the registry reader's limits.** `WorldMapValidation.Read` stops at 262,144 tiles and
+- [x] **R-1 Game: raise the registry reader's limits.** (game `d5ef46c7`) `WorldMapValidation.Read` stops at 262,144 tiles and
   32 MiB expanded. Raise it to what the fixed-outworld reader already allows: 2048 x 2048 tiles and 128 MiB.
   - Done when: the registry reader accepts a generated 2048 x 2048 world at 2 units per tile.
+  - Checked: the registry imported the generated schema 2 continent in 2.00 seconds. It verified
+    4,194,304 tiles, four landings and object data from an 8,538,681-byte archive that expands to
+    89,325,946 bytes. The six backend registry tests passed, including oversized and malformed archive checks.
   - Review [10.1], [10.2]. Decision 13.
 - [ ] **R-2 Game: allow geometry version 3 in an epoch.** The registry's parcel rule (`RequireGeometry`,
   geometry version 1) needs every plot to be one connected piece, and it rejected all ten generated
