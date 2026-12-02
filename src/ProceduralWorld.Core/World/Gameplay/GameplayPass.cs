@@ -6,4 +6,5 @@ internal sealed record GameplayPass<TInput, TOutput>(
     ulong SeedSalt,
     Func<TInput, GameplayPassContext, TOutput> Execute);
 
-internal readonly record struct GameplayPassContext(ulong Seed, CancellationToken CancellationToken);
+internal readonly record struct GameplayPassContext(ulong Seed, CancellationToken CancellationToken,
+    GameplayConstructionProfile? ConstructionProfile = null);

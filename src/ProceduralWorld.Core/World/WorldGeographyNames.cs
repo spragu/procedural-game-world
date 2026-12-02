@@ -49,7 +49,10 @@ internal static class WorldGeographyNames
         const string pass = "geographic names";
         return new WorldGenerationResult(map, [.. world.Timings, new(pass, timer.ElapsedMilliseconds)],
             world.Elapsed + timer.Elapsed, world.MaxDegreeOfParallelism, gameplay, hydrology,
-            [.. world.GenerationPasses ?? [], new(pass, 1)], world.TraversalRules);
+            [.. world.GenerationPasses ?? [], new(pass, 1)], world.TraversalRules)
+        {
+            GameplayConstructionTimings = world.GameplayConstructionTimings,
+        };
 
         string Name(TilePosition location, string category, string[] endings, ulong salt)
         {

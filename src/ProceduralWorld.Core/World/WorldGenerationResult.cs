@@ -18,6 +18,8 @@ public sealed record WorldGenerationExecutionOptions
 
 public readonly record struct GenerationPassTiming(string Pass, long Milliseconds);
 
+public readonly record struct GenerationStageTiming(string Stage, int Calls, double Milliseconds);
+
 public readonly record struct WorldGenerationProgress(string Pass, int CompletedPasses, int TotalPasses);
 
 public sealed class WorldGenerationResult
@@ -49,6 +51,7 @@ public sealed class WorldGenerationResult
     public WorldHydrology? Hydrology { get; }
 
     public IReadOnlyList<GenerationPassTiming> Timings { get; }
+    public IReadOnlyList<GenerationStageTiming> GameplayConstructionTimings { get; internal init; } = [];
     public IReadOnlyList<GenerationPassVersion>? GenerationPasses { get; }
     internal TerrainTraversalRules TraversalRules { get; }
     internal WorldArchiveCatalogues? ArchiveCatalogues { get; init; }

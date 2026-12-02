@@ -32,7 +32,10 @@ internal static class CoarseWorldProjection
         var versions = source.GenerationPasses?.ToList() ?? [];
         versions.Add(new("raster projection", 1));
         progress?.Report(new("raster projection", timings.Count, timings.Count));
-        return new WorldGenerationResult(map, timings, clock.Elapsed, source.MaxDegreeOfParallelism, gameplay, hydrology, versions);
+        return new WorldGenerationResult(map, timings, clock.Elapsed, source.MaxDegreeOfParallelism, gameplay, hydrology, versions)
+        {
+            GameplayConstructionTimings = source.GameplayConstructionTimings,
+        };
     }
 
     private static WorldTile[] ExpandTerrain(WorldMap source, int factor, CancellationToken cancellationToken)

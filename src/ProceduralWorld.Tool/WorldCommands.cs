@@ -117,7 +117,7 @@ internal static class WorldCommands
         for (; index < args.Length; index++)
         {
             string arg = args[index];
-            if (arg is "--no-gameplay" or "--no-hydro" or "--name-geography")
+            if (arg is "--no-gameplay" or "--no-hydro" or "--name-geography" or "--timings")
             {
                 if (!flags.Add(arg))
                     throw new ArgumentException($"Duplicate option {arg}.");
@@ -232,6 +232,13 @@ internal static class WorldCommands
             : recipe.Generate(cancellationToken);
         stopwatch.Stop();
         Console.WriteLine($"Generation finished in {stopwatch.ElapsedMilliseconds} ms.");
+
+        if (flags.Contains("--timings"))
+        {
+            foreach (var timing in result.Timings) Console.WriteLine($"{timing.Pass,-37} {timing.Milliseconds,9} ms");
+            foreach (var stage in result.GameplayConstructionTimings)
+                Console.WriteLine($"  {stage.Stage,-35} {stage.Milliseconds,9:F2} ms ({stage.Calls} calls)");
+        }
 
         if (!export)
         {

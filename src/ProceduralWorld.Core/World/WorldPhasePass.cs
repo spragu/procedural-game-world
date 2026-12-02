@@ -54,7 +54,10 @@ internal static class WorldPhasePass
         string pass = FormattableString.Invariant($"world phase: blight {phase}");
         return new WorldGenerationResult(terrain, [.. result.Timings, new(pass, clock.ElapsedMilliseconds)],
             result.Elapsed + clock.Elapsed, result.MaxDegreeOfParallelism, gameplay, result.Hydrology,
-            [.. result.GenerationPasses ?? [], new(pass, 1)], result.TraversalRules);
+            [.. result.GenerationPasses ?? [], new(pass, 1)], result.TraversalRules)
+        {
+            GameplayConstructionTimings = result.GameplayConstructionTimings,
+        };
     }
 
     private static bool CanSpreadInto(BiomeId biome) => biome is BiomeId.Grassland or BiomeId.Savanna or BiomeId.Shrubland

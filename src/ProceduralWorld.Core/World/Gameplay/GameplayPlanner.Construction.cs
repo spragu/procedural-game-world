@@ -15,21 +15,27 @@ internal static partial class GameplayPlanner
         var reservations = new GameplayReservation[terrain.TileCount];
         float startDanger = Math.Min(terrain[entry.X, entry.Y].Danger, profile.MaximumStarterDanger);
         float endgameDanger = landmarks[^1].TargetDanger;
-        foreach (var landmark in landmarks)
+        using (context.ConstructionProfile?.Measure("arena surfaces"))
         {
-            float floor = terrain[landmark.Center.X, landmark.Center.Y].Elevation;
-            PaintDisk(landmark.Center, landmark.Radius, (index, position) =>
+            foreach (var landmark in landmarks)
             {
-                var surface = LandmarkTemplate.SurfaceAt(landmark,
-                    (position.X - landmark.Center.X) * scale.TileSize, (position.Y - landmark.Center.Y) * scale.TileSize, scale.TileSize);
-                tiles[index] = CrossingPlanner.Surface(tiles[index], surface ?? tiles[index].Biome,
-                    elevation: surface.HasValue ? floor : tiles[index].Elevation, danger: landmark.TargetDanger);
-                reservations[index] |= GameplayReservation.Arena;
-            });
+                float floor = terrain[landmark.Center.X, landmark.Center.Y].Elevation;
+                PaintDisk(landmark.Center, landmark.Radius, (index, position) =>
+                {
+                    var surface = LandmarkTemplate.SurfaceAt(landmark,
+                        (position.X - landmark.Center.X) * scale.TileSize, (position.Y - landmark.Center.Y) * scale.TileSize, scale.TileSize);
+                    tiles[index] = CrossingPlanner.Surface(tiles[index], surface ?? tiles[index].Biome,
+                        elevation: surface.HasValue ? floor : tiles[index].Elevation, danger: landmark.TargetDanger);
+                    reservations[index] |= GameplayReservation.Arena;
+                });
+            }
         }
 
-        BuildRoad(primary, GameplayReservation.PrimaryRoute);
-        BuildRoad(alternate, GameplayReservation.AlternateRoute);
+        using (context.ConstructionProfile?.Measure("primary and alternate roads"))
+        {
+            BuildRoad(primary, GameplayReservation.PrimaryRoute);
+            BuildRoad(alternate, GameplayReservation.AlternateRoute);
+        }
         PaintDisk(entry, profile.MinimumRouteWidth * 2f, (index, _) =>
         {
             reservations[index] |= (GameplayReservation.Starter | GameplayReservation.NoSpawn);
@@ -58,13 +64,14 @@ internal static partial class GameplayPlanner
         WorldRoadNetwork? roadNetwork = null;
         if (profile.CoastalLandingCount > 0)
             roadNetwork = RoadNetworkConstruction.Build(terrain, tiles, profile, entry, landmarks[^1],
-                profile.CoastalLandingCount, searchWorkspace, cancellationToken, reservations);
+                profile.CoastalLandingCount, searchWorkspace, cancellationToken, reservations, context.ConstructionProfile);
         if (terrain.Options.UseFordsAndWaterfalls)
             CrossingPlanner.AddFords(terrain, [primary, alternate, .. roadNetwork?.Roads.Select(road => road.Route) ?? []],
                 profile.MinimumRouteWidth, crossings, reservations, cancellationToken);
         if (profile.ArenaCoverTemplate is { } templateId)
-            layout = layout with { Landmarks = PlaceArenaTemplate(templateId) };
-        RefreshSlopes();
+            using (context.ConstructionProfile?.Measure("authored arena placement"))
+                layout = layout with { Landmarks = PlaceArenaTemplate(templateId) };
+        using (context.ConstructionProfile?.Measure("slope refresh")) RefreshSlopes();
 
         return new(layout, reservations, roadNetwork);
 

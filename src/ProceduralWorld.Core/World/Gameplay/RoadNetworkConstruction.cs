@@ -4,11 +4,19 @@ internal static class RoadNetworkConstruction
 {
     public static WorldRoadNetwork Build(WorldMap terrain, WorldTile[] tiles, GameplayProfile profile,
         TilePosition entry, WorldLandmark core, int landingCount, RouteSearchWorkspace workspace, CancellationToken cancellationToken,
-        GameplayReservation[]? reservations = null)
+        GameplayReservation[]? reservations = null, GameplayConstructionProfile? timings = null)
     {
-        var natural = TraversalPlanner.BuildForFoundations(terrain, profile, cancellationToken);
-        var planning = TraversalPlanner.BuildForRoadConstruction(terrain, profile, cancellationToken);
-        var network = RoadNetworkPlanner.Plan(planning, natural, entry, core, landingCount, workspace, CanPlaceLanding, cancellationToken);
+        TraversalMap natural, planning;
+        using (timings?.Measure("road traversal preparation"))
+        {
+            natural = TraversalPlanner.BuildForFoundations(terrain, profile, cancellationToken);
+            planning = TraversalPlanner.BuildForRoadConstruction(terrain, profile, cancellationToken);
+        }
+        WorldRoadNetwork network;
+        using (timings?.Measure("road network planning"))
+            network = RoadNetworkPlanner.Plan(planning, natural, entry, core, landingCount, workspace, CanPlaceLanding,
+                cancellationToken, timings);
+        using var construction = timings?.Measure("regional road painting and validation");
         float routeRadius = profile.MinimumRouteWidth / 2f + profile.PlayerRadius;
         if (profile.UseRoadHierarchy)
             network = network with { Roads = network.Roads.Select(road => ClassifyRoad(road, profile.MinimumRouteWidth)).ToArray() };

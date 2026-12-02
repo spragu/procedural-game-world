@@ -136,13 +136,15 @@ public static class WorldGenerator
         if (!openPasses && options.Terraces is { } terraceOptions)
             Time("cliff terraces", 1, () => TerraceTerrain.Apply(map, tiles, terraceOptions, cancellationToken));
         GameplayWorld? gameplay = null;
+        GameplayConstructionProfile? constructionProfile = null;
         if (options.Gameplay is { } profile)
         {
             var planningTerrain = openPasses
                 ? new WorldMap(options with { Terraces = null }, tiles, generatorVersion: VersionFor(options), gameplayLayoutVersion: layoutVersion)
                 : map;
+            constructionProfile = new();
             gameplay = GameplayPlanner.Build(planningTerrain, tiles, profile, cancellationToken, Time, execution.ObstacleRules,
-                terracedTerrain: openPasses ? map : null);
+                terracedTerrain: openPasses ? map : null, constructionProfile: constructionProfile);
         }
         if (options.UseFordsAndWaterfalls && options.Terraces is not null && options.RiverCount != 0)
         {
@@ -154,7 +156,10 @@ public static class WorldGenerator
         }
 
         clock.Stop();
-        return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology, generationPasses);
+        return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology, generationPasses)
+        {
+            GameplayConstructionTimings = constructionProfile?.Snapshot() ?? [],
+        };
     }
 
     private static void RunLandmassPasses(

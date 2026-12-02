@@ -1180,8 +1180,12 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     minimum of 1318 tiles. Registry validation accepted six landings and three bosses, and
     the compact geometry preserved every supplied tile assignment. The integration test
     rejected different area terms. Game change `e4c4964f`.
-- [ ] **B-9 Instrument gameplay construction.** It takes 4.5 s of the 8.9 s at 2048 x 2048 and was not
+- [x] **B-9 Instrument gameplay construction.** It takes 4.5 s of the 8.9 s at 2048 x 2048 and was not
   profiled. One route search costs 194 ms, and the road planner issues dozens. Review [7.4].
+  - Results: `--timings` profiled the 2048 × 2048 Windward recipe. Construction took 2.64 s,
+    of which 2.34 s was road network planning. Six regional arc searches took 1.40 s, six
+    interior approaches took 0.62 s, and six coastal approaches took 0.15 s. The profiled
+    export matched the pinned archive byte for byte.
 - [ ] **B-10 Cost fields for roads.** Compute one cost field outward from the core and one from each
   junction, and read every approach off those, instead of one search per candidate. Or plan roads on a
   coarser navigation grid and refine the chosen corridor. After B-9. Review [7.4].

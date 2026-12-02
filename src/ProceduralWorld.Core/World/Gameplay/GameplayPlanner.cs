@@ -31,7 +31,7 @@ internal static partial class GameplayPlanner
 
     public static GameplayWorld Build(WorldMap terrain, WorldTile[] tiles, GameplayProfile profile,
         CancellationToken cancellationToken, Action<string, int, Action>? time = null, IReadOnlyList<ScatterRule>? obstacleRules = null,
-        WorldMap? terracedTerrain = null)
+        WorldMap? terracedTerrain = null, GameplayConstructionProfile? constructionProfile = null)
     {
         if (profile.ContentDensity is { } density)
         {
@@ -57,7 +57,7 @@ internal static partial class GameplayPlanner
 
         TOutput Run<TInput, TOutput>(GameplayPass<TInput, TOutput> pass, TInput input)
         {
-            var context = new GameplayPassContext(worldSeed ^ pass.SeedSalt, cancellationToken);
+            var context = new GameplayPassContext(worldSeed ^ pass.SeedSalt, cancellationToken, constructionProfile);
             if (time is null)
             {
                 cancellationToken.ThrowIfCancellationRequested();

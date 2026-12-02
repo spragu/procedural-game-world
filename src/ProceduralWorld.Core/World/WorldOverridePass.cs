@@ -93,7 +93,10 @@ internal static class WorldOverridePass
         clock.Stop();
         return new WorldGenerationResult(terrain, [.. result.Timings, new(WorldOverrideLayer.PassName, clock.ElapsedMilliseconds)],
             result.Elapsed + clock.Elapsed, result.MaxDegreeOfParallelism, gameplay, result.Hydrology,
-            [.. result.GenerationPasses ?? [], new(WorldOverrideLayer.PassName, 1)], result.TraversalRules);
+            [.. result.GenerationPasses ?? [], new(WorldOverrideLayer.PassName, 1)], result.TraversalRules)
+        {
+            GameplayConstructionTimings = result.GameplayConstructionTimings,
+        };
     }
 
     private static WorldObstacle[] ApplyObstacles(WorldMap terrain, GameplayWorld before, GameplayReservation[] reservations,
