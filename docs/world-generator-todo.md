@@ -564,11 +564,15 @@ What the two projects agree on: movement rules, sight limits, the archive format
     respectively. Loopback clients confirmed the 40-unit disclosure limit on a 4-unit map and the
     10-unit limit on Elderglen. Live actor-interest setting changes still passed their regression test.
   - After P3-11. Review [10.2]. Decisions 4 and 5. Update the backend README, which says "20 map tiles".
-- [ ] **P3-13 Game: the other tile-counted sizes.** The actor interest radius (96 tiles by default), the
+- [x] **P3-13 Game: the other tile-counted sizes.** (game `8baf6dec`) The actor interest radius (96 tiles by default), the
   parcel size (`TargetPlotArea`) and the spawn director's `CellSizeTiles` are counted in tiles too. Express
   them in world units and convert per map. That would change Elderglen's parcels and spawn cells, so choose
   for each whether Elderglen keeps today's value.
   - Done when: each is defined in world units, with a test at tile sizes 0.5 and 2.
+  - Checked: tests at 0.5 and 2 units per tile passed for actor range, fixed and registry parcel areas,
+    and spawn cells. Elderglen kept its 48-unit actor radius, 8-unit cells, and physical parcel budgets
+    of 3,906.25 and 800 square units. Its prepared geometry fingerprint matched. The solution built
+    cleanly, 22/22 fixed-outworld, 9/9 runtime-setting and 6/6 registry checks passed.
   - After P3-12. Review [3.4], [3.6] item 4.
 
 ### Schema version 2
