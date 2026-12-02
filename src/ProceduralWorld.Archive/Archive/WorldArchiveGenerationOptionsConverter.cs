@@ -25,17 +25,20 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
 
     private static WorldGenerationOptions ReadOptions(JsonElement element)
     {
-        var root = ReadFields(element, "options", 24);
+        var root = ReadFields(element, "options", 25);
         bool hasTerraces = root.TryGetValue("terraces", out var terraces);
         bool hasSources = root.TryGetValue("dangerSources", out var sources);
         bool hasLayout = root.TryGetValue("terrainLayout", out var layout);
         bool hasSimulation = root.TryGetValue("useCoarseSimulation", out var simulation);
+        bool hasSeedStreams = root.TryGetValue("seedStreams", out var seedStreams);
         bool hasWaterFeatures = root.TryGetValue("useFordsAndWaterfalls", out var waterFeatures);
         int width = Field(root, "width").GetInt32();
         int height = Field(root, "height").GetInt32();
         var result = new WorldGenerationOptions
         {
             Seed = Field(root, "seed").GetInt32(),
+            SeedStreams = !hasSeedStreams ? SeedStreamVersion.LegacyOffsets : seedStreams.GetString() == "NamedV1"
+                ? SeedStreamVersion.NamedV1 : throw new InvalidDataException("Unknown seed stream version."),
             Width = width,
             Height = height,
             Size = ReadSize(Field(root, "size")),
@@ -76,7 +79,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         };
 
         if (root.Count != 19 + (hasTerraces ? 1 : 0) + (hasSources ? 1 : 0) + (hasLayout ? 1 : 0)
-            + (hasSimulation ? 1 : 0) + (hasWaterFeatures ? 1 : 0))
+            + (hasSimulation ? 1 : 0) + (hasWaterFeatures ? 1 : 0) + (hasSeedStreams ? 1 : 0))
             throw new InvalidDataException("Archive options contain an unknown field.");
         if (result.Width != width || result.Height != height)
             throw new InvalidDataException("Archive option dimensions disagree with the physical size.");
@@ -138,6 +141,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (value.TerrainLayout is { } layout) writer.WriteString("terrainLayout", layout.ToString());
         if (value.UseCoarseSimulation) writer.WriteBoolean("useCoarseSimulation", true);
         if (value.UseFordsAndWaterfalls) writer.WriteBoolean("useFordsAndWaterfalls", true);
+        if (value.SeedStreams != SeedStreamVersion.LegacyOffsets) writer.WriteString("seedStreams", value.SeedStreams.ToString());
         writer.WriteEndObject();
     }
 

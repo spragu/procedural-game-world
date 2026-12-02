@@ -13,7 +13,8 @@ internal static class SitePlanner
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(regions);
-        ulong seed = unchecked((uint)regions.Traversal.Terrain.Options.Seed) ^ SeedSalt;
+        ulong seed = WorldSeedStreams.Stream(regions.Traversal.Terrain.Options, "gameplay sites and encounters",
+            unchecked((uint)regions.Traversal.Terrain.Options.Seed) ^ SeedSalt);
         return Plan(regions, reservations, entry, seed, cancellationToken);
     }
 

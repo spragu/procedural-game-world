@@ -18,6 +18,8 @@ public enum ContinentShape
     Archipelago,
 }
 
+public enum SeedStreamVersion { LegacyOffsets, NamedV1 }
+
 /// <summary>World width, height, and square tile size in world units.</summary>
 public readonly record struct WorldSize(float Width, float Height, float TileSize)
 {
@@ -63,6 +65,9 @@ public sealed record WorldGenerationOptions
     private readonly int _height = 320;
 
     public int Seed { get; init; } = 1337;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public SeedStreamVersion SeedStreams { get; init; }
 
     /// <summary>Legacy raster width, or the derived raster width when physical size is set.</summary>
     public int Width { get => Size?.RasterWidth() ?? _width; init => _width = value; }
@@ -152,6 +157,7 @@ public sealed record WorldGenerationOptions
 
     public void Validate()
     {
+        if (SeedStreams is not (SeedStreamVersion.LegacyOffsets or SeedStreamVersion.NamedV1)) throw new ArgumentOutOfRangeException(nameof(SeedStreams));
         Terraces?.Validate();
         if (DangerSources is { } sources) DangerSource.Validate(sources);
         if (TerrainLayout is { } layout && !Enum.IsDefined(typeof(WorldTerrainLayout), layout))

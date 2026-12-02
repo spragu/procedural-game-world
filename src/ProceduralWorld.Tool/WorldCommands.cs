@@ -123,7 +123,7 @@ internal static class WorldCommands
                     throw new ArgumentException($"Duplicate option {arg}.");
                 continue;
             }
-            bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--phase" or "--dungeon";
+            bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--phase" or "--dungeon" or "--seed-streams";
             known |= export && arg is "--schema" or "--chunk" or "--height-scale" or "--epoch-draft" or "--index" or "--parcels";
             if (!known || index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException($"Unknown option or missing value: {arg}.");
@@ -212,6 +212,19 @@ internal static class WorldCommands
             var dungeonSize = worldSize ?? (values.ContainsKey("--size") ? new WorldSize(width * 2f, height * 2f, 2f) : null);
             recipe = WorldRecipe.CreateDungeon(FormattableString.Invariant($"dungeon-{seed}"), seed, layout, dungeonSize);
             options = recipe.Options;
+        }
+        if (values.TryGetValue("--seed-streams", out string? streams))
+        {
+            options = options with
+            {
+                SeedStreams = streams switch
+                {
+                    "legacy" => SeedStreamVersion.LegacyOffsets,
+                    "named" => SeedStreamVersion.NamedV1,
+                    _ => throw new ArgumentException("--seed-streams requires legacy or named."),
+                },
+            };
+            if (recipe is not null) recipe = recipe.WithOptions(options);
         }
         if (recipe?.Dungeon is not null && !values.ContainsKey("--schema"))
             schema = WorldArchiveManifest.CurrentSchemaVersion;

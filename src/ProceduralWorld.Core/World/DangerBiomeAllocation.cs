@@ -33,8 +33,8 @@ internal static class DangerBiomeAllocation
             secondaryBudget -= secondary[rank];
         }
 
-        var tieBreaker = new SplitMix64(unchecked((ulong)options.Seed + 0xDB4F0B9175AE2165UL));
-        var volcanism = new FractalNoise(options.Seed + 7717, octaves: 3, frequency: 4.2f);
+        var tieBreaker = new SplitMix64(WorldSeedStreams.Stream(options, "biome.danger-ties", unchecked((ulong)options.Seed + 0xDB4F0B9175AE2165UL)));
+        var volcanism = new FractalNoise(WorldSeedStreams.Noise(options, "biome.volcanism", 7717), octaves: 3, frequency: 4.2f);
         int width = options.Width;
         float invWidth = 1f / width;
         float invHeight = 1f / options.Height;

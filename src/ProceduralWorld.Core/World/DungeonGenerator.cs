@@ -34,7 +34,7 @@ internal static class DungeonGenerator
         int roomWidth = width / 3, roomHeight = height / 2;
         if (Math.Min(roomWidth, roomHeight) < roomRadius * 2 + 6)
             throw new GameplayGenerationException("Dungeon sectors need room for the floor, walls and configured actor clearance.");
-        var random = new SplitMix64(unchecked((uint)options.Seed) ^ 0x44554E47454F4EUL);
+        var random = new SplitMix64(WorldSeedStreams.Stream(options, Archetype(mode), unchecked((uint)options.Seed) ^ 0x44554E47454F4EUL));
         bool[] floor = new bool[width * height];
         var cells = new TilePosition[6];
         var tiles = new WorldTile[floor.Length];

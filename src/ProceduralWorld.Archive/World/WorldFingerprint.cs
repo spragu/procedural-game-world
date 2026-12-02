@@ -35,6 +35,11 @@ public static class WorldFingerprint
             writer.Write(formatVersion);
             writer.Write(map.GeneratorVersion);
             writer.Write(options.Seed);
+            if (options.SeedStreams != SeedStreamVersion.LegacyOffsets)
+            {
+                writer.Write("seed streams");
+                writer.Write((int)options.SeedStreams);
+            }
             writer.Write(options.Width);
             writer.Write(options.Height);
             writer.Write((int)options.Shape);

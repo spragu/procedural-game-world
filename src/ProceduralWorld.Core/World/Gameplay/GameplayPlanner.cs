@@ -57,7 +57,8 @@ internal static partial class GameplayPlanner
 
         TOutput Run<TInput, TOutput>(GameplayPass<TInput, TOutput> pass, TInput input)
         {
-            var context = new GameplayPassContext(worldSeed ^ pass.SeedSalt, cancellationToken, constructionProfile);
+            var context = new GameplayPassContext(WorldSeedStreams.Stream(terrain.Options, pass.Name, worldSeed ^ pass.SeedSalt),
+                cancellationToken, constructionProfile);
             if (time is null)
             {
                 cancellationToken.ThrowIfCancellationRequested();

@@ -1198,10 +1198,13 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Results: radix buckets use the exact sortable integer representation of elevation and the
     existing tile index tie-break. Windward hydrology took 1.21 s versus 1.64 s in the measured
     baseline, and the exported archive matched the pinned bytes.
-- [ ] **B-12 Seed streams by name.** Fields use `Seed + 11`, `Seed + 12` and so on, so world 1338's first
+- [x] **B-12 Seed streams by name.** Fields use `Seed + 11`, `Seed + 12` and so on, so world 1338's first
   warp field is world 1337's second, and the quality corpus's consecutive seeds are not independent. Derive
   each stream by hashing the seed with the stream's name. It arrives as a new stream version with the offset
   scheme still selectable, or Elderglen's continent is lost. After P1-3. Changes output. Review [7.3].
+  - Results: `--seed-streams named` derives each field seed from SHA-256 of the little-endian
+    world seed and the field name. Seed 1337 exported identical bytes twice, and seed 1338
+    produced a distinct archive. The explicit `legacy` mode reproduced pinned Windward.
 - [ ] **B-13 Wind direction as an option.** It is fixed west to east and scanned row by row. Changes output.
   Review [7.3].
 - [ ] **B-14 Both: presentation layer.** Only if finer visual boundaries than the gameplay tile are wanted: a

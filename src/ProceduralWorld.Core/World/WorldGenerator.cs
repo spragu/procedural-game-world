@@ -40,6 +40,7 @@ public static class WorldGenerator
 
     internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
+        { SeedStreams: SeedStreamVersion.NamedV1 } => 18,
         { UseFordsAndWaterfalls: true } => 17,
         { UseCoarseSimulation: true } => 16,
         { TerrainLayout: WorldTerrainLayout.Frontier } => 15,
@@ -282,10 +283,10 @@ public static class WorldGenerator
     {
         int w = f.Width, h = f.Height;
 
-        var warpA = new FractalNoise(o.Seed + 101, octaves: 3, frequency: 1.6f);
-        var warpB = new FractalNoise(o.Seed + 202, octaves: 3, frequency: 1.6f);
-        var lobes = new FractalNoise(o.Seed + 303, octaves: 4, frequency: 2.1f);
-        var islands = new FractalNoise(o.Seed + 404, octaves: 3, frequency: 4.4f);
+        var warpA = new FractalNoise(WorldSeedStreams.Noise(o, "mask.warp-x", 101), octaves: 3, frequency: 1.6f);
+        var warpB = new FractalNoise(WorldSeedStreams.Noise(o, "mask.warp-y", 202), octaves: 3, frequency: 1.6f);
+        var lobes = new FractalNoise(WorldSeedStreams.Noise(o, "mask.lobes", 303), octaves: 4, frequency: 2.1f);
+        var islands = new FractalNoise(WorldSeedStreams.Noise(o, "mask.islands", 404), octaves: 3, frequency: 4.4f);
 
         (float inner, float outer) = o.Shape switch
         {
@@ -369,11 +370,11 @@ public static class WorldGenerator
         int w = f.Width, h = f.Height;
         float scale = MathF.Max(0.25f, o.TerrainScale);
 
-        var baseNoise = new FractalNoise(o.Seed + 11, octaves: 6, frequency: scale, lacunarity: 2.07f, gain: 0.51f);
-        var warpX = new FractalNoise(o.Seed + 12, octaves: 2, frequency: scale * 0.55f);
-        var warpY = new FractalNoise(o.Seed + 13, octaves: 2, frequency: scale * 0.55f);
-        var ridges = new FractalNoise(o.Seed + 14, octaves: 5, frequency: scale * 0.85f, lacunarity: 2.11f, gain: 0.55f);
-        var detail = new FractalNoise(o.Seed + 15, octaves: 2, frequency: scale * 4.5f, gain: 0.45f);
+        var baseNoise = new FractalNoise(WorldSeedStreams.Noise(o, "elevation.base", 11), octaves: 6, frequency: scale, lacunarity: 2.07f, gain: 0.51f);
+        var warpX = new FractalNoise(WorldSeedStreams.Noise(o, "elevation.warp-x", 12), octaves: 2, frequency: scale * 0.55f);
+        var warpY = new FractalNoise(WorldSeedStreams.Noise(o, "elevation.warp-y", 13), octaves: 2, frequency: scale * 0.55f);
+        var ridges = new FractalNoise(WorldSeedStreams.Noise(o, "elevation.ridges", 14), octaves: 5, frequency: scale * 0.85f, lacunarity: 2.11f, gain: 0.55f);
+        var detail = new FractalNoise(WorldSeedStreams.Noise(o, "elevation.detail", 15), octaves: 2, frequency: scale * 4.5f, gain: 0.45f);
 
         float invW = 1f / (w - 1);
         float invH = 1f / (h - 1);
@@ -595,7 +596,7 @@ public static class WorldGenerator
     private static void BuildTemperature(WorldGenerationOptions o, Fields f)
     {
         int w = f.Width, h = f.Height;
-        var noise = new FractalNoise(o.Seed + 21, octaves: 3, frequency: 1.9f);
+        var noise = new FractalNoise(WorldSeedStreams.Noise(o, "temperature.climate", 21), octaves: 3, frequency: 1.9f);
 
         float invH = 1f / (h - 1);
         float invW = 1f / (w - 1);
@@ -639,7 +640,7 @@ public static class WorldGenerator
     private static void BuildMoisture(WorldGenerationOptions o, Fields f)
     {
         int w = f.Width, h = f.Height;
-        var noise = new FractalNoise(o.Seed + 31, octaves: 4, frequency: 3.1f);
+        var noise = new FractalNoise(WorldSeedStreams.Noise(o, "moisture.climate", 31), octaves: 4, frequency: 3.1f);
 
         float mapRelative = WorldGenerationScale.MapRelativeFactor(w, h);
         float step = 1f / mapRelative;
@@ -739,8 +740,8 @@ public static class WorldGenerator
     {
         int w = f.Width, h = f.Height;
 
-        var warp = new FractalNoise(o.Seed + 41, octaves: 4, frequency: 2.4f);
-        var grain = new FractalNoise(o.Seed + 42, octaves: 2, frequency: 7.5f);
+        var warp = new FractalNoise(WorldSeedStreams.Noise(o, "danger.warp", 41), octaves: 4, frequency: 2.4f);
+        var grain = new FractalNoise(WorldSeedStreams.Noise(o, "danger.grain", 42), octaves: 2, frequency: 7.5f);
 
         float invW = 1f / (w - 1);
         float invH = 1f / (h - 1);
@@ -828,8 +829,8 @@ public static class WorldGenerator
         float mapRelative = WorldGenerationScale.MapRelativeFactor(w, h);
         float tileSize = o.GetWorldScale(w, h).TileSize;
 
-        var jitter = new FractalNoise(o.Seed + 9931, octaves: 2, frequency: 11f, lacunarity: 2.13f, gain: 0.55f);
-        var reef = new FractalNoise(o.Seed + 5501, octaves: 2, frequency: 6.5f);
+        var jitter = new FractalNoise(WorldSeedStreams.Noise(o, "biome.transition", 9931), octaves: 2, frequency: 11f, lacunarity: 2.13f, gain: 0.55f);
+        var reef = new FractalNoise(WorldSeedStreams.Noise(o, "biome.reef", 5501), octaves: 2, frequency: 6.5f);
 
         float invW = 1f / w;
         float invH = 1f / h;

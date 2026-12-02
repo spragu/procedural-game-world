@@ -60,7 +60,7 @@ internal static class HydrologyPlanner
                 moisture[index] < 76 || shoreDistance[index] < 6f * mapRelative) continue;
             candidates.Add(index);
         }
-        var random = new SplitMix64((ulong)options.Seed * 0x2545F4914F6CDD1DUL + 11UL);
+        var random = new SplitMix64(WorldSeedStreams.Stream(options, "hydrology.river-sources", unchecked((ulong)options.Seed * 0x2545F4914F6CDD1DUL + 11UL)));
         for (int candidate = 0; candidate < candidates.Count && sources.Count < riverCount; candidate++)
         {
             cancellationToken.ThrowIfCancellationRequested();
