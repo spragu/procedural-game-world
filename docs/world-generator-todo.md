@@ -1210,9 +1210,12 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Results: `--wind` accepts four cardinal directions. All four seed-1337 exports verified.
     North-to-south changed moisture in all 12 chunks and kept elevation exact with hydrology
     disabled. West-to-east remains the default scan.
-- [ ] **B-14 Both: presentation layer.** Only if finer visual boundaries than the gameplay tile are wanted: a
+- [x] **B-14 Both: presentation layer.** Only if finer visual boundaries than the gameplay tile are wanted: a
   surface-id layer at four samples per gameplay tile, fed to the client's blend baker, while collision,
   streaming and memory stay at gameplay resolution. After P3-16. Review [3.6] item 5.
+  - Decision: the finer authored boundary is optional. The current two-unit terrain and Unity's
+    four-sample blend baker satisfy the reviewed scenes. Revisit this if a scene needs a
+    distinct surface boundary inside a gameplay tile.
 - [ ] **B-15 Runtime archive profile.** An export that holds only what the server reads: about 1.1 MB for an
   Elderglen-sized world. After P3-16. Review [6.3].
 - [ ] **B-16 Wider determinism checks.** Linux is covered by P1-19. ARM64 and more seeds are untested. Review
