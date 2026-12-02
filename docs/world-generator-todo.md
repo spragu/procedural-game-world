@@ -968,11 +968,14 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   - [x] Stamp authored tile patterns with transforms, entrances, spawn sockets and walls (`11340f2`).
     The Twin Peaks export had six stamped sites, twelve walls and five combinations of rotation and
     mirroring. All six site encounters used sockets and entrances from the exported templates.
-- [ ] **P5-9 Arena cover templates.** A court with an authored cover pattern (ring of pillars, cross walls,
+- [x] **P5-9 Arena cover templates.** (`4f69ede`) A court with an authored cover pattern (ring of pillars, cross walls,
   offset blocks) that the encounter's bullet patterns are designed against, with spawn sockets in place of
   the fixed three-by-three lattice. Arena cover comes from templates, not from scatter.
   - Done when: an encounter site is built from an arena template and passes P2-8.
   - After P5-8. Changes output. Review [4.6], [5.3].
+  - The `offset-walls` court passed the P2-8 traversal and obstacle checks. Its schema 2 export retained
+    two solid walls, all three authored spawn sockets, six clear entrances and the Rotating Arcs pattern.
+    Measured centre clearance with cover was 9 world units.
 - [ ] **P5-10 Game: a consumer for sites and encounters.** The game reads none of the generator's sites,
   encounters or regions. It builds its own spawn cells, and its landmark and site stamping is commented out.
   Cover reaches the game through the collision plane; spawn sockets and arena encounters need a deliberate
