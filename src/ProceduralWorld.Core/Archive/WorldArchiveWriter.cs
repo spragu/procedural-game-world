@@ -75,6 +75,13 @@ public static class WorldArchiveWriter
         var map = result.Map;
         var gameplay = options.IncludeGameplay ? result.Gameplay : null;
         var hydrology = options.IncludeHydrology ? result.Hydrology : null;
+        WorldParcelPlan? parcelPlan = null;
+        if (options.ParcelAreas is { } areas)
+        {
+            if (!schemaTwo || gameplay is null)
+                throw new NotSupportedException("Generated parcels require schema 2 and gameplay metadata.");
+            parcelPlan = TerrainParcelPlanner.Build(gameplay, areas.Target, areas.Minimum, cancellationToken);
+        }
         bool wideReservations = gameplay is not null && HasWideReservations(gameplay.Reservations, cancellationToken);
 
         int width = map.Width;
@@ -241,6 +248,7 @@ public static class WorldArchiveWriter
                 Sites = gameplay.Sites.ToList(),
                 Encounters = gameplay.Encounters.ToList(),
                 Quality = gameplay.Quality,
+                ParcelPlan = parcelPlan,
             };
 
             byte[] gameplayMetaBytes = JsonSerializer.SerializeToUtf8Bytes(gameplayDto, JsonOptions);

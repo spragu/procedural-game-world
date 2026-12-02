@@ -13,6 +13,7 @@ public sealed class WorldArchivePackage
     public WorldArchiveManifest Manifest { get; }
     public WorldMap Map { get; }
     public GameplayWorld? Gameplay { get; }
+    public WorldParcelPlan? ParcelPlan { get; internal init; }
     public WorldHydrology? Hydrology { get; }
     public WorldArchiveCatalogueSnapshot? CatalogueSnapshot { get; internal init; }
     internal TerrainTraversalRules TraversalRules { get; init; } = TerrainTraversalRules.Legacy;

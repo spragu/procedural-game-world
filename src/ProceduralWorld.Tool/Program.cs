@@ -10,7 +10,7 @@ const string usage = """
 
     generate [world options]                      Generate a world and print its fingerprint and quality.
     export [output.pworld] [world options]        Generate and verify a world archive (default: world.pworld).
-          --schema 1|2 (default: 1), --chunk <tiles>, --height-scale <units>, --epoch-draft <file>, --index <file>
+          --schema 1|2 (default: 1), --chunk <tiles>, --height-scale <units>, --parcels <target>x<minimum>, --epoch-draft <file>, --index <file>
     validate <world.pworld>                       Verify archive checksums and decoded content.
     inspect <world.pworld>                        Print the verified manifest as JSON.
     render <world.pworld> <output.bmp> [view]      Draw an overview (default view: Biome).

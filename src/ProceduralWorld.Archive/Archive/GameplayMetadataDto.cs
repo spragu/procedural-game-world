@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.Archive;
@@ -16,5 +17,7 @@ public sealed class GameplayMetadataDto
     public List<ConnectedArea> ConnectedAreas { get; set; } = [];
     public List<WorldSite> Sites { get; set; } = [];
     public List<WorldEncounter> Encounters { get; set; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorldParcelPlan? ParcelPlan { get; set; }
     public GameplayQualityReport Quality { get; set; } = null!;
 }

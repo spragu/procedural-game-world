@@ -124,7 +124,7 @@ internal static class WorldCommands
                 continue;
             }
             bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--phase" or "--dungeon";
-            known |= export && arg is "--schema" or "--chunk" or "--height-scale" or "--epoch-draft" or "--index";
+            known |= export && arg is "--schema" or "--chunk" or "--height-scale" or "--epoch-draft" or "--index" or "--parcels";
             if (!known || index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException($"Unknown option or missing value: {arg}.");
             if (!values.TryAdd(arg, args[++index]))
@@ -149,6 +149,19 @@ internal static class WorldCommands
         int schema = ReadInt("--schema", WorldArchiveManifest.LegacySchemaVersion);
         if (schema is not (WorldArchiveManifest.LegacySchemaVersion or WorldArchiveManifest.CurrentSchemaVersion))
             throw new ArgumentException("--schema must be 1 or 2.");
+
+        (int Target, int Minimum)? parcelAreas = null;
+        if (values.TryGetValue("--parcels", out string? parcels))
+        {
+            string[] terms = parcels.Split('x', 'X');
+            if (terms.Length != 2 || !int.TryParse(terms[0], CultureInfo.InvariantCulture, out int target) ||
+                !int.TryParse(terms[1], CultureInfo.InvariantCulture, out int minimum))
+                throw new ArgumentException("--parcels requires <target>x<minimum> areas in tiles.");
+            parcelAreas = (target, minimum);
+            if (!values.ContainsKey("--schema")) schema = WorldArchiveManifest.CurrentSchemaVersion;
+            if (schema != WorldArchiveManifest.CurrentSchemaVersion || flags.Contains("--no-gameplay"))
+                throw new ArgumentException("--parcels requires schema 2 and gameplay.");
+        }
 
         int seed = ReadInt("--seed", 1337);
         int chunkSize = ReadInt("--chunk", 128);
@@ -236,6 +249,7 @@ internal static class WorldCommands
             HeightScale = heightScale,
             IncludeGameplay = result.Gameplay is not null,
             IncludeHydrology = result.Hydrology is not null,
+            ParcelAreas = parcelAreas,
         };
 
         return Export(result, recipe, recipePath, exportPath, indexPath!, epochPath, exportOptions, cancellationToken);

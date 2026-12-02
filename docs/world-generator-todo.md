@@ -1172,9 +1172,14 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     A second room archive was byte-identical. The in-process server test loaded both modes and
     confirmed walkable entrances and walls that block walking, bullets and sight. Game change
     `a9f22574` exposes the mode through `--dungeon-layout rooms|cave`.
-- [ ] **B-8 Both: parcels from the generator.** Export land parcels that follow roads, rivers and region
+- [x] **B-8 Both: parcels from the generator.** Export land parcels that follow roads, rivers and region
   borders; they are connected by construction. This follows R-2 and needs a registry that accepts supplied
   parcels. Review [8], [10.2]. Decision 13.
+  - Results: `--parcels 4096x320` grew parcels with higher costs across road, water and region
+    boundaries. Windward exported 1024 connected parcels across all 4,194,304 tiles, with a
+    minimum of 1318 tiles. Registry validation accepted six landings and three bosses, and
+    the compact geometry preserved every supplied tile assignment. The integration test
+    rejected different area terms. Game change `e4c4964f`.
 - [ ] **B-9 Instrument gameplay construction.** It takes 4.5 s of the 8.9 s at 2048 x 2048 and was not
   profiled. One route search costs 194 ms, and the road planner issues dozens. Review [7.4].
 - [ ] **B-10 Cost fields for roads.** Compute one cost field outward from the core and one from each

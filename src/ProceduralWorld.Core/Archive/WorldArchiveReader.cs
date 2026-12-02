@@ -61,6 +61,7 @@ public static class WorldArchiveReader
         {
             TraversalRules = data.TraversalRules,
             CatalogueSnapshot = data.CatalogueSnapshot,
+            ParcelPlan = data.Gameplay?.ParcelPlan,
         };
     }
 

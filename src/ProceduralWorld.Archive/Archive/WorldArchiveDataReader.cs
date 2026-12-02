@@ -208,6 +208,12 @@ public static class WorldArchiveDataReader
              gameplayDto.Sites is null || gameplayDto.Encounters is null || gameplayDto.Quality is null))
             throw new InvalidDataException("Archive gameplay metadata contains missing records.");
 
+        if (gameplayDto?.ParcelPlan is { } plan)
+        {
+            if (!schemaTwo) throw new InvalidDataException("Generated parcels require schema 2.");
+            plan.Decode(dims.Width, dims.Height, cancellationToken);
+        }
+
         var collision = ReadCollisionPlane(manifest, entries, expectedTileCount, cancellationToken);
         var objectPlacements = new List<WorldArchivePlacedObject>();
         if (objectDefinitions is not null)

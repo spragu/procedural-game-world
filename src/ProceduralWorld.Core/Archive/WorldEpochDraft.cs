@@ -54,7 +54,11 @@ public sealed record WorldEpochDraft(string MapSha256, int GeometryVersion, int 
         }
         if (bosses.Count == 0)
             throw new InvalidDataException("No reachable High-or-higher landmark has a clear boss dodge area.");
-        return new WorldEpochDraft(hash, 3, map.Options.Seed, 16_384, 1280, "alpha", "storm-bastion", landings, bosses);
+        double tileArea = (double)map.Scale.TileSize * map.Scale.TileSize;
+        var plan = archive.ParcelPlan;
+        return new WorldEpochDraft(hash, 3, map.Options.Seed,
+            plan is null ? 16_384 : plan.TargetArea * tileArea, plan is null ? 1280 : plan.MinimumArea * tileArea,
+            "alpha", "storm-bastion", landings, bosses);
 
         bool Clear(TilePosition point) => gameplay.Traversal.CanOccupy(point.X, point.Y) &&
             gameplay.Regions.Connectivity.AreaAt(point.X, point.Y) == gameplay.Regions.PlayableAreaId;
