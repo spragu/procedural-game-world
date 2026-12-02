@@ -24,12 +24,27 @@ public static class WorldArchiveDataReader
     };
 
     /// <summary>Reads the manifest; use <see cref="Read"/> to verify the complete archive.</summary>
-    public static WorldArchiveManifest ReadManifest(ZipArchiveEntry entry)
+    public static WorldArchiveManifest ReadManifest(ZipArchiveEntry entry) => ParseManifest(ReadManifestBytes(entry));
+
+    /// <summary>Reads the compact schema 2 manifest input with its content hash blanked and numeric tokens intact.</summary>
+    public static byte[] ReadCanonicalSchemaTwoManifest(ZipArchiveEntry entry)
+    {
+        byte[] bytes = ReadManifestBytes(entry);
+        if (ParseManifest(bytes).SchemaVersion != WorldArchiveManifest.CurrentSchemaVersion)
+            throw new InvalidDataException("Canonical manifest input requires archive schema 2.");
+        return WorldArchiveManifestContract.CanonicalManifest(bytes);
+    }
+
+    private static byte[] ReadManifestBytes(ZipArchiveEntry entry)
     {
         if (entry is null) throw new ArgumentNullException(nameof(entry));
         if (entry.Length is < 1 or > MaximumManifestBytes)
             throw new InvalidDataException("World archive manifest size is out of bounds.");
-        byte[] bytes = ReadEntryBytes(entry);
+        return ReadEntryBytes(entry);
+    }
+
+    private static WorldArchiveManifest ParseManifest(byte[] bytes)
+    {
         var reader = new Utf8JsonReader(bytes);
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
             throw new InvalidDataException("Archive manifest must contain an object.");
@@ -130,7 +145,8 @@ public static class WorldArchiveDataReader
         var entries = ValidateEntries(zip, options.MaxTotalUncompressedBytes, cancellationToken);
         var manifestEntry = entries.GetValueOrDefault("manifest.json")
             ?? throw new InvalidDataException("World archive does not contain 'manifest.json'.");
-        var manifest = ReadManifest(manifestEntry);
+        byte[] manifestBytes = ReadManifestBytes(manifestEntry);
+        var manifest = ParseManifest(manifestBytes);
 
         if (manifest.SchemaVersion > WorldArchiveManifest.CurrentSchemaVersion)
             throw new NotSupportedException($"Archive schema version {manifest.SchemaVersion} is newer than supported version {WorldArchiveManifest.CurrentSchemaVersion}.");
@@ -185,7 +201,7 @@ public static class WorldArchiveDataReader
             : null;
         byte[] payloadDigest = contentHash.GetHashAndReset();
         string actualContentHash = schemaTwo
-            ? WorldArchiveManifestContract.ComputeSchemaTwoHash(manifest, payloadDigest)
+            ? WorldArchiveManifestContract.ReadSchemaTwoHash(manifest, payloadDigest, manifestBytes)
             : WorldArchiveHash.Hex(payloadDigest);
         if (!string.Equals(actualContentHash, manifest.ContentHash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Archive content hash mismatch: expected {manifest.ContentHash}, actual {actualContentHash}.");

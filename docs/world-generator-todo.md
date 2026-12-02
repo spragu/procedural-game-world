@@ -7,6 +7,9 @@ can be finished one at a time.
 Bracketed numbers such as [4.1] link to the review section a task comes from. "Decision 6" means row 6 of the
 decision table in [section 10][10], repeated in short form [below](#decisions-the-tasks-rest-on).
 
+The generator and game integration work is complete. P1-23 and P1-25 remain open for the
+unrelated backend, provider and server integration baselines.
+
 ## How to use this list
 
 - **Two repositories.** A task is in this repository, `procedural-game-world`, unless its title starts with
@@ -1258,15 +1261,22 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     the old admission were discarded. The native Unity editor rendered both labels and the
     court-wall artwork and cleared cues on map change. Captures and logs are in
     `artifacts/backlog/activity-presentation`. Game change `36a9502c`.
-- [ ] **B-20 Validate direct archive reads in Unity's Mono runtime.** The native editor disagreed with
+- [x] **B-20 Validate direct archive reads in Unity's Mono runtime.** The native editor disagreed with
   the schema 2 content hash of the P6-3 fixture. The .NET server accepted it and streamed tiles and
   props for both Unity captures. Extend B-16 to compare the canonical hash input across runtimes.
   - Done when: the same fixture verifies from both the .NET server and a native Unity editor probe.
+  - Results: Mono emitted longer decimal spellings for 12 manifest fields. The reader now
+    preserves the exported numeric tokens in the canonical hash input. The published concealment
+    fixture verified directly in both runtimes at 2048 × 2048 with six spawns and archived props.
+    Both readers produced the same 122,806 canonical manifest bytes and SHA-256
+    `EEFA5408FFE3A91F07C9CCBDFAA245104054F61D3F7819A56411EAF016629BB7`.
+    The eight-archive determinism corpus also checks canonical manifest digests. Core tests
+    passed 574/574, canvas tests 15/15 and the quick generation sweep 30/30. Game change
+    `1974fc3c` adds the native editor verifier.
 
 ## Open decisions and assumptions
 
-Two decisions wait until the work reaches them. Both are tasks above: the parcel size on the next outworld
-(R-3) and its companion in the registry (R-6).
+R-3 and R-6 record the selected parcel size and its registry terms.
 
 The review assumes the following unless you say otherwise ([10.3]):
 

@@ -23,5 +23,9 @@ foreach ($case in $cases) {
     if ($hash -cne $case.archiveSha256) {
         throw "$($case.id) expected $($case.archiveSha256), received $hash."
     }
+    $canonical = dotnet $ToolPath inspect $archive --canonical-sha256
+    if ($LASTEXITCODE -ne 0 -or $canonical -cne $case.canonicalManifestSha256) {
+        throw "$($case.id) canonical manifest expected $($case.canonicalManifestSha256), received $canonical."
+    }
 }
 Write-Output "$($cases.Count) native archives matched on $([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)."

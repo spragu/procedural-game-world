@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 using ProceduralWorld.Core.Archive;
 using ProceduralWorld.Core.Rendering;
@@ -12,7 +14,7 @@ const string usage = """
     export [output.pworld] [world options]        Generate and verify a world archive (default: world.pworld).
           --schema 1|2 (default: 1), --chunk <tiles>, --height-scale <units>, --runtime, --parcels <target>x<minimum>, --epoch-draft <file>, --index <file>
     validate <world.pworld>                       Verify archive checksums and decoded content.
-    inspect <world.pworld>                        Print the verified manifest as JSON.
+    inspect <world.pworld> [--canonical-sha256]   Print the verified manifest or its canonical input SHA-256.
     render <world.pworld> <output.bmp> [view]      Draw an overview (default view: Biome).
     diff <before.pworld> <after.pworld> [--heatmap <output.bmp>]
     sweep [--recipe <file>] [--quick] [--cliff-passes]
@@ -63,6 +65,15 @@ try
             return 0;
         case ["inspect", var input]:
             Console.WriteLine(JsonSerializer.Serialize(Open(input, token).Manifest, CliJson.Options));
+            return 0;
+        case ["inspect", var input, "--canonical-sha256"]:
+            Open(input, token);
+            using (var stream = File.OpenRead(input))
+            using (var canonicalZip = new ZipArchive(stream, ZipArchiveMode.Read))
+            {
+                var entry = canonicalZip.GetEntry("manifest.json")!;
+                Console.WriteLine(Convert.ToHexString(SHA256.HashData(WorldArchiveDataReader.ReadCanonicalSchemaTwoManifest(entry))));
+            }
             return 0;
         case ["render", var input, var image, ..] when args.Length <= 4:
             Render(input, image, args.Length == 4 ? args[3] : nameof(MapView.Biome), token);

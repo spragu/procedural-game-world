@@ -20,6 +20,24 @@ public sealed class WorldArchiveTests
         Converters = { new JsonStringEnumConverter() },
     };
 
+    [Fact]
+    public void SchemaTwoManifestCanonicalInputRetainsDecimalTokens()
+    {
+        var source = """
+            {
+              "dimensions": { "seaLevel": 0.419999987, "worldWidth": 4.096e3 },
+              "contentHash": "original",
+              "options": { "seaLevel": 0.42 }
+            }
+            """u8.ToArray();
+
+        byte[] canonical = WorldArchiveManifestContract.CanonicalManifest(source);
+        Assert.Equal("""{"dimensions":{"seaLevel":0.419999987,"worldWidth":4.096e3},"contentHash":"","options":{"seaLevel":0.42}}""",
+            Encoding.UTF8.GetString(canonical));
+        Assert.Throws<InvalidDataException>(() => WorldArchiveManifestContract.CanonicalManifest(
+            """{"contentHash":"first","contentHash":"second"}"""u8.ToArray()));
+    }
+
     [Theory]
     [InlineData(false, 1)]
     [InlineData(true, 1)]
