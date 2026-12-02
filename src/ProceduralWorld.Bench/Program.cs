@@ -24,6 +24,7 @@ if (args.Contains("--help"))
     Console.WriteLine("--quality-archive <path>: measure the crossing spacing of a saved world.");
     Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
     Console.WriteLine("--export [path]: export a generated world to a .pworld archive file (default: world.pworld).");
+    Console.WriteLine("--schema 1|2: select the archive schema when exporting (default: 1).");
     Console.WriteLine("  Export options: --seed <int>, --world-size <WxH in world units> --tile-size <units>, --size <WxH tiles>, --shape <Shape>, --chunk <int>, --height-scale <float>, --no-gameplay, --no-hydro.");
     return 0;
 }
@@ -292,6 +293,15 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
     if (exportIndex >= 0 && exportIndex + 1 < args.Length && !args[exportIndex + 1].StartsWith("--", StringComparison.Ordinal))
         exportPath = args[exportIndex + 1];
 
+    int schema = WorldArchiveManifest.LegacySchemaVersion;
+    int schemaIndex = Array.IndexOf(args, "--schema");
+    if (schemaIndex >= 0 && (schemaIndex + 1 >= args.Length || !int.TryParse(args[schemaIndex + 1], out schema) ||
+        schema is not (WorldArchiveManifest.LegacySchemaVersion or WorldArchiveManifest.CurrentSchemaVersion)))
+    {
+        Console.Error.WriteLine("--schema must be 1 or 2.");
+        return 1;
+    }
+
     int seed = 1337;
     int seedIndex = Array.IndexOf(args, "--seed");
     if (seedIndex >= 0 && seedIndex + 1 < args.Length && int.TryParse(args[seedIndex + 1], out int parsedSeed))
@@ -372,6 +382,7 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
     Console.WriteLine($"Writing archive to '{exportPath}' (chunk size {chunkSize}, height scale {heightScale})...");
     var exportOptions = new WorldArchiveExportOptions
     {
+        SchemaVersion = schema,
         ChunkSize = chunkSize,
         HeightScale = heightScale,
         IncludeGameplay = includeGameplay,

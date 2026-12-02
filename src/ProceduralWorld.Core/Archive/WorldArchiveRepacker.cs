@@ -15,8 +15,10 @@ public static class WorldArchiveRepacker
         using var source = ZipFile.OpenRead(sourcePath);
         long limit = new WorldArchiveReadOptions().MaxTotalUncompressedBytes;
         var sourceEntries = WorldArchiveReader.ValidateEntries(source, limit, CancellationToken.None);
-        if (!sourceEntries.ContainsKey("manifest.json"))
+        if (!sourceEntries.TryGetValue("manifest.json", out var manifest))
             throw new InvalidDataException("World archive does not contain 'manifest.json'.");
+        if (WorldArchiveReader.ReadManifest(manifest).SchemaVersion != WorldArchiveManifest.LegacySchemaVersion)
+            throw new InvalidDataException("Entry repacking supports schema 1 archives. Schema 2 binds its entries to the manifest.");
 
         using var payload = File.OpenRead(payloadPath);
         long unchangedBytes = source.Entries.Sum(entry => entry.FullName == entryName ? 0L : entry.Length);

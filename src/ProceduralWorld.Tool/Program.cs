@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ProceduralWorld.Core.Archive;
 
 const string usage = "Usage: ProceduralWorld.Tool repack <source.pworld> <output.pworld> <entry-name> <payload-file>";
@@ -20,7 +21,7 @@ try
     Console.WriteLine(Path.GetFullPath(output));
     return 0;
 }
-catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or JsonException)
 {
     Console.Error.WriteLine(error.Message);
     return 1;

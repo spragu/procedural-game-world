@@ -65,6 +65,7 @@ public static class WorldArchiveWriter
         options ??= new WorldArchiveExportOptions();
         options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
+        bool schemaTwo = options.SchemaVersion == WorldArchiveManifest.CurrentSchemaVersion;
 
         var map = result.Map;
         var gameplay = options.IncludeGameplay ? result.Gameplay : null;
@@ -81,12 +82,12 @@ public static class WorldArchiveWriter
         var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogues.Create();
         var biomeIndices = catalogues.WriteBiomeIndices();
         var snapshot = result.ArchiveCatalogueSnapshot;
-        if (snapshot is null && result.ArchiveCatalogues is null && !result.TraversalRules.ArchiveJson.IsEmpty)
+        if (snapshot is null && (schemaTwo || result.ArchiveCatalogues is null && !result.TraversalRules.ArchiveJson.IsEmpty))
             snapshot = WorldArchiveCatalogueSnapshot.Create(result.TraversalRules);
 
         var manifest = new WorldArchiveManifest
         {
-            SchemaVersion = WorldArchiveManifest.CurrentSchemaVersion,
+            SchemaVersion = options.SchemaVersion,
             ExporterVersion = WorldArchiveManifest.CurrentExporterVersion,
             GeneratorVersion = map.GeneratorVersion,
             GameplayLayoutVersion = map.Options.Gameplay is not null ? map.GameplayLayoutVersion : null,
@@ -118,7 +119,7 @@ public static class WorldArchiveWriter
             Options = map.Options,
         };
         int gameplayTileSize = GameplayChunkData.CompactTileSize + (wideReservations ? 1 : 0);
-        if (options.UsePlanarLayers)
+        if (schemaTwo || options.UsePlanarLayers)
         {
             manifest.Layers.TerrainPlanes = WorldArchivePlaneLayout.DescribeTerrain(manifest.Dimensions);
             if (gameplay is not null)
@@ -127,7 +128,8 @@ public static class WorldArchiveWriter
         var terrainLayout = WorldArchivePlaneLayout.Terrain(manifest.Dimensions, manifest.Layers.TerrainPlanes);
         var gameplayLayout = WorldArchivePlaneLayout.Gameplay(manifest.Dimensions, manifest.Layers.GameplayPlanes, gameplayTileSize);
 
-        using var zip = new ZipArchive(outputStream, ZipArchiveMode.Create, leaveOpen: true);
+        using var portableOutput = schemaTwo ? new WorldArchiveZipOutput(outputStream) : null;
+        using var zip = new ZipArchive(portableOutput ?? outputStream, ZipArchiveMode.Create, leaveOpen: true);
         using var hashAggregator = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
         int totalChunks = chunksX * chunksY;
@@ -271,13 +273,21 @@ public static class WorldArchiveWriter
             snapshotStream.Write(bytes);
         }
 
-        // Optional collision and catalogue entries carry independent digests.
-        manifest.ContentHash = Convert.ToHexString(hashAggregator.GetHashAndReset());
+        byte[] payloadDigest = hashAggregator.GetHashAndReset();
+        manifest.ContentHash = schemaTwo
+            ? WorldArchiveManifestContract.ComputeSchemaTwoHash(manifest, payloadDigest)
+            : Convert.ToHexString(payloadDigest);
 
         var manifestEntry = CreateEntry("manifest.json");
         using (var manifestStream = manifestEntry.Open())
         {
-            JsonSerializer.Serialize(manifestStream, manifest, JsonOptions);
+            JsonSerializer.Serialize(manifestStream, manifest, schemaTwo ? WorldArchiveManifestContract.SchemaTwoJson : JsonOptions);
+        }
+        if (portableOutput is not null)
+        {
+            portableOutput.BeginDirectory();
+            zip.Dispose();
+            portableOutput.CompleteDirectory();
         }
 
         ZipArchiveEntry CreateEntry(string path)

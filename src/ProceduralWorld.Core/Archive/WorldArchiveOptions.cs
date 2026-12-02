@@ -6,6 +6,7 @@ public readonly record struct WorldArchiveExportProgress(string Phase, int Compl
 
 public sealed record WorldArchiveExportOptions
 {
+    public int SchemaVersion { get; init; } = WorldArchiveManifest.LegacySchemaVersion;
     public int ChunkSize { get; init; } = 128;
     public float HeightScale { get; init; } = 40f;
     public bool IncludeGameplay { get; init; } = true;
@@ -15,6 +16,8 @@ public sealed record WorldArchiveExportOptions
 
     public void Validate()
     {
+        if (SchemaVersion is not (WorldArchiveManifest.LegacySchemaVersion or WorldArchiveManifest.CurrentSchemaVersion))
+            throw new ArgumentOutOfRangeException(nameof(SchemaVersion));
         ArgumentOutOfRangeException.ThrowIfLessThan(ChunkSize, 16);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(ChunkSize, 2048);
         if (!float.IsFinite(HeightScale) || HeightScale <= 0f)

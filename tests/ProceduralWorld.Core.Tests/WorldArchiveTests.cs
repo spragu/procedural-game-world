@@ -21,9 +21,10 @@ public sealed class WorldArchiveTests
     };
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void FullWorldRoundTripPreservesAllFieldsAndMetadataAndMatchesFingerprint(bool planar)
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public void FullWorldRoundTripPreservesAllFieldsAndMetadataAndMatchesFingerprint(bool planar, int schema)
     {
         var options = new WorldGenerationOptions
         {
@@ -46,6 +47,7 @@ public sealed class WorldArchiveTests
             ChunkSize = 128,
             HeightScale = 40f,
             UsePlanarLayers = planar,
+            SchemaVersion = schema,
         });
 
         memoryStream.Position = 0;
@@ -54,7 +56,7 @@ public sealed class WorldArchiveTests
         Assert.True(package.VerifyIntegrity(out string? error), error);
 
         // 1. Manifest checks
-        Assert.Equal(WorldArchiveManifest.CurrentSchemaVersion, package.Manifest.SchemaVersion);
+        Assert.Equal(schema, package.Manifest.SchemaVersion);
         Assert.Equal(options.Width, package.Manifest.Dimensions.Width);
         Assert.Equal(options.Height, package.Manifest.Dimensions.Height);
         Assert.Equal(4, package.Manifest.Dimensions.ChunksX);
@@ -588,8 +590,10 @@ public sealed class WorldArchiveTests
         Assert.True(bufA.SequenceEqual(bufB));
     }
 
-    [Fact]
-    public void ExportingTheSameWorldProducesIdenticalArchiveBytes()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ExportingTheSameWorldProducesIdenticalArchiveBytes(int schema)
     {
         var options = new WorldGenerationOptions
         {
@@ -602,12 +606,12 @@ public sealed class WorldArchiveTests
         var world = WorldGenerator.GenerateDetailed(options);
 
         using var stream1 = new MemoryStream();
-        WorldArchiveWriter.Write(world, stream1, new WorldArchiveExportOptions { ChunkSize = 128 });
+        WorldArchiveWriter.Write(world, stream1, new WorldArchiveExportOptions { ChunkSize = 128, SchemaVersion = schema });
         stream1.Position = 0;
         var package1 = WorldArchiveReader.Read(stream1);
 
         using var stream2 = new MemoryStream();
-        WorldArchiveWriter.Write(world, stream2, new WorldArchiveExportOptions { ChunkSize = 128 });
+        WorldArchiveWriter.Write(world, stream2, new WorldArchiveExportOptions { ChunkSize = 128, SchemaVersion = schema });
         stream2.Position = 0;
         var package2 = WorldArchiveReader.Read(stream2);
 
@@ -627,6 +631,35 @@ public sealed class WorldArchiveTests
             using var reader = new StreamReader(entry.Open());
             Assert.DoesNotContain('\r', reader.ReadToEnd());
         }
+    }
+
+    [Theory]
+    [InlineData("seed", "content hash mismatch")]
+    [InlineData("heightScale", "content hash mismatch")]
+    [InlineData("fingerprintFormatVersion", "fingerprint format is required")]
+    public void SchemaTwoReaderRequiresAndChecksTheManifest(string field, string message)
+    {
+        var options = new WorldGenerationOptions { Width = 64, Height = 64 };
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(WorldGenerator.GenerateDetailed(options), archive, new() { SchemaVersion = 2 });
+        archive.Position = 0;
+        var package = WorldArchiveReader.Read(archive);
+        Assert.Null(package.Manifest.Options.Size);
+        Assert.Null(package.Manifest.Options.Gameplay);
+        Assert.True(package.VerifyIntegrity(out var integrityError), integrityError);
+
+        EditJsonEntry(archive, "manifest.json", manifest =>
+        {
+            switch (field)
+            {
+                case "seed": manifest["options"]!["seed"] = 42; break;
+                case "heightScale": manifest["dimensions"]!["heightScale"] = 42; break;
+                case "fingerprintFormatVersion": manifest.Remove(field); break;
+            }
+        });
+        var error = Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive,
+            new WorldArchiveReadOptions { ValidateChecksums = false }));
+        Assert.Contains(message, error.Message);
     }
 
     [Fact]

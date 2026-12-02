@@ -1,16 +1,18 @@
 param(
     [Parameter(Mandatory)]
     [string] $ArchivePath,
-    [switch] $GenerateNative
+    [switch] $GenerateNative,
+    [switch] $SchemaTwo
 )
 
 $ErrorActionPreference = 'Stop'
 $fixture = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'fixtures/golden-world.json') | ConvertFrom-Json
+$schema = if ($SchemaTwo) { 2 } else { 1 }
 
 if ($GenerateNative) {
     $project = Join-Path $PSScriptRoot '../src/ProceduralWorld.Bench'
     $size = "$($fixture.worldWidth)x$($fixture.worldHeight)"
-    dotnet run --project $project -c Release -- --export $ArchivePath --seed $fixture.seed --shape $fixture.shape --world-size $size --tile-size $fixture.tileSize
+    dotnet run --project $project -c Release -- --export $ArchivePath --schema $schema --seed $fixture.seed --shape $fixture.shape --world-size $size --tile-size $fixture.tileSize
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
@@ -60,15 +62,21 @@ try {
     }
 } finally { $zip.Dispose() }
 
-if ($manifest.options.seed -ne $fixture.seed -or $manifest.options.shape -cne $fixture.shape -or
+if ($manifest.schemaVersion -ne $schema -or
+    $manifest.options.seed -ne $fixture.seed -or $manifest.options.shape -cne $fixture.shape -or
     $manifest.dimensions.worldWidth -ne $fixture.worldWidth -or $manifest.dimensions.worldHeight -ne $fixture.worldHeight -or
     $manifest.dimensions.tileSize -ne $fixture.tileSize -or !$manifest.layers.hasGameplay) {
     throw 'Golden archive recipe differs from the fixture.'
 }
 
-foreach ($field in 'fingerprint', 'contentHash') {
-    if ($manifest.$field -cne $fixture.$field) {
-        throw "Golden archive $field mismatch. Expected $($fixture.$field), received $($manifest.$field)."
+$expectedContentHash = if ($SchemaTwo) { $fixture.schemaTwoContentHash } else { $fixture.contentHash }
+if ($manifest.fingerprint -cne $fixture.fingerprint -or $manifest.contentHash -cne $expectedContentHash) {
+    throw "Golden archive integrity mismatch. Expected fingerprint $($fixture.fingerprint) and content hash $expectedContentHash, received $($manifest.fingerprint) and $($manifest.contentHash)."
+}
+if ($SchemaTwo) {
+    $archiveHash = (Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash
+    if ($archiveHash -cne $fixture.schemaTwoArchiveSha256) {
+        throw "Golden ZIP hash mismatch. Expected $($fixture.schemaTwoArchiveSha256), received $archiveHash."
     }
 }
 Write-Output "Golden fingerprint and archive hashes match for '$ArchivePath'."

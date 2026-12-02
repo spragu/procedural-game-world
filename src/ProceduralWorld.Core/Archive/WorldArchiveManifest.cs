@@ -8,11 +8,12 @@ namespace ProceduralWorld.Core.Archive;
 /// </summary>
 public sealed class WorldArchiveManifest
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int LegacySchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
     public const int CurrentExporterVersion = 2;
     internal const string CollisionEntryName = "collision.bin";
 
-    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+    public int SchemaVersion { get; set; } = LegacySchemaVersion;
     public int ExporterVersion { get; set; } = CurrentExporterVersion;
     public int GeneratorVersion { get; set; } = WorldGenerator.AlgorithmVersion;
     public int? GameplayLayoutVersion { get; set; }

@@ -35,6 +35,9 @@ jobs:
       - name: Verify the native golden archive
         shell: pwsh
         run: ./tests/check-golden-world.ps1 -ArchivePath artifacts/golden-native.pworld -GenerateNative
+      - name: Verify the native schema 2 golden archive bytes
+        shell: pwsh
+        run: ./tests/check-golden-world.ps1 -ArchivePath artifacts/golden-native-v2.pworld -GenerateNative -SchemaTwo
 
   browser-golden:
     runs-on: ubuntu-latest

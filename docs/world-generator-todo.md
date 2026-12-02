@@ -609,11 +609,14 @@ What the two projects agree on: movement rules, sight limits, the archive format
   - Checked: removing each option in turn, including the nested physical size and gameplay fields or the entire
     options object, failed through the archive reader. All 31 archive tests passed.
   - Review [6.4], [6.5].
-- [ ] **P3-18 Version 2 writer and reader, with version 1 kept.** Version 2 keeps the guarantees of phase 1:
+- [x] **P3-18 Version 2 writer and reader, with version 1 kept.** Version 2 keeps the guarantees of phase 1:
   deterministic bytes, a content hash verified on read, the fingerprint format recorded. The version 1 reader
   stays for as long as a version 1 archive is pinned. An archive is the source of truth: the game never
   regenerates a pinned world from a seed.
   - Done when: one reader loads the pinned Elderglen archive and a version 2 archive.
+  - Checked: the same reader verified pinned schema 1 Elderglen and its 7,533,483-byte schema 2 conversion,
+    including all 4,194,304 tiles. The schema 1 golden digests held. Native schema 2 ZIP bytes and digests
+    matched on Windows and Linux, and CI now checks them. All 536 core tests passed.
   - After P3-14 to P3-17. Review [6.5].
 - [ ] **P3-19 Shared library.** A small `netstandard2.1` library that holds the reader, the data model and
   the enums, for the generator, the game server and Unity.

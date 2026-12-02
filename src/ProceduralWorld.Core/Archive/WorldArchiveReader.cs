@@ -22,19 +22,20 @@ public static class WorldArchiveReader
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new JsonStringEnumConverter() },
     };
-    private static readonly JsonSerializerOptions StrictManifestJsonOptions = new(JsonOptions)
+    internal static WorldArchiveManifest ReadManifest(ZipArchiveEntry entry)
     {
-        Converters = { new WorldArchiveGenerationOptionsConverter() },
-    };
-
-    private static WorldArchiveManifest ReadManifest(byte[] bytes)
-    {
+        if (entry.Length is < 1 or > MaximumManifestBytes)
+            throw new InvalidDataException("World archive manifest size is out of bounds.");
+        byte[] bytes = ReadEntryBytes(entry);
         var reader = new Utf8JsonReader(bytes);
         if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
             throw new InvalidDataException("Archive manifest must contain an object.");
 
         int? schemaVersion = null;
         bool hasOptions = false;
+        bool canonicalOptions = false;
+        bool canonicalVersion = false;
+        bool hasFingerprintFormat = false;
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
             string name = reader.GetString()!;
@@ -45,21 +46,35 @@ public static class WorldArchiveReader
                 if (schemaVersion is not null || reader.TokenType != JsonTokenType.Number || !reader.TryGetInt32(out int version))
                     throw new InvalidDataException("Archive manifest contains an invalid schema version.");
                 schemaVersion = version;
+                canonicalVersion = name == "schemaVersion";
             }
             else if (name.Equals("options", StringComparison.OrdinalIgnoreCase))
             {
                 if (hasOptions)
                     throw new InvalidDataException("Archive manifest contains duplicate options.");
                 hasOptions = true;
+                canonicalOptions = name == "options";
+            }
+            else if (name == "fingerprintFormatVersion")
+            {
+                hasFingerprintFormat = true;
             }
             reader.Skip();
         }
 
-        if (schemaVersion == 2 && !hasOptions)
-            throw new InvalidDataException("Archive option 'options' is required.");
+        bool schemaTwo = schemaVersion == WorldArchiveManifest.CurrentSchemaVersion;
+        if (schemaTwo)
+        {
+            if (!canonicalVersion)
+                throw new InvalidDataException("Archive schemaVersion must use its declared spelling.");
+            if (!canonicalOptions)
+                throw new InvalidDataException("Archive option 'options' is required.");
+            if (!hasFingerprintFormat)
+                throw new InvalidDataException("Archive fingerprint format is required.");
+        }
 
         return JsonSerializer.Deserialize<WorldArchiveManifest>(bytes,
-            schemaVersion == 2 ? StrictManifestJsonOptions : JsonOptions)
+            schemaTwo ? WorldArchiveManifestContract.SchemaTwoJson : JsonOptions)
             ?? throw new InvalidDataException("Failed to deserialize 'manifest.json'.");
     }
 
@@ -105,13 +120,11 @@ public static class WorldArchiveReader
         var entries = ValidateEntries(zip, options.MaxTotalUncompressedBytes, cancellationToken);
         var manifestEntry = entries.GetValueOrDefault("manifest.json")
             ?? throw new InvalidDataException("World archive does not contain 'manifest.json'.");
-        if (manifestEntry.Length is < 1 or > MaximumManifestBytes)
-            throw new InvalidDataException("World archive manifest size is out of bounds.");
-
-        var manifest = ReadManifest(ReadEntryBytes(manifestEntry));
+        var manifest = ReadManifest(manifestEntry);
 
         if (manifest.SchemaVersion > WorldArchiveManifest.CurrentSchemaVersion)
             throw new NotSupportedException($"Archive schema version {manifest.SchemaVersion} is newer than supported version {WorldArchiveManifest.CurrentSchemaVersion}.");
+        bool schemaTwo = manifest.SchemaVersion == WorldArchiveManifest.CurrentSchemaVersion;
 
         var layers = manifest.Layers ?? throw new InvalidDataException("Archive manifest is missing terrain layout data.");
         int gameplayTileSize = GetGameplayTileSize(layers);
@@ -182,7 +195,10 @@ public static class WorldArchiveReader
         var hydrology = manifest.Layers.HasHydrology
             ? ReadMetadata<WorldHydrology>(entries["metadata/hydrology.json"], contentHash)
             : null;
-        string actualContentHash = Convert.ToHexString(contentHash.GetHashAndReset());
+        byte[] payloadDigest = contentHash.GetHashAndReset();
+        string actualContentHash = schemaTwo
+            ? WorldArchiveManifestContract.ComputeSchemaTwoHash(manifest, payloadDigest)
+            : Convert.ToHexString(payloadDigest);
         if (!string.Equals(actualContentHash, manifest.ContentHash, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"Archive content hash mismatch: expected {manifest.ContentHash}, actual {actualContentHash}.");
 
@@ -194,6 +210,9 @@ public static class WorldArchiveReader
             manifest.FingerprintFormatVersion,
             manifest.GameplayLayoutVersion ?? WorldFingerprint.LegacyGameplayLayoutVersion,
             scale);
+        if (schemaTwo && (!WorldFingerprint.SupportsFormat(manifest.FingerprintFormatVersion) ||
+            !string.Equals(WorldFingerprint.Compute(map, cancellationToken), manifest.Fingerprint, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Archive terrain fingerprint or its format does not match the manifest.");
 
         // 4. Reconstruct GameplayWorld if present
         GameplayWorld? gameplayWorld = null;
@@ -273,6 +292,14 @@ public static class WorldArchiveReader
             throw new InvalidDataException("Archive manifest is missing terrain layout data.");
         if (manifest.Layers.HasGameplay && manifest.Options.Gameplay is null)
             throw new InvalidDataException("Archive gameplay layers require a gameplay profile.");
+        bool schemaTwo = manifest.SchemaVersion == WorldArchiveManifest.CurrentSchemaVersion;
+        if (schemaTwo)
+        {
+            manifest.Options.Validate();
+            if (terrainLayout is null || manifest.Layers.HasGameplay != (gameplayLayout is not null) ||
+                manifest.Catalogues is null || manifest.CatalogueSha256 is null)
+                throw new InvalidDataException("Schema 2 requires named planes and a catalogue snapshot.");
+        }
 
         if (manifest.Options.Width != dims.Width || manifest.Options.Height != dims.Height)
             throw new InvalidDataException("Archive options and terrain dimensions differ.");
@@ -303,6 +330,11 @@ public static class WorldArchiveReader
 
         if (manifest.Layers.HasGameplay) CheckMetadata("metadata/gameplay.json");
         if (manifest.Layers.HasHydrology) CheckMetadata("metadata/hydrology.json");
+        if (schemaTwo &&
+            (manifest.Layers.HasGameplay != entries.ContainsKey("metadata/gameplay.json") ||
+             manifest.Layers.HasHydrology != entries.ContainsKey("metadata/hydrology.json") ||
+             entries.Keys.Any(path => !used.Contains(path))))
+            throw new InvalidDataException("Archive contains an undeclared payload.");
         if (entries.TryGetValue(TerrainTraversalRules.ArchiveEntryName, out var table) &&
             table.Length is < 1 or > TerrainTraversalRules.MaximumArchiveBytes)
             throw new InvalidDataException("Archive traversal table size is out of bounds.");

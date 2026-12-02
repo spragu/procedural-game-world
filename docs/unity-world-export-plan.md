@@ -1,7 +1,7 @@
 # Unity World Export and Visual Production Plan
 
 The generator exports schema 1 `.pworld` archives from the native command line
-and web atlas. BulletHellGame uses a pinned archive for Elderglen Expanse.
+and web atlas. The native exporter also accepts `--schema 2`. BulletHellGame uses a pinned archive for Elderglen Expanse.
 The remaining milestones cover improvements to the archive, game integration,
 and presentation. Follow the [world-generator checklist](world-generator-todo.md)
 for their current order.
@@ -368,6 +368,12 @@ The fixed outworld, schema 1 exporter and reader, and atlas archive workflow are
   field. Unknown optional fields with supported framing can be skipped. Delta planes predict from
   the left sample or from above at the start of a row, and use byte lanes for multi-byte values.
   The lossless profile retains the exact original slope and shore values.
+- Schema 2 requires named planes, a catalogue snapshot, an explicit fingerprint format, and every
+  generation option. The content hash is SHA-256 over the UTF-8 domain marker `pworld-schema-2`
+  followed by a zero byte, the 32-byte payload digest, and the compact manifest JSON with an empty
+  `contentHash`. The payload digest uses the legacy ordered chunk digests and raw gameplay and
+  hydrology metadata. The manifest binds the snapshot and collision checksums. The snapshot binds
+  the traversal table. ZIP timestamps, creator platform and file attributes use fixed values.
 - Use `dotnet run --project src/ProceduralWorld.Tool -c Release -- repack source.pworld output.pworld metadata/traversal.json catalogue/traversal.json` to attach the table. The command writes a new archive and copies all untouched entry contents byte for byte.
 - Added native CLI command: `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export [path]`.
 - Implemented and verified comprehensive tests in `WorldArchiveTests`:
