@@ -237,6 +237,11 @@ dotnet run --project src/ProceduralWorld.Tool -c Release -- export world.pworld 
 This exports a 2048 by 2048 terrain raster. The legacy `--size` flag accepts
 tile counts. Terrain-only recipes using `--size` use 2-unit tiles.
 
+Successful CLI exports update `world-index.json` beside the archive. Each entry stores the
+recipe, terrain fingerprint, content hash, archive SHA-256, quality report, and thumbnail.
+Exporting to the same path updates its entry. Use `--index <file>` to group exports
+from several directories in one index.
+
 BulletHellGame loads a pinned Elderglen Expanse archive. Native generation
 matched the browser-generated Elderglen terrain and binary layers for that
 recipe. See the [determinism measurements](docs/world-generator-review.md#61-determinism).

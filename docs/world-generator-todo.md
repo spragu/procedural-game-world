@@ -1093,10 +1093,13 @@ phases need them.
     matched all 4,194,304 tiles, four spawns and the checkpoint map fingerprints. Traversal, crossing,
     visibility, baseline geometry and signed-in checkpoint tests passed. Two older derived archives
     and two identical copies in tracked validation directories were removed. Game: `813dc5fe`.
-- [ ] **P7-6 World index.** An index of built worlds with recipe, fingerprint, content hash, quality report
+- [x] **P7-6 World index.** An index of built worlds with recipe, fingerprint, content hash, quality report
   and thumbnail.
   - Done when: exporting a world adds or updates its entry.
   - After P4-5. Review [8].
+  - Results: each verified CLI export updates the index beside it or at `--index`. A Windward export
+    retained its pinned archive SHA, six-landing quality report and recipe. Three concurrent exports
+    populated a shared index, and replacing one output updated its entry without adding a duplicate.
 - [ ] **P7-7 Atlas tools.**
   - [ ] The game's camera rectangle and player body drawn at the cursor, at true scale
   - [ ] Recipe import and export (needs P4-5)

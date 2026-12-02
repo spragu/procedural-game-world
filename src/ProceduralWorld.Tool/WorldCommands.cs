@@ -124,7 +124,7 @@ internal static class WorldCommands
                 continue;
             }
             bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape";
-            known |= export && arg is "--schema" or "--chunk" or "--height-scale" or "--epoch-draft";
+            known |= export && arg is "--schema" or "--chunk" or "--height-scale" or "--epoch-draft" or "--index";
             if (!known || index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException($"Unknown option or missing value: {arg}.");
             if (!values.TryAdd(arg, args[++index]))
@@ -132,8 +132,19 @@ internal static class WorldCommands
         }
 
         string? epochPath = values.GetValueOrDefault("--epoch-draft");
-        if (epochPath is not null && Path.GetFullPath(epochPath).Equals(Path.GetFullPath(exportPath), StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("The epoch draft and world archive must use distinct files.");
+        string? indexPath = values.GetValueOrDefault("--index");
+        if (export)
+        {
+            exportPath = Path.GetFullPath(exportPath);
+            indexPath = Path.GetFullPath(indexPath ?? Path.Combine(Path.GetDirectoryName(exportPath)!, "world-index.json"));
+            epochPath = epochPath is null ? null : Path.GetFullPath(epochPath);
+            string[] destinations = epochPath is null ? [exportPath, indexPath, indexPath + ".lock"]
+                : [exportPath, indexPath, indexPath + ".lock", epochPath];
+            var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            if (destinations.Distinct(comparer).Count() != destinations.Length ||
+                values.TryGetValue("--recipe", out string? input) && destinations.Contains(Path.GetFullPath(input), comparer))
+                throw new ArgumentException("The world archive, index, recipe and epoch draft must use distinct files.");
+        }
 
         int schema = ReadInt("--schema", WorldArchiveManifest.LegacySchemaVersion);
         if (schema is not (WorldArchiveManifest.LegacySchemaVersion or WorldArchiveManifest.CurrentSchemaVersion))
@@ -207,28 +218,7 @@ internal static class WorldCommands
             IncludeHydrology = result.Hydrology is not null,
         };
 
-        WorldArchiveWriter.WriteToFile(result, exportPath, exportOptions, cancellationToken);
-        var fileInfo = new FileInfo(exportPath);
-        Console.WriteLine($"Archive written successfully: {fileInfo.Length / 1024.0:F1} KB ({fileInfo.FullName})");
-
-        var package = WorldArchiveReader.ReadFromFile(exportPath, cancellationToken: cancellationToken);
-        if (!package.VerifyIntegrity(out string? error))
-        {
-            Console.Error.WriteLine($"Verification failed: {error}");
-            return 1;
-        }
-
-        Console.WriteLine("Verification: PASS");
-        Console.WriteLine($"Fingerprint: {package.Manifest.Fingerprint}");
-        Console.WriteLine($"ContentHash: {package.Manifest.ContentHash}");
-        Console.WriteLine($"Chunks: {package.Manifest.Chunks.Count} ({package.Manifest.Dimensions.ChunksX}x{package.Manifest.Dimensions.ChunksY})");
-        if (epochPath is not null)
-        {
-            var draft = WorldEpochDraft.ReadArchive(exportPath, cancellationToken);
-            draft.Write(epochPath);
-            Console.WriteLine($"Epoch draft written with {draft.Landings.Count} landings and {draft.Bosses.Count} required bosses.");
-        }
-        return 0;
+        return Export(result, recipe, recipePath, exportPath, indexPath!, epochPath, exportOptions, cancellationToken);
 
         int ReadInt(string name, int fallback)
         {
@@ -245,6 +235,41 @@ internal static class WorldCommands
                 !float.IsFinite(number))
                 throw new ArgumentException($"{name} requires a finite number.");
             return number;
+        }
+    }
+
+    private static int Export(WorldGenerationResult result, WorldRecipe? recipe, string? recipePath, string exportPath,
+        string indexPath, string? epochPath, WorldArchiveExportOptions options, CancellationToken token)
+    {
+        string pending = exportPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            WorldArchiveWriter.WriteToFile(result, pending, options, token);
+            var package = WorldArchiveReader.ReadFromFile(pending, cancellationToken: token);
+            if (!package.VerifyIntegrity(out string? error))
+                throw new InvalidDataException($"Verification failed: {error}");
+
+            var draft = epochPath is null ? null : WorldEpochDraft.ReadArchive(pending, token);
+            recipe ??= WorldRecipe.Create(FormattableString.Invariant($"seed-{result.Map.Options.Seed}"), result.Map.Options);
+            var worldIndex = new WorldIndex(indexPath);
+            worldIndex.Install(pending, exportPath, package, recipe, recipePath, token);
+            var fileInfo = new FileInfo(exportPath);
+            Console.WriteLine($"Archive written successfully: {fileInfo.Length / 1024.0:F1} KB ({fileInfo.FullName})");
+            Console.WriteLine("Verification: PASS");
+            Console.WriteLine($"Fingerprint: {package.Manifest.Fingerprint}");
+            Console.WriteLine($"ContentHash: {package.Manifest.ContentHash}");
+            Console.WriteLine($"Chunks: {package.Manifest.Chunks.Count} ({package.Manifest.Dimensions.ChunksX}x{package.Manifest.Dimensions.ChunksY})");
+            Console.WriteLine($"World index: {indexPath}");
+            if (draft is not null)
+            {
+                draft.Write(epochPath!);
+                Console.WriteLine($"Epoch draft written with {draft.Landings.Count} landings and {draft.Bosses.Count} required bosses.");
+            }
+            return 0;
+        }
+        finally
+        {
+            File.Delete(pending);
         }
     }
 }
