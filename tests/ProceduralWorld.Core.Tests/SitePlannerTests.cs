@@ -69,6 +69,31 @@ public sealed class SitePlannerTests
     }
 
     [Fact]
+    public void ReservingOneSiteKeepsTheIdentitiesOfEveryOtherSite()
+    {
+        var map = TraversalTests.Terrain(128, 128, (_, _) => BiomeId.Grassland);
+        var profile = TraversalTests.SmallProfile with
+        {
+            WorldExtent = 128,
+            RegionCount = 8,
+            MinimumSiteSpacing = 8,
+            ContentDensity = new() { PlayableAreaPerSite = 600 },
+        };
+        var entry = new TilePosition(8, 8);
+        var regions = RegionPlanner.Build(TraversalPlanner.Build(map, profile), entry);
+        var reservations = new GameplayReservation[map.TileCount];
+        var original = SitePlanner.Plan(regions, reservations, entry);
+        Assert.True(original.Length > 10);
+        var removed = original[^1];
+        reservations[map.Index(removed.Center.X, removed.Center.Y)] = GameplayReservation.NoSpawn;
+        var changed = SitePlanner.Plan(regions, reservations, entry).ToDictionary(site => site.Center);
+        Assert.DoesNotContain(removed.Center, changed.Keys);
+        foreach (var survivor in original.SkipLast(1))
+            Assert.Equal(survivor.Id, changed[survivor.Center].Id);
+        Assert.Equal(changed.Count, changed.Values.Select(site => site.Id).Distinct().Count());
+    }
+
+    [Fact]
     public void FullyReservedLandOmitsOptionalContentInsteadOfInvalidatingTheWorld()
     {
         var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });

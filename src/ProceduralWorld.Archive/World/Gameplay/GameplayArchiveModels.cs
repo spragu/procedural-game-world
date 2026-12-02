@@ -33,6 +33,8 @@ public enum LandmarkPattern : byte
 
 public sealed record WorldLandmark(string Name, TilePosition Center, float Radius, IReadOnlyList<TilePosition> Entrances)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Id { get; init; }
     public ProgressionStage Stage { get; init; } = ProgressionStage.Endgame;
     public LandmarkPattern Pattern { get; init; } = LandmarkPattern.ConcentricCourt;
     public float RouteDistance { get; init; }

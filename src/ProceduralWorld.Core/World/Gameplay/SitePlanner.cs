@@ -59,12 +59,16 @@ internal static class SitePlanner
                 cancellationToken.ThrowIfCancellationRequested();
                 var kind = (WorldSiteKind)(slot % 3);
                 var recipe = SiteCatalog.Get(region.Theme, kind);
-                var random = new SplitMix64(unchecked(seed ^ ((ulong)region.Id << 32) ^
-                    (ulong)(slot + 1) * 0x9E3779B97F4A7C15UL));
+                ulong slotSeed = unchecked(seed ^ ((ulong)region.Id << 32) ^ (ulong)(slot + 1) * 0x9E3779B97F4A7C15UL);
+                var random = new SplitMix64(slotSeed);
                 if (random.NextUInt() % (uint)recipe.RarityDenominator != 0 && density is null) continue;
                 float radius = Math.Max(profile.PlayerRadius * (kind == WorldSiteKind.PublicEvent ? 6f : 4f), profile.ArenaRadius * recipe.RadiusScale);
                 var ranked = new List<(int Index, uint Priority)>();
-                foreach (int candidate in candidates[region.Id]) ranked.Add((candidate, random.NextUInt()));
+                foreach (int candidate in candidates[region.Id])
+                {
+                    uint priority = density is null ? random.NextUInt() : new SplitMix64(slotSeed ^ (ulong)candidate).NextUInt();
+                    ranked.Add((candidate, priority));
+                }
                 ranked.Sort(static (left, right) =>
                 {
                     int priority = left.Priority.CompareTo(right.Priority);
@@ -98,7 +102,8 @@ internal static class SitePlanner
                             ? new(position.X + (deltaX < 0 ? -approach : approach), position.Y)
                             : new(position.X, position.Y + (deltaY < 0 ? -approach : approach));
                     }
-                    sites.Add(new WorldSite((region.Id - 1) * 6 + slot + 1, recipe.Id, recipe.Name, kind, region.Theme,
+                    int id = density is null ? (region.Id - 1) * 6 + slot + 1 : WorldFeatureIdentity.Site(position);
+                    sites.Add(new WorldSite(id, recipe.Id, recipe.Name, kind, region.Theme,
                         region.Id, position, radius, arrival, danger));
                     break;
                 }

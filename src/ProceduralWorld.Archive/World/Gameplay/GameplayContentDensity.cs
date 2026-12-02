@@ -5,8 +5,7 @@ namespace ProceduralWorld.Core.World.Gameplay;
 /// <summary>Content spacing in square world units for the density-based layout.</summary>
 public sealed record GameplayContentDensity
 {
-    public const int LayoutVersion = 12;
-    public const int WeightedLayoutVersion = 13;
+    public const int LayoutVersion = 14;
 
     public double AreaPerRegion { get; init; } = 167_772.16;
     public double PlayableAreaPerSite { get; init; } = 74.7 * 42 * 11.3;

@@ -54,6 +54,9 @@ internal static class ProgressionPlanner
             RouteDistance = totalDistance,
             TargetDanger = endDanger,
         });
+        if (profile.ContentDensity is not null)
+            for (int index = 0; index < landmarks.Count; index++)
+                landmarks[index] = landmarks[index] with { Id = WorldFeatureIdentity.Landmark(landmarks[index].Center) };
         return landmarks.ToArray();
 
         bool AddMilestone(ProgressionStage stage, LandmarkPattern pattern, string name, float target, float minimum, float maximum, float requestedRadius)

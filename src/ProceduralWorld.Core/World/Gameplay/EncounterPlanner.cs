@@ -19,12 +19,8 @@ internal static class EncounterPlanner
         float actorRadius = traversal.Profile.PlayerRadius;
         var encounters = new List<WorldEncounter>();
         foreach (var landmark in landmarks)
-        {
-            string id = $"landmark:{(int)landmark.Stage}";
-            if (landmarks.Count > 3)
-                id = FormattableString.Invariant($"{id}:{landmark.Center.X}:{landmark.Center.Y}");
-            Add(id, landmark.Name, landmark.Center, landmark.Radius, landmark.Entrances, null, landmark.Stage);
-        }
+            Add(landmark.Id ?? $"landmark:{(int)landmark.Stage}", landmark.Name, landmark.Center, landmark.Radius,
+                landmark.Entrances, null, landmark.Stage);
         foreach (var site in sites)
             if (site.Kind == WorldSiteKind.PublicEvent)
                 Add($"site:{site.Id}", site.Name, site.Center, site.Radius, Array.AsReadOnly(new[] { site.Arrival, site.Retreat }), site.Id, null);
