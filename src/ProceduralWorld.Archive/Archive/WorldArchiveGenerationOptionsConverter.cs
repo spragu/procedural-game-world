@@ -25,10 +25,9 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
 
     private static WorldGenerationOptions ReadOptions(JsonElement element)
     {
-        var root = ReadFields(element, "options", 20);
+        var root = ReadFields(element, "options", 21);
         bool hasTerraces = root.TryGetValue("terraces", out var terraces);
-        if (root.Count == 20 && !hasTerraces)
-            throw new InvalidDataException("Archive options contain an unknown field.");
+        bool hasSources = root.TryGetValue("dangerSources", out var sources);
         int width = Field(root, "width").GetInt32();
         int height = Field(root, "height").GetInt32();
         var result = new WorldGenerationOptions
@@ -46,6 +45,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             },
             Gameplay = ReadGameplay(Field(root, "gameplay")),
             Terraces = hasTerraces ? ReadTerraces(terraces) : null,
+            DangerSources = hasSources ? ReadDangerSources(sources) : null,
             OceanRim = Field(root, "oceanRim").GetSingle(),
             SeaLevel = Field(root, "seaLevel").GetSingle(),
             TerrainScale = Field(root, "terrainScale").GetSingle(),
@@ -61,6 +61,8 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             DifficultyWarp = Field(root, "difficultyWarp").GetSingle(),
         };
 
+        if (root.Count != 19 + (hasTerraces ? 1 : 0) + (hasSources ? 1 : 0))
+            throw new InvalidDataException("Archive options contain an unknown field.");
         if (result.Width != width || result.Height != height)
             throw new InvalidDataException("Archive option dimensions disagree with the physical size.");
 
@@ -117,7 +119,61 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             if (terraces.OpenPasses) writer.WriteBoolean("openPasses", true);
             writer.WriteEndObject();
         }
+        if (value.DangerSources is { } sources) WriteDangerSources(writer, sources);
         writer.WriteEndObject();
+    }
+
+    private static IReadOnlyList<DangerSource> ReadDangerSources(JsonElement sources)
+    {
+        int count = sources.GetArrayLength();
+        if (count is < 1 or > DangerSource.MaximumSources) throw new JsonException("Invalid danger source count.");
+        var result = new DangerSource[count];
+        int index = 0;
+        foreach (var source in sources.EnumerateArray())
+        {
+            var fields = ReadFields(source, "dangerSource", 3);
+            var coordinates = Field(fields, "points");
+            int pointCount = coordinates.GetArrayLength();
+            if (pointCount is < 1 or > DangerSource.MaximumPoints) throw new JsonException("Invalid danger source point count.");
+            var points = new DangerPoint[pointCount];
+            int point = 0;
+            foreach (var position in coordinates.EnumerateArray())
+            {
+                var positionFields = ReadFields(position, "dangerPoint", 2);
+                points[point++] = new(Field(positionFields, "x").GetSingle(), Field(positionFields, "y").GetSingle());
+            }
+            var falloff = Field(fields, "falloff");
+            result[index++] = new DangerSource
+            {
+                Points = Array.AsReadOnly(points),
+                Falloff = falloff.ValueKind == JsonValueKind.Null ? null : falloff.GetSingle(),
+                Strength = Field(fields, "strength").GetSingle(),
+            };
+        }
+        return Array.AsReadOnly(result);
+    }
+
+    private static void WriteDangerSources(Utf8JsonWriter writer, IReadOnlyList<DangerSource> sources)
+    {
+        writer.WriteStartArray("dangerSources");
+        foreach (var source in sources)
+        {
+            writer.WriteStartObject();
+            writer.WriteStartArray("points");
+            foreach (var point in source.Points)
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("x", point.X);
+                writer.WriteNumber("y", point.Y);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            if (source.Falloff is { } falloff) writer.WriteNumber("falloff", falloff);
+            else writer.WriteNull("falloff");
+            writer.WriteNumber("strength", source.Strength);
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
     }
 
     private static CliffTerraces ReadTerraces(JsonElement terraces)

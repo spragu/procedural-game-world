@@ -96,6 +96,22 @@ public static class WorldFingerprint
                 writer.Write(terraces.BlockingGrade);
                 if (terraces.OpenPasses) writer.Write("open passes");
             }
+            if (options.DangerSources is { } sources)
+            {
+                writer.Write("danger sources");
+                writer.Write(sources.Count);
+                foreach (var source in sources)
+                {
+                    writer.Write(source.Falloff ?? 0f);
+                    writer.Write(source.Strength);
+                    writer.Write(source.Points.Count);
+                    foreach (var point in source.Points)
+                    {
+                        writer.Write(point.X);
+                        writer.Write(point.Y);
+                    }
+                }
+            }
         }
 
         hash.AppendData(header.GetBuffer().AsSpan(0, (int)header.Length));

@@ -38,10 +38,11 @@ public static class WorldGenerator
 {
     public const int AlgorithmVersion = WorldFormatVersions.Generator;
 
-    internal static int VersionFor(WorldGenerationOptions options) => options.Terraces switch
+    internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
-        { OpenPasses: true } => 9,
-        not null => 8,
+        { DangerSources: not null } => 10,
+        { Terraces.OpenPasses: true } => 9,
+        { Terraces: not null } => 8,
         _ => AlgorithmVersion,
     };
 
@@ -109,7 +110,7 @@ public static class WorldGenerator
         WorldHydrology? hydrology = null;
         Time("hydrology", 2, () => hydrology = BuildHydrology(options, fields));
 
-        Time("danger", 1, () => BuildDanger(options, fields));
+        Time("danger", options.DangerSources is null ? 1 : 2, () => BuildDanger(options, fields));
 
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
         Time("classify", 4, () => Classify(options, fields, tiles));
@@ -643,6 +644,9 @@ public static class WorldGenerator
         var elevation = f.Elevation;
         var proximity = f.Proximity;
         var work = f.Scratch;
+        var sources = o.DangerSources is [{ IsCenteredRadial: true }] ? null : o.DangerSources;
+        float widthRatio = w / (float)Math.Max(w, h);
+        float heightRatio = h / (float)Math.Max(w, h);
 
         f.ForEachRow(y =>
         {
@@ -656,12 +660,29 @@ public static class WorldGenerator
 
                 // Centre proximity, made lumpy so danger rings follow the terrain
                 // instead of drawing perfect circles.
-                float p = proximity[i];
-                p += warp.Sample(u, v) * o.DifficultyWarp * 0.35f;
-                p += grain.Sample(u, v) * o.DifficultyWarp * 0.06f;
-                p = Math.Clamp(p, 0f, 1f);
-
-                float d = MathF.Pow(p, o.DifficultyCurve);
+                float baseProximity = proximity[i];
+                float warpOffset = warp.Sample(u, v) * o.DifficultyWarp * 0.35f;
+                float grainOffset = grain.Sample(u, v) * o.DifficultyWarp * 0.06f;
+                float d;
+                if (sources is null)
+                {
+                    float p = Math.Clamp(baseProximity + warpOffset + grainOffset, 0f, 1f);
+                    d = MathF.Pow(p, o.DifficultyCurve);
+                }
+                else
+                {
+                    baseProximity = 0f;
+                    d = 0f;
+                    for (int sourceIndex = 0; sourceIndex < sources.Count; sourceIndex++)
+                    {
+                        var source = sources[sourceIndex];
+                        float distance = MathF.Sqrt(source.DistanceSquared(u, v, widthRatio, heightRatio));
+                        float raw = MathF.Max(0f, 1f - distance / source.Falloff!.Value);
+                        baseProximity = MathF.Max(baseProximity, raw);
+                        float p = Math.Clamp(raw + (warpOffset + grainOffset) * raw, 0f, 1f);
+                        d = MathF.Max(d, MathF.Pow(p, o.DifficultyCurve) * source.Strength);
+                    }
+                }
 
                 // Altitude is its own hazard: peaks are dangerous wherever they are.
                 float above = MathF.Max(0f, elevation[i] - sea) / MathF.Max(1e-4f, 1f - sea);
@@ -670,7 +691,7 @@ public static class WorldGenerator
                 // Open ocean far from land is its own late-game frontier, but the
                 // safe coastal shelf must stay gentle.
                 if (elevation[i] < sea)
-                    d = MathF.Min(d, 0.30f + proximity[i] * 0.20f);
+                    d = MathF.Min(d, 0.30f + baseProximity * 0.20f);
 
                 work[i] = Math.Clamp(d * o.DifficultyStrength, 0f, 1f);
             }
