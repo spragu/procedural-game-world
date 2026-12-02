@@ -839,10 +839,17 @@ here gets those features only as a new pinned archive or a new registry epoch.
     archive. The game verified all six landings, three reachable bosses with clear dodge areas, and both
     reviewed spawn profiles. The six backend registry tests also passed with the upgraded archive reader.
   - After P4-4. Review [10.1], [10.2]. Decision 13.
-- [ ] **P4-9 Choose and export the worlds.** Compare the candidates, Elderglen's continent among them. Export
+- [x] **P4-9 Choose and export the worlds.** (`0f047e7`) Compare the candidates, Elderglen's continent among them. Export
   the chosen outworld, and a companion if R-6 calls for a generated one, at 4096 units and 2 units per tile,
   with obstacles, the traversal table and an epoch draft.
   - Done when: each chosen world has a recipe file, an archive and a hash noted here.
+  - Selected Windward Reach (seed 5) and Ironwater Coast (seed 1), the two highest scores of the nine
+    candidates. Windward Reach's 2,312-unit main approach is closest to the playtest target. Ironwater
+    Coast has the more balanced landing routes. Each export has 100 regions, a traversal table, objects,
+    six safe landings and three registry-validated bosses. Recipes are in `recipes/` and the verified
+    exports and epoch drafts are in `artifacts/phase4/selected/`.
+  - Windward Reach archive SHA-256 `82593AA078967A80E0625E4850FB69A0E9915879FEAE30F4B707C837E3E7E01D`.
+  - Ironwater Coast archive SHA-256 `4E5F5F3EC39C660AF5122114017B2A8BE07F803F56AFEF1E3EED14785248E35E`.
   - After phases 1 to 3, R-6, P4-6, P4-7 and P4-8. Review [9.2] step 4. Decisions 1, 2 and 12.
 - [ ] **P4-10 Game: outworld detection.** The client enables outworld ground materials only when the map is
   exactly 2048 x 2048 tiles with a tile of 0.5 (`TileWorldRenderer.OnMapInfoReceived`). Make it hold for an
