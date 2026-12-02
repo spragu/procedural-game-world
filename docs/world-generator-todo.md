@@ -932,7 +932,9 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
     Seed 5 retained 500 blocked cliff edges and passed route and arena clearance after export.
   - [x] Caldera with an island endgame (`578e6d5`). All 100 worlds passed. Every endgame court was within
     31 world units of the island centre. The exported test world retained the lake and both cleared routes.
-  - [ ] Island chain with one tier per island
+  - [x] Island chain with one tier per island (`7006d75`). All 100 worlds passed. The exported test
+    seed had two navigable channels and median unreserved danger of 0.212, 0.380 and 0.749 from west
+    to east. Its endgame court was on the eastern island.
   - [ ] Frontier with a one-sided gradient
   - Done when: each ticked archetype passes the quality sweep.
   - After P5-4. Changes output. Review [4.4].
