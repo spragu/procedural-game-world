@@ -803,11 +803,15 @@ here gets those features only as a new pinned archive or a new registry epoch.
     That revision reproduced its terrain fingerprint `525BC044E84526D508E7E6CCCEE239C72C5D153A329350D844EFF5553DD91D7B`.
   - Export a current recipe with `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export world.pworld --recipe recipes/elderglen-continent-4096.json --schema 2`.
   - After P1-4. Review [8].
-- [ ] **P4-6 Curator.** Generate many seeds for a recipe, score each on measurable properties (biome
+- [x] **P4-6 Curator.** (`bfae76a`) Generate many seeds for a recipe, score each on measurable properties (biome
   coverage, route length, chokepoint count, cover density by tier, landing balance, crossing spacing) and
   write a contact sheet of thumbnails with scores. It must be able to choose more than one world, because the
   registry needs two.
   - Done when: a sweep writes a ranked contact sheet, with Elderglen's recipe scored among the candidates.
+  - Checked: nine 4096-unit candidates generated and scored. The contact sheet rendered all nine previews
+    in Edge. Seeds 5 and 1 led at 70.92 and 70.26. Elderglen's seed scored 68.26 and placed fourth.
+    The JSON ranking records biome shares, route lengths, chokepoints, cover by danger tier, landing
+    balance and crossing spacing. Run with `--curate recipes/elderglen-continent-4096.json <output directory>`.
   - After P3-4 and P4-5. Review [8], [10.2]. Decisions 12 and 13.
 - [ ] **P4-7 Check acceptance at the decided scale.** Repeat the first table in [10.1]: continents from seeds
   0 to 19 at 1024, 2048 and 4096 units, all at 2 units per tile. Try islands and archipelagos too; all four
