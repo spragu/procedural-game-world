@@ -1019,10 +1019,14 @@ Cheaper generation for large worlds, and tiles that do more than block or slow.
   - A fresh Windward candidate exported 4,078 walking-only props from all five archetypes. Both game
     loaders imported the generated stump at tile (334, 334). The player body stopped after 2.65 units
     while sight and the game projectile ray passed across the full 8-unit segment.
-- [ ] **P6-3 Both: concealment.** Tall grass, canopy and mist block sight only. The client draws a
+- [x] **P6-3 Both: concealment.** (generator `622bf7c`, game `fa59625b`) Tall grass, canopy and mist block sight only. The client draws a
   vision-only tile as a wall today; stop that.
   - Done when: a concealment tile hides what is behind it and can be walked and shot through.
   - After P3-22. Changes output. Review [5.2], [5.6] stage 4.
+  - The Windward fixture exported 2,224 sight-only props across all three archetypes. Both game
+    loaders hid the tile beyond the tall grass while movement and the projectile ray traveled all
+    eight units. Unity rendered grass and mist on blended ground using the server's imported tile
+    and prop records. The solid-wall control still raised wall geometry.
 - [ ] **P6-4 Game: a tile-effect model.** Every walkable tile differs only by speed today. Choose a model
   that can carry lava that damages, ice that slides, mud that slows and vents that erupt on a timer.
   - Done when: one hazard works in play.
@@ -1134,6 +1138,10 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   alongside props and load the matching wall presentation. After B-18.
   - Done when: Unity displays a discovered site and its active arena. Transferring maps clears the old
     activity cues.
+- [ ] **B-20 Validate direct archive reads in Unity's Mono runtime.** The native editor disagreed with
+  the schema 2 content hash of the P6-3 fixture. The .NET server accepted it and streamed tiles and
+  props for both Unity captures. Extend B-16 to compare the canonical hash input across runtimes.
+  - Done when: the same fixture verifies from both the .NET server and a native Unity editor probe.
 
 ## Open decisions and assumptions
 
