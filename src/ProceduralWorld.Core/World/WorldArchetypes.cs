@@ -18,6 +18,7 @@ internal static class WorldArchetypes
         WorldTerrainLayout.TwinPeaks => "twin-peaks",
         WorldTerrainLayout.SpineRange => "spine-range",
         WorldTerrainLayout.Caldera => "caldera",
+        WorldTerrainLayout.IslandChain => "island-chain",
         _ => throw new ArgumentOutOfRangeException(nameof(layout)),
     };
 
@@ -35,6 +36,15 @@ internal static class WorldArchetypes
         WorldTerrainLayout.Caldera when options.DangerSources is null => options with
         {
             DangerSources = [new() { Points = [new(.5f, .5f)], Falloff = .26f }],
+        },
+        WorldTerrainLayout.IslandChain when options.DangerSources is null => options with
+        {
+            DangerSources =
+            [
+                new() { Points = [new(.27f, .50f)], Falloff = .24f, Strength = .3f },
+                new() { Points = [new(.50f, .50f)], Falloff = .24f, Strength = .55f },
+                new() { Points = [new(.73f, .50f)], Falloff = .24f },
+            ],
         },
         _ => options,
     };
@@ -75,12 +85,39 @@ internal static class WorldArchetypes
 
     internal static bool AllowsEndgame(WorldMap terrain, TilePosition position)
     {
+        if (terrain.Options.TerrainLayout == WorldTerrainLayout.IslandChain)
+            return IslandTier((position.X + .5f) / terrain.Width) == 2;
         if (terrain.Options.TerrainLayout != WorldTerrainLayout.Caldera) return true;
         float maximum = Math.Max(terrain.Width, terrain.Height) * .045f;
         float x = position.X + .5f - terrain.Width * .5f;
         float y = position.Y + .5f - terrain.Height * .5f;
         return x * x + y * y <= maximum * maximum;
     }
+
+    internal static float IslandChainElevation(float elevation, float seaLevel, float u, float v, float aspectRatio)
+    {
+        float islandCenter = .27f + IslandTier(u) * .23f;
+        float dy = (v - .5f) * aspectRatio;
+        float dx = u - islandCenter;
+        float shelf = 1f - Transition(.082f, .165f, MathF.Sqrt(dx * dx + dy * dy));
+        float raised = elevation + (MathF.Max(elevation, seaLevel + .12f) - elevation) * shelf;
+        float channel = 1f - Transition(.011f, .026f, ChannelDistance(u));
+        return raised + (MathF.Max(0f, seaLevel - .14f) - raised) * channel;
+    }
+
+    internal static float IslandDanger(float u, float danger) => IslandTier(u) switch
+    {
+        0 => MathF.Min(.38f, .22f + danger * .20f),
+        1 => MathF.Min(.60f, .41f + danger * .20f),
+        _ => MathF.Min(.99f, .83f + danger * .20f),
+    };
+
+    internal static bool IslandCauseway(float u, float v) => ChannelDistance(u) < .041f &&
+        (MathF.Abs(v - .29f) < .033f || MathF.Abs(v - .50f) < .033f || MathF.Abs(v - .71f) < .033f);
+
+    private static int IslandTier(float u) => u < .385f ? 0 : u < .615f ? 1 : 2;
+
+    private static float ChannelDistance(float u) => MathF.Min(MathF.Abs(u - .385f), MathF.Abs(u - .615f));
 
     private static float Transition(float from, float to, float value)
     {

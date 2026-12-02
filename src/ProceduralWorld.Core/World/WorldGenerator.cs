@@ -40,6 +40,7 @@ public static class WorldGenerator
 
     internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
+        { TerrainLayout: WorldTerrainLayout.IslandChain } => 14,
         { TerrainLayout: WorldTerrainLayout.Caldera } => 13,
         { TerrainLayout: WorldTerrainLayout.SpineRange } => 12,
         { TerrainLayout: WorldTerrainLayout.TwinPeaks } => 11,
@@ -89,8 +90,9 @@ public static class WorldGenerator
 
         bool openPasses = options.Gameplay is not null && options.Terraces is { OpenPasses: true };
         bool caldera = options.TerrainLayout == WorldTerrainLayout.Caldera;
+        bool islandChain = options.TerrainLayout == WorldTerrainLayout.IslandChain;
         int passCount = 9 + (options.Gameplay is null ? 0 : GameplayPlanner.PassCount) + (options.Terraces is null ? 0 : 1)
-            + (caldera ? 2 : 0);
+            + (caldera || islandChain ? 2 : 0);
         var timings = new List<GenerationPassTiming>(passCount);
         var generationPasses = new List<GenerationPassVersion>(passCount);
 
@@ -121,6 +123,7 @@ public static class WorldGenerator
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
         Time("classify", 4, () => Classify(options, fields, tiles));
         if (caldera) Time("caldera causeways", 1, () => BuildCalderaCauseways(fields, tiles));
+        if (islandChain) Time("island causeways", 1, () => BuildIslandCauseways(fields, tiles));
 
         int layoutVersion = WorldRecipe.LayoutVersion(options) ?? GameplayWorld.LayoutVersion;
         var map = new WorldMap(options, tiles, generatorVersion: VersionFor(options), gameplayLayoutVersion: layoutVersion);
@@ -150,6 +153,8 @@ public static class WorldGenerator
         run("sea level", 1, () => CalibrateSeaLevelV1(options, fields), fields.Elevation);
         if (options.TerrainLayout == WorldTerrainLayout.Caldera)
             run("caldera basin", 1, () => ShapeCaldera(options, fields), fields.Elevation);
+        if (options.TerrainLayout == WorldTerrainLayout.IslandChain)
+            run("island channels", 1, () => ShapeIslandChain(options, fields), fields.Elevation);
     }
 
     private static void ShapeCaldera(WorldGenerationOptions options, Fields fields)
@@ -186,6 +191,38 @@ public static class WorldGenerator
                 if (distance is < .05f or > .14f) continue;
                 int index = row + x;
                 if (Biomes.Get(tiles[index].Biome).IsWater)
+                    tiles[index] = tiles[index].WithBiome(BiomeId.RiverBridge);
+            }
+        });
+    }
+
+    private static void ShapeIslandChain(WorldGenerationOptions options, Fields fields)
+    {
+        float aspectRatio = fields.Height / (float)fields.Width;
+        fields.ForEachRow(y =>
+        {
+            float v = (y + .5f) / fields.Height;
+            int row = y * fields.Width;
+            for (int x = 0; x < fields.Width; x++)
+            {
+                int index = row + x;
+                float u = (x + .5f) / fields.Width;
+                fields.Elevation[index] = WorldArchetypes.IslandChainElevation(fields.Elevation[index], options.SeaLevel, u, v, aspectRatio);
+            }
+        });
+    }
+
+    private static void BuildIslandCauseways(Fields fields, WorldTile[] tiles)
+    {
+        fields.ForEachRow(y =>
+        {
+            float v = (y + .5f) / fields.Height;
+            int row = y * fields.Width;
+            for (int x = 0; x < fields.Width; x++)
+            {
+                int index = row + x;
+                float u = (x + .5f) / fields.Width;
+                if (WorldArchetypes.IslandCauseway(u, v) && Biomes.Get(tiles[index].Biome).IsWater)
                     tiles[index] = tiles[index].WithBiome(BiomeId.RiverBridge);
             }
         });
@@ -741,6 +778,8 @@ public static class WorldGenerator
                 // safe coastal shelf must stay gentle.
                 if (elevation[i] < sea)
                     d = MathF.Min(d, 0.30f + baseProximity * 0.20f);
+                else if (o.TerrainLayout == WorldTerrainLayout.IslandChain)
+                    d = WorldArchetypes.IslandDanger((x + .5f) / w, d);
 
                 work[i] = Math.Clamp(d * o.DifficultyStrength, 0f, 1f);
             }
