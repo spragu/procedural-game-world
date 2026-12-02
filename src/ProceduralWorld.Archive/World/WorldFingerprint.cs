@@ -87,6 +87,7 @@ public static class WorldFingerprint
                     writer.Write(density.AreaPerLanding);
                     if (density.SiteDensityVariation is { } variation) writer.Write(variation);
                 }
+                if (gameplay.UseCatalogueThemes) writer.Write("catalogue region themes");
             }
             if (options.Terraces is { } terraces)
             {

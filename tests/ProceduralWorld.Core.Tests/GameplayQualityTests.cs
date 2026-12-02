@@ -42,6 +42,7 @@ public sealed class GameplayQualityTests
         {
             float number => number + 0.01f,
             int count => (object)(count + 1),
+            bool flag => !flag,
             null when propertyName == nameof(GameplayProfile.ContentDensity) => new GameplayContentDensity(),
             _ => throw new InvalidOperationException(propertyName),
         });

@@ -216,11 +216,10 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (gameplay.ValueKind == JsonValueKind.Null)
             return null;
 
-        var fields = ReadFields(gameplay, "gameplay", 13);
+        var fields = ReadFields(gameplay, "gameplay", 14);
         bool hasDensity = fields.TryGetValue("contentDensity", out var contentDensity);
-        if (fields.Count == 13 && !hasDensity)
-            throw new InvalidDataException("Archive option 'gameplay' contains an unknown field.");
-        return new GameplayProfile
+        bool hasThemes = fields.TryGetValue("useCatalogueThemes", out var themes);
+        var result = new GameplayProfile
         {
             WorldExtent = Field(fields, "worldExtent").GetSingle(),
             PlayerRadius = Field(fields, "playerRadius").GetSingle(),
@@ -235,7 +234,11 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             MinimumSiteSpacing = Field(fields, "minimumSiteSpacing").GetSingle(),
             CoastalLandingCount = Field(fields, "coastalLandingCount").GetInt32(),
             ContentDensity = hasDensity ? ReadDensity(contentDensity) : null,
+            UseCatalogueThemes = hasThemes && themes.GetBoolean(),
         };
+        if (fields.Count != 12 + (hasDensity ? 1 : 0) + (hasThemes ? 1 : 0))
+            throw new InvalidDataException("Archive option 'gameplay' contains an unknown field.");
+        return result;
     }
 
     private static GameplayContentDensity ReadDensity(JsonElement density)
@@ -284,6 +287,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             if (density.SiteDensityVariation is { } variation) writer.WriteNumber("siteDensityVariation", variation);
             writer.WriteEndObject();
         }
+        if (profile.UseCatalogueThemes) writer.WriteBoolean("useCatalogueThemes", true);
         writer.WriteEndObject();
     }
 

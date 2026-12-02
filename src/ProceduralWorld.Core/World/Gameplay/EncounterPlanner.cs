@@ -34,6 +34,8 @@ internal static class EncounterPlanner
             DangerTier tier = DangerScale.ToTier(danger);
             if (regionId == 0 || tier == DangerTier.Safe) return;
             int budget = 4 + (int)MathF.Round(danger * 20f);
+            var region = regions.Regions[regionId - 1];
+            if (region.Modifiers is { } modifiers) budget = Math.Max(1, (int)MathF.Round(budget * modifiers.EncounterBudgetMultiplier));
             int targetPoints = Math.Clamp(2 + budget / 5, 2, 8);
             float spawnRadius = Math.Max(0f, radius * 0.65f - actorRadius);
             int step = Math.Max(1, (int)MathF.Ceiling(Math.Max(actorRadius * 2f, radius * 0.35f) / tileSize));
@@ -48,7 +50,7 @@ internal static class EncounterPlanner
                 if (spawns.Count == targetPoints) break;
             }
             if (spawns.Count == 0) return;
-            var family = EncounterCatalog.FamilyFor(regions.Regions[regionId - 1].Theme);
+            var family = EncounterCatalog.FamilyFor(region.Theme);
             encounters.Add(new WorldEncounter(id, name, regionId, family, EncounterCatalog.PatternFor(family), center,
                 radius, Math.Max(actorRadius, radius - actorRadius), actorRadius, tier, budget, spawns.AsReadOnly(), entrances)
             {

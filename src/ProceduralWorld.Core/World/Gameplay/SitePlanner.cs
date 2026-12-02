@@ -46,12 +46,15 @@ internal static class SitePlanner
         foreach (var region in regions.Regions)
         {
             int target = profile.SitesPerRegion;
+            double multiplier = region.Modifiers?.SiteDensityMultiplier ?? 1d;
             if (density is not null)
             {
                 int previousBudget = GameplayContentDensity.Count(allocatedSites, 1, 0, int.MaxValue);
-                allocatedSites += Math.Min(6, region.TileCount * areaPerTile * (region.SiteDensityWeight ?? 1) / density.PlayableAreaPerSite);
+                allocatedSites += Math.Min(6, (region.TileCount * areaPerTile * (region.SiteDensityWeight ?? 1) / density.PlayableAreaPerSite) * multiplier);
                 target = GameplayContentDensity.Count(allocatedSites, 1, 0, int.MaxValue) - previousBudget;
             }
+            else if (region.Modifiers is not null)
+                target = Math.Clamp((int)Math.Round(target * multiplier, MidpointRounding.AwayFromZero), 0, 6);
             int end = sites.Count + target;
             int attempts = density is null ? target : 6;
             for (int slot = 0; slot < attempts && sites.Count < end; slot++)

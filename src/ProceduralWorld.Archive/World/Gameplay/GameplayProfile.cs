@@ -20,6 +20,8 @@ public sealed record GameplayProfile
     public int CoastalLandingCount { get; init; } = 4;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GameplayContentDensity? ContentDensity { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseCatalogueThemes { get; init; }
 
     public WorldScale GetScale(WorldMap map)
     {

@@ -10,6 +10,8 @@ public enum RegionTheme : byte
     HighlandRemnant,
 }
 
+public sealed record RegionModifiers(double SiteDensityMultiplier, float EncounterBudgetMultiplier);
+
 public sealed record WorldRegion(
     ushort Id,
     string Name,
@@ -21,4 +23,8 @@ public sealed record WorldRegion(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? SiteDensityWeight { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ThemeId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RegionModifiers? Modifiers { get; init; }
 }

@@ -139,7 +139,10 @@ public static class RegionPlanner
         int width = terrain.Width;
         var counts = new int[anchors.Count + 1];
         var dangerTotals = new double[counts.Length];
-        var themeCounts = new int[counts.Length, 4];
+        var catalogue = previous is null && traversal.Profile.UseCatalogueThemes ? RegionThemeCatalogue.Current : null;
+        int themeCount = catalogue?.Themes.Count ?? 4;
+        var themeCounts = new int[counts.Length, themeCount];
+        var names = new HashSet<string>(StringComparer.Ordinal);
         var neighbors = new SortedSet<ushort>[counts.Length];
         for (int region = 0; region < counts.Length; region++) neighbors[region] = [];
         for (int index = 0; index < labels.Length; index++)
@@ -150,7 +153,11 @@ public static class RegionPlanner
             counts[region]++;
             var tile = terrain.Tiles[index];
             dangerTotals[region] += tile.Danger;
-            if (previous is null) themeCounts[region, (int)ThemeOf(tile, traversal.Scale.TileSize)]++;
+            if (previous is null)
+            {
+                int theme = catalogue?.ThemeIndex(tile, traversal.Scale.TileSize) ?? (int)ThemeOf(tile, traversal.Scale.TileSize);
+                themeCounts[region, theme]++;
+            }
             if (index % width + 1 < width) AddNeighbor(labels[index + 1]);
             if (index + width < labels.Length) AddNeighbor(labels[index + width]);
 
@@ -178,13 +185,20 @@ public static class RegionPlanner
                 continue;
             }
             int theme = 0;
-            for (int candidate = 1; candidate < 4; candidate++)
+            for (int candidate = 1; candidate < themeCount; candidate++)
                 if (themeCounts[region, candidate] > themeCounts[region, theme]) theme = candidate;
-            var identity = (RegionTheme)theme;
+            var definition = catalogue?.Themes[theme];
+            var identity = definition?.Family ?? (RegionTheme)theme;
             int anchor = anchors[region - 1];
-            regions.Add(new WorldRegion(region, $"{ThemeName(identity)} {region:00}", identity,
-                new(anchor % width, anchor / width), counts[region], (float)(dangerTotals[region] / counts[region]),
-                Array.AsReadOnly(neighbors[region].ToArray())));
+            var location = new TilePosition(anchor % width, anchor / width);
+            string name = definition is null ? $"{ThemeName(identity)} {region:00}"
+                : RegionThemeCatalogue.Name(definition, terrain.Options.Seed, location, names);
+            regions.Add(new WorldRegion(region, name, identity, location, counts[region],
+                (float)(dangerTotals[region] / counts[region]), Array.AsReadOnly(neighbors[region].ToArray()))
+            {
+                ThemeId = definition?.Id,
+                Modifiers = definition?.Modifiers,
+            });
         }
 
         return regions;

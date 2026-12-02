@@ -1,0 +1,62 @@
+[
+  {
+    "id": "tidal-foundry", "title": "Tidal Foundry", "family": "TidalFoundry", "fallback": true,
+    "biomes": ["Beach", "RockyShore"],
+    "names": ["Brasswater Quay", "Siltstone Reach", "Ternwatch", "Saltglass Haven", "Iron Shoals", "Westwind Quay"],
+    "modifiers": { "siteDensityMultiplier": 1.25, "encounterBudgetMultiplier": 0.9 }
+  },
+  {
+    "id": "glass-barrens", "title": "Glass Barrens", "family": "GlassBarrens", "fallback": true,
+    "biomes": ["Desert"],
+    "names": ["Glimmer Salt Flats", "Pale Dunes", "Suncracked Basin", "Copper Mirage", "Glasswind Drift", "Wanderers' Well"],
+    "modifiers": { "siteDensityMultiplier": 0.75, "encounterBudgetMultiplier": 1.1 }
+  },
+  {
+    "id": "rootbound-archive", "title": "Rootbound Archive", "family": "RootboundArchive", "fallback": true,
+    "biomes": ["TemperateForest"],
+    "names": ["Oldroot Hollow", "Barkstone Wood", "Foxglove Archive", "Alderwatch", "Ferncourt", "Willow Crossing"],
+    "modifiers": { "siteDensityMultiplier": 1.1, "encounterBudgetMultiplier": 1 }
+  },
+  {
+    "id": "highland-remnant", "title": "Highland Remnant", "family": "HighlandRemnant", "fallback": true,
+    "biomes": ["RockyMountain", "SnowPeak", "AlpineMeadow", "Glacier"],
+    "names": ["Eagle Shelf", "Cairnfold", "Cloudbreak Ridge", "Longstone Rise", "Rimewatch", "Slate Pinnacles"],
+    "modifiers": { "siteDensityMultiplier": 0.9, "encounterBudgetMultiplier": 1.15 }
+  },
+  {
+    "id": "sedgefen", "title": "Sedgefen", "family": "TidalFoundry", "fallback": false,
+    "biomes": ["Marsh", "SaltMarsh", "Stream"],
+    "names": ["Grey Heron Fen", "Cattail Crossing", "Rushwater", "Peatbank", "White Reed Marsh", "Sunken Footpath"],
+    "modifiers": { "siteDensityMultiplier": 1.2, "encounterBudgetMultiplier": 1.05 }
+  },
+  {
+    "id": "thunder-prairie", "title": "Thunder Prairie", "family": "GlassBarrens", "fallback": false,
+    "biomes": ["Grassland", "Savanna", "Shrubland"],
+    "names": ["Thunder Grass", "Dappled Downs", "Kestrel Prairie", "Oxbow Range", "Scrubwind", "Golden Steppe"],
+    "modifiers": { "siteDensityMultiplier": 1.35, "encounterBudgetMultiplier": 1 }
+  },
+  {
+    "id": "twilight-canopy", "title": "Twilight Canopy", "family": "RootboundArchive", "fallback": false,
+    "biomes": ["Rainforest"],
+    "names": ["Orchid Thicket", "Mosslight Canopy", "Rainbark Grove", "Cicada Hollow", "Green Vault", "Liana Basin"],
+    "modifiers": { "siteDensityMultiplier": 1.2, "encounterBudgetMultiplier": 1.2 }
+  },
+  {
+    "id": "wintermarch", "title": "Wintermarch", "family": "HighlandRemnant", "fallback": false,
+    "biomes": ["BorealForest", "Tundra"],
+    "names": ["Winter Fir", "Blue Rime", "Frostmere", "Spruce Veil", "Hoarfrost Vale", "White Moss"],
+    "modifiers": { "siteDensityMultiplier": 0.8, "encounterBudgetMultiplier": 1.05 }
+  },
+  {
+    "id": "ember-crucible", "title": "Ember Crucible", "family": "GlassBarrens", "fallback": false,
+    "biomes": ["AshWaste", "Volcanic", "Blightlands"],
+    "names": ["Black Ember Fields", "Smoking Crown", "Furnace Reach", "Singe Hollow", "Obsidian Shelf", "Anvil Ash"],
+    "modifiers": { "siteDensityMultiplier": 0.8, "encounterBudgetMultiplier": 1.3 }
+  },
+  {
+    "id": "red-escarpment", "title": "Red Escarpment", "family": "GlassBarrens", "fallback": false,
+    "biomes": ["Badlands"],
+    "names": ["Redstone Cut", "Ochre Teeth", "Painted Scarps", "Flint Wash", "Ochre Fold", "Dry Gulch"],
+    "modifiers": { "siteDensityMultiplier": 0.95, "encounterBudgetMultiplier": 1.15 }
+  }
+]

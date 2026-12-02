@@ -18,7 +18,8 @@ public sealed record WorldRecipe
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
-    private static readonly Lazy<IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new(ReadCatalogueVersions);
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new(() => ReadCatalogueVersions(false));
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> CataloguesWithThemes = new(() => ReadCatalogueVersions(true));
 
     public required int Version { get; init; }
     public required string Id { get; init; }
@@ -39,7 +40,7 @@ public sealed record WorldRecipe
         {
             Version = CurrentVersion, Id = id, Options = options, LayoutArchetype = WorldArchetypes.Name(options.TerrainLayout),
             GeneratorVersion = WorldGenerator.VersionFor(options), GameplayLayoutVersion = LayoutVersion(options),
-            CatalogueVersions = EmbeddedCatalogues.Value,
+            CatalogueVersions = CataloguesFor(options),
         };
     }
 
@@ -67,7 +68,7 @@ public sealed record WorldRecipe
         if (LayoutArchetype != WorldArchetypes.Name(effective.TerrainLayout) || GeneratorVersion != WorldGenerator.VersionFor(effective)
             || GameplayLayoutVersion != LayoutVersion(effective))
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded generator and layout version.");
-        var catalogues = EmbeddedCatalogues.Value;
+        var catalogues = CataloguesFor(effective);
         if (catalogues.Count != CatalogueVersions.Count ||
             catalogues.Any(entry => !CatalogueVersions.TryGetValue(entry.Key, out var digest) || digest != entry.Value))
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded catalogue versions.");
@@ -77,6 +78,7 @@ public sealed record WorldRecipe
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : options.Gameplay.UseCatalogueThemes ? 16
         : DangerSourceLayout.HasSpatialSources(options) ? 15
         : options.Gameplay.ContentDensity is null ? GameplayWorld.LayoutVersion : GameplayContentDensity.LayoutVersion;
 
@@ -97,7 +99,10 @@ public sealed record WorldRecipe
 
     private static bool IsHash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
-    private static System.Collections.ObjectModel.ReadOnlyDictionary<string, string> ReadCatalogueVersions()
+    private static IReadOnlyDictionary<string, string> CataloguesFor(WorldGenerationOptions options) =>
+        (options.Gameplay?.UseCatalogueThemes == true ? CataloguesWithThemes : EmbeddedCatalogues).Value;
+
+    private static System.Collections.ObjectModel.ReadOnlyDictionary<string, string> ReadCatalogueVersions(bool includeThemes)
     {
         var versions = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var core = typeof(WorldGenerator).Assembly;
@@ -108,6 +113,7 @@ public sealed record WorldRecipe
         Record("obstacles", core, "ProceduralWorld.Core.Catalogue.Obstacles.");
         Record("scatter", core, "ProceduralWorld.Core.Catalogue.Scatter.");
         Record("structures", core, "ProceduralWorld.Core.Catalogue.Structures.");
+        if (includeThemes) Record("regionThemes", core, RegionThemeCatalogue.ResourceName);
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(versions);
 
         void Record(string key, System.Reflection.Assembly assembly, string prefix)
