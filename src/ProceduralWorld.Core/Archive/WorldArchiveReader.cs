@@ -66,13 +66,12 @@ public static class WorldArchiveReader
 
     private static WorldObstacle[]? RestoreObstacles(WorldArchiveData data)
     {
-        var records = data.Chunks.Values.SelectMany(chunk => chunk.Objects).ToArray();
-        if (records.Length == 0) return null;
+        if (data.Objects.Count == 0) return null;
 
-        var definitions = data.CatalogueSnapshot!.IndexObstacles(data.Manifest.Catalogues!);
-        return records.Select(item =>
+        return data.Objects.Select(placement =>
         {
-            var definition = definitions[item.ArchetypeIndex];
+            var item = placement.Record;
+            var definition = placement.Archetype;
             return new WorldObstacle(definition.Id, item.WorldX, item.WorldZ, item.Scale, item.Variant,
                 item.RotationDegrees, WorldArchiveObjects.CollisionFor(definition));
         }).ToArray();

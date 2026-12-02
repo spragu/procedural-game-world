@@ -209,10 +209,12 @@ public static class WorldArchiveDataReader
             throw new InvalidDataException("Archive gameplay metadata contains missing records.");
 
         var collision = ReadCollisionPlane(manifest, entries, expectedTileCount, cancellationToken);
+        var objectPlacements = new List<WorldArchivePlacedObject>();
         if (objectDefinitions is not null)
             WorldArchiveObjects.RequireMatchingCollision(map, collision,
-                loadedChunks.Values.SelectMany(chunk => chunk.Objects), objectDefinitions, cancellationToken);
-        return new WorldArchiveData(manifest, map, gameplayDto, hydrology, loadedChunks, traversalRules, catalogueSnapshot, collision);
+                loadedChunks.Values.SelectMany(chunk => chunk.Objects), objectDefinitions, cancellationToken, objectPlacements);
+        return new WorldArchiveData(manifest, map, gameplayDto, hydrology, loadedChunks, traversalRules, catalogueSnapshot,
+            collision, objectPlacements.AsReadOnly());
     }
 
     public static TerrainTraversalRules ReadTraversalRules(ZipArchiveEntry? entry)

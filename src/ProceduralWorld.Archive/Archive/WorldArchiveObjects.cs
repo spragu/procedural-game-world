@@ -9,6 +9,9 @@ namespace ProceduralWorld.Core.Archive;
 public readonly record struct WorldArchiveObject(ulong StableId, ushort ArchetypeIndex, float WorldX, float WorldZ,
     float RotationDegrees, float Scale, ushort Variant);
 
+public sealed record WorldArchivePlacedObject(WorldArchiveObject Record, WorldArchiveObstacleDefinition Archetype,
+    IReadOnlyList<int> FootprintTiles);
+
 public sealed record WorldArchiveObjectEntry(
     [property: JsonRequired] string Path,
     [property: JsonRequired] int Count,
@@ -79,7 +82,7 @@ internal static class WorldArchiveObjects
 
     internal static void RequireMatchingCollision(WorldMap map, ReadOnlySpan<WorldTileCollision> collision,
         IEnumerable<WorldArchiveObject> objects, IReadOnlyDictionary<ushort, WorldArchiveObstacleDefinition> definitions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, List<WorldArchivePlacedObject>? placements = null)
     {
         var baked = new WorldTileCollision[map.TileCount];
         var footprint = new List<int>();
@@ -100,6 +103,7 @@ internal static class WorldArchiveObjects
             var flags = CollisionFor(definition);
             foreach (int tile in footprint)
                 baked[tile] |= flags;
+            placements?.Add(new(item, definition, footprint.ToArray()));
         }
         if (collision.Length != baked.Length)
             throw new InvalidDataException("Archive object records require a full collision plane.");

@@ -14,13 +14,14 @@ public sealed class WorldArchiveData
     public IReadOnlyDictionary<(int X, int Y), WorldArchiveChunk> Chunks { get; }
     public TerrainTraversalRules TraversalRules { get; }
     public WorldArchiveCatalogueSnapshot? CatalogueSnapshot { get; }
+    public IReadOnlyList<WorldArchivePlacedObject> Objects { get; }
     public ReadOnlyMemory<WorldTileCollision> Collision => CollisionArray;
     internal WorldTileCollision[]? CollisionArray { get; }
 
     internal WorldArchiveData(WorldArchiveManifest manifest, WorldMap map, GameplayMetadataDto? gameplay,
         WorldHydrology? hydrology, IReadOnlyDictionary<(int X, int Y), WorldArchiveChunk> chunks,
         TerrainTraversalRules traversalRules, WorldArchiveCatalogueSnapshot? catalogueSnapshot,
-        WorldTileCollision[]? collision)
+        WorldTileCollision[]? collision, IReadOnlyList<WorldArchivePlacedObject> objects)
     {
         Manifest = manifest;
         Map = map;
@@ -30,5 +31,6 @@ public sealed class WorldArchiveData
         TraversalRules = traversalRules;
         CatalogueSnapshot = catalogueSnapshot;
         CollisionArray = collision;
+        Objects = objects;
     }
 }
