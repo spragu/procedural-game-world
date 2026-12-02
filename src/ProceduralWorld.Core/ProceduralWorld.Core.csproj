@@ -19,6 +19,8 @@
     <EmbeddedResource Include="../../catalogue/site-tile-patterns.json" LogicalName="ProceduralWorld.Core.Catalogue.SiteTilePatterns.json" />
     <EmbeddedResource Include="../../catalogue/arena-tile-patterns.json" LogicalName="ProceduralWorld.Core.Catalogue.ArenaTilePatterns.json" />
     <EmbeddedResource Include="../../catalogue/authored-obstacles/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.AuthoredObstacles.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../catalogue/low-obstacles/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.LowObstacles.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../catalogue/low-scatter/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.LowScatter.%(Filename)%(Extension)" />
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 

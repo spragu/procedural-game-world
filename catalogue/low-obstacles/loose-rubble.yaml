@@ -1,0 +1,6 @@
+footprint: { shape: rectangle, width: 1.5, depth: 0.95 }
+collision: low
+height: low
+tags: [stone, ruin]
+variants: 1
+rotation: quarter-turns

@@ -7,8 +7,12 @@ internal static class ScatterCatalogue
 {
     private static readonly Lazy<IReadOnlyList<ScatterRule>> Embedded = new(() =>
         Array.AsReadOnly(ReadEmbedded("Scatter", Parse).ToArray()));
+    private static readonly Lazy<IReadOnlyList<ScatterRule>> WithLow = new(() =>
+        Array.AsReadOnly(BuiltIn.Concat(ReadEmbedded("LowScatter", Parse)).ToArray()));
 
     internal static IReadOnlyList<ScatterRule> BuiltIn => Embedded.Value;
+    internal static IReadOnlyList<ScatterRule> For(WorldObstacleLayers layers) =>
+        layers.HasFlag(WorldObstacleLayers.Low) ? WithLow.Value : BuiltIn;
 
     internal static ScatterRule LoadFile(string path)
     {
@@ -54,8 +58,7 @@ internal static class ScatterCatalogue
         var archetypes = new List<WeightedObstacle>(weightNodes.Count);
         foreach (string id in weightNodes.Keys.Order(StringComparer.Ordinal))
         {
-            if (!ObstacleCatalogue.BuiltIn.TryGetValue(id, out var archetype))
-                throw Invalid(fileName, $"Unknown obstacle archetype '{id}'.");
+            var archetype = ObstacleCatalogue.Find(id) ?? throw Invalid(fileName, $"Unknown obstacle archetype '{id}'.");
             archetypes.Add(new(archetype, Positive(weightNodes, id, fileName)));
         }
 

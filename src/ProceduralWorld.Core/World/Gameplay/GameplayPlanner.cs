@@ -45,7 +45,7 @@ internal static partial class GameplayPlanner
         if (terracedTerrain is not null) construction = Run(CliffPasses, (construction, terracedTerrain));
         var regions = Run(Regions, construction);
         var activities = Run(SitesAndEncounters, regions);
-        var obstructed = Run(Obstacles, (activities, obstacleRules ?? ScatterCatalogue.BuiltIn));
+        var obstructed = Run(Obstacles, (activities, obstacleRules ?? ScatterCatalogue.For(profile.ExtraObstacles)));
         var final = Run(Finalize, obstructed);
         return Run(ValidateObstacles, (regions.Regions, final));
 

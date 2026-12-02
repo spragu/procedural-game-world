@@ -180,8 +180,8 @@ internal static class CoarseWorldProjection
         {
             cancellationToken.ThrowIfCancellationRequested();
             var structure = StructureCatalogue.BuiltIn.GetValueOrDefault(obstacle.ArchetypeId);
-            var archetype = structure?.Archetype ?? ObstacleCatalogue.BuiltIn.GetValueOrDefault(obstacle.ArchetypeId)
-                ?? ObstacleCatalogue.Authored[obstacle.ArchetypeId];
+            var archetype = structure?.Archetype ?? ObstacleCatalogue.Find(obstacle.ArchetypeId)
+                ?? throw new InvalidDataException($"Unknown obstacle '{obstacle.ArchetypeId}' during projection.");
             var candidate = new ObstacleCandidate(obstacle.ArchetypeId, 0, 0, 0, archetype, obstacle.WorldX, obstacle.WorldY,
                 obstacle.Scale, obstacle.Variant, obstacle.RotationDegrees, 0) { Structure = structure };
             if (!ObstacleFootprintRaster.Rasterize(candidate, map, map.Scale, footprint))

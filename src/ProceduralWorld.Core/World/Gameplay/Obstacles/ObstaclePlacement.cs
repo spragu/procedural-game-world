@@ -32,6 +32,7 @@ internal static class ObstaclePlacement
         int gapCells = (int)MathF.Ceiling(gap / scale.TileSize);
 
         foreach (var candidate in candidates.OrderByDescending(value => value.Authored).ThenByDescending(value => value.Structure is not null)
+                     .ThenByDescending(value => value.Archetype.Collision == ObstacleCollision.Low)
                      .ThenByDescending(FootprintArea).ThenBy(value => value.RuleId, StringComparer.Ordinal)
                      .ThenBy(value => value.LayerIndex).ThenBy(value => value.CellY).ThenBy(value => value.CellX))
         {
@@ -44,7 +45,7 @@ internal static class ObstaclePlacement
             if (candidate.Authored ? AuthoredFootprintIsBlocked() : FootprintIsBlocked(blockers)) continue;
 
             var flags = FlagsFor(candidate.Archetype.Collision);
-            if ((candidate.Authored || candidate.Structure is not null || candidate.OnWalkableWater) &&
+            if ((candidate.Authored || candidate.Structure is not null || candidate.OnWalkableWater || candidate.Archetype.Collision == ObstacleCollision.Low) &&
                 !StructureConnectivity.PreservesLocalAccess(traversal, footprint, collision, cancellationToken))
                 continue;
             if (!fairness.TryReserve(footprint, flags)) continue;

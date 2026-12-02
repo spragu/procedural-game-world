@@ -1,0 +1,6 @@
+footprint: { shape: rectangle, width: 3.0, depth: 0.78 }
+collision: low
+height: low
+tags: [wood, forest]
+variants: 1
+rotation: quarter-turns

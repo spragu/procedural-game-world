@@ -219,12 +219,13 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (gameplay.ValueKind == JsonValueKind.Null)
             return null;
 
-        var fields = ReadFields(gameplay, "gameplay", 17);
+        var fields = ReadFields(gameplay, "gameplay", 18);
         bool hasDensity = fields.TryGetValue("contentDensity", out var contentDensity);
         bool hasThemes = fields.TryGetValue("useCatalogueThemes", out var themes);
         bool hasTerrainRegions = fields.TryGetValue("followTerrainRegions", out var terrainRegions);
         bool hasTemplates = fields.TryGetValue("useAuthoredTemplates", out var templates);
         bool hasArena = fields.TryGetValue("arenaCoverTemplate", out var arena);
+        bool hasExtraObstacles = fields.TryGetValue("extraObstacles", out var extraObstacles);
         var result = new GameplayProfile
         {
             WorldExtent = Field(fields, "worldExtent").GetSingle(),
@@ -244,11 +245,20 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             FollowTerrainRegions = hasTerrainRegions && terrainRegions.GetBoolean(),
             UseAuthoredTemplates = hasTemplates && templates.GetBoolean(),
             ArenaCoverTemplate = hasArena ? arena.GetString() ?? throw new InvalidDataException("Arena cover template must be a string.") : null,
+            ExtraObstacles = hasExtraObstacles ? ReadObstacleLayers(extraObstacles.GetString()) : WorldObstacleLayers.None,
         };
         if (fields.Count != 12 + (hasDensity ? 1 : 0) + (hasThemes ? 1 : 0) + (hasTerrainRegions ? 1 : 0)
-            + (hasTemplates ? 1 : 0) + (hasArena ? 1 : 0))
+            + (hasTemplates ? 1 : 0) + (hasArena ? 1 : 0) + (hasExtraObstacles ? 1 : 0))
             throw new InvalidDataException("Archive option 'gameplay' contains an unknown field.");
         return result;
+    }
+
+    private static WorldObstacleLayers ReadObstacleLayers(string? text)
+    {
+        if (!Enum.TryParse<WorldObstacleLayers>(text, out var layers) || layers == WorldObstacleLayers.None ||
+            (layers & ~WorldObstacleLayers.Low) != 0 || layers.ToString() != text)
+            throw new InvalidDataException("Invalid obstacle layers.");
+        return layers;
     }
 
     private static GameplayContentDensity ReadDensity(JsonElement density)
@@ -301,6 +311,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (profile.FollowTerrainRegions) writer.WriteBoolean("followTerrainRegions", true);
         if (profile.UseAuthoredTemplates) writer.WriteBoolean("useAuthoredTemplates", true);
         if (profile.ArenaCoverTemplate is { } arena) writer.WriteString("arenaCoverTemplate", arena);
+        if (profile.ExtraObstacles != WorldObstacleLayers.None) writer.WriteString("extraObstacles", profile.ExtraObstacles.ToString());
         writer.WriteEndObject();
     }
 

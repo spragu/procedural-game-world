@@ -1,0 +1,6 @@
+biomes: [Grassland, Savanna, Shrubland, Badlands, AlpineMeadow]
+layers:
+  - archetypes: { broken-fence: 2, shallow-pit: 2, loose-rubble: 3 }
+    spacing: 19
+    patch: { wavelength: 68, coverage: 0.65 }
+    slope: { max: 0.019 }

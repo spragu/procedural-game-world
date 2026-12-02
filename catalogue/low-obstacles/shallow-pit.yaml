@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 0.76 }
+collision: low
+height: ground
+tags: [ground, erosion]
+variants: 1
+rotation: fixed

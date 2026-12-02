@@ -43,6 +43,7 @@ public sealed class GameplayQualityTests
             float number => number + 0.01f,
             int count => (object)(count + 1),
             bool flag => !flag,
+            WorldObstacleLayers => WorldObstacleLayers.Low,
             null when propertyName == nameof(GameplayProfile.ContentDensity) => new GameplayContentDensity(),
             null when propertyName == nameof(GameplayProfile.ArenaCoverTemplate) => "offset-walls",
             _ => throw new InvalidOperationException(propertyName),

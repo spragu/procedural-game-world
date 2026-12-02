@@ -28,6 +28,8 @@ public sealed record GameplayProfile
     public bool UseAuthoredTemplates { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ArenaCoverTemplate { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public WorldObstacleLayers ExtraObstacles { get; init; }
 
     public WorldScale GetScale(WorldMap map)
     {
@@ -74,6 +76,8 @@ public sealed record GameplayProfile
         if (ArenaCoverTemplate is { } template && (template.Length is < 1 or > 64 ||
             template.Any(character => character is not (>= 'a' and <= 'z') and not '-')))
             throw new ArgumentOutOfRangeException(nameof(ArenaCoverTemplate));
+        if ((ExtraObstacles & ~WorldObstacleLayers.Low) != 0)
+            throw new ArgumentOutOfRangeException(nameof(ExtraObstacles));
     }
 
     private static void Positive(float value, string parameterName)

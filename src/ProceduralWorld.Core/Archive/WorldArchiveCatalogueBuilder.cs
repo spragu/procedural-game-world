@@ -6,22 +6,29 @@ namespace ProceduralWorld.Core.Archive;
 
 internal static class WorldArchiveCatalogueBuilder
 {
-    internal static WorldArchiveCatalogues BuildIndices(bool includeAuthored = false) => new(
+    internal static WorldArchiveCatalogues BuildIndices(GameplayProfile? profile = null) => new(
         BiomeCatalogue.Entries.Select(entry => new WorldArchiveCatalogueEntry(entry.Id, entry.LegacyIndex)).ToArray(),
-        Indexed(Archetypes(includeAuthored).Select(archetype => archetype.Id).Concat(StructureCatalogue.BuiltIn.Keys)),
+        Indexed(Archetypes(profile).Select(archetype => archetype.Id).Concat(StructureCatalogue.BuiltIn.Keys)),
         Indexed(Enum.GetNames<RegionTheme>()));
 
-    internal static WorldArchiveCatalogueSnapshot BuildSnapshot(TerrainTraversalRules traversal, bool includeAuthored = false)
+    internal static WorldArchiveCatalogueSnapshot BuildSnapshot(TerrainTraversalRules traversal, GameplayProfile? profile = null)
     {
-        var objects = Archetypes(includeAuthored).Select(archetype => FromArchetype(archetype, null))
+        var objects = Archetypes(profile).Select(archetype => FromArchetype(archetype, null))
             .Concat(StructureCatalogue.BuiltIn.Values.Select(template => FromArchetype(template.Archetype,
                 new(template.CellSize, template.Width, template.Height, template.OccupiedCells))))
             .OrderBy(definition => definition.Id, StringComparer.Ordinal).ToArray();
         return new(1, WorldArchiveCatalogueSnapshot.TraversalDigest(traversal), objects);
     }
 
-    private static IEnumerable<ObstacleArchetype> Archetypes(bool includeAuthored) => includeAuthored
-        ? ObstacleCatalogue.BuiltIn.Values.Concat(ObstacleCatalogue.Authored.Values) : ObstacleCatalogue.BuiltIn.Values;
+    private static IEnumerable<ObstacleArchetype> Archetypes(GameplayProfile? profile)
+    {
+        var archetypes = ObstacleCatalogue.BuiltIn.Values;
+        if (profile is not null && (profile.UseAuthoredTemplates || profile.ArenaCoverTemplate is not null))
+            archetypes = archetypes.Concat(ObstacleCatalogue.Authored.Values);
+        if (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) == true)
+            archetypes = archetypes.Concat(ObstacleCatalogue.Low.Values);
+        return archetypes;
+    }
 
     private static WorldArchiveCatalogueEntry[] Indexed(IEnumerable<string> ids) =>
         ids.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)

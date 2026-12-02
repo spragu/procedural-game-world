@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using ProceduralWorld.Core.Archive;
+using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.World;
 
@@ -94,6 +95,11 @@ public static class WorldFingerprint
                 {
                     writer.Write("arena cover template");
                     writer.Write(arena);
+                }
+                if (gameplay.ExtraObstacles != WorldObstacleLayers.None)
+                {
+                    writer.Write("extra obstacle layers");
+                    writer.Write((byte)gameplay.ExtraObstacles);
                 }
             }
             if (options.Terraces is { } terraces)

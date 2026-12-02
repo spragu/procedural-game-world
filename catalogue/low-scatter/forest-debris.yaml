@@ -1,0 +1,6 @@
+biomes: [TemperateForest, Rainforest, BorealForest]
+layers:
+  - archetypes: { standing-stump: 3, fallen-log: 2 }
+    spacing: 17
+    patch: { wavelength: 40, coverage: 0.72 }
+    slope: { max: 0.019 }
