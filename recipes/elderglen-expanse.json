@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "elderglen-expanse",
+  "options": {
+    "seed": -50501562,
+    "width": 2048,
+    "height": 2048,
+    "shape": "continent",
+    "gameplay": {
+      "worldExtent": 1024,
+      "playerRadius": 1,
+      "movementSpeed": 6,
+      "minimumRouteWidth": 6,
+      "arenaRadius": 24,
+      "arenaExitWidth": 8,
+      "minimumLandmarkDistance": 80,
+      "maximumStarterDanger": 0.16,
+      "regionCount": 12,
+      "sitesPerRegion": 3,
+      "minimumSiteSpacing": 48,
+      "coastalLandingCount": 4
+    },
+    "oceanRim": 0.18,
+    "seaLevel": 0.42,
+    "terrainScale": 2.6,
+    "coastWarp": 0.34,
+    "mountainStrength": 0.42,
+    "latitudeStrength": 0.85,
+    "temperatureBias": 0,
+    "moistureBias": 0,
+    "riverCount": 42,
+    "transitionSoftness": 0.055,
+    "difficultyStrength": 0.85,
+    "difficultyCurve": 2.1,
+    "difficultyWarp": 0.48
+  },
+  "layoutArchetype": "centered-expedition",
+  "generatorVersion": 7,
+  "gameplayLayoutVersion": 6,
+  "catalogueVersions": {},
+  "overrideLayer": null,
+  "originalSource": {
+    "generatorRevision": "df123e4f44d330fe0c9ac58b6a4d5c1208715521",
+    "archiveSha256": "1f78983c1852c03df1634d587b88139be34a71200751ff98e2e5dbac1757b142",
+    "terrainFingerprint": "525BC044E84526D508E7E6CCCEE239C72C5D153A329350D844EFF5553DD91D7B"
+  }
+}

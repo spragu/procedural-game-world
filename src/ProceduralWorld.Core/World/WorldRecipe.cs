@@ -1,0 +1,125 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ProceduralWorld.Core.World.Gameplay;
+
+namespace ProceduralWorld.Core.World;
+
+/// <summary>Versioned inputs for a repeatable world generation run.</summary>
+public sealed record WorldRecipe
+{
+    public const int CurrentVersion = 1;
+    public const string CenteredExpedition = "centered-expedition";
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+    };
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new(ReadCatalogueVersions);
+
+    public required int Version { get; init; }
+    public required string Id { get; init; }
+    public required WorldGenerationOptions Options { get; init; }
+    public required string LayoutArchetype { get; init; }
+    public required int GeneratorVersion { get; init; }
+    public required int? GameplayLayoutVersion { get; init; }
+    public required IReadOnlyDictionary<string, string> CatalogueVersions { get; init; }
+    public string? OverrideLayer { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorldRecipeSource? OriginalSource { get; init; }
+
+    public static WorldRecipe Create(string id, WorldGenerationOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return new WorldRecipe
+        {
+            Version = CurrentVersion, Id = id, Options = options, LayoutArchetype = CenteredExpedition,
+            GeneratorVersion = WorldGenerator.AlgorithmVersion, GameplayLayoutVersion = LayoutVersion(options.Gameplay),
+            CatalogueVersions = EmbeddedCatalogues.Value,
+        };
+    }
+
+    public static WorldRecipe Read(string path)
+    {
+        using var stream = File.OpenRead(path);
+        var recipe = JsonSerializer.Deserialize<WorldRecipe>(stream, Json)
+            ?? throw new InvalidDataException("Expected a world recipe.");
+        recipe.Validate();
+        return recipe;
+    }
+
+    public void Write(string path)
+    {
+        Validate();
+        using var stream = File.Create(path);
+        JsonSerializer.Serialize(stream, this, Json);
+        stream.WriteByte((byte)'\n');
+    }
+
+    public WorldGenerationResult Generate(CancellationToken cancellationToken = default)
+    {
+        Validate();
+        if (LayoutArchetype != CenteredExpedition || GeneratorVersion != WorldGenerator.AlgorithmVersion
+            || GameplayLayoutVersion != LayoutVersion(Options.Gameplay))
+            throw new InvalidDataException($"Recipe '{Id}' requires its recorded generator and layout version.");
+        var catalogues = EmbeddedCatalogues.Value;
+        if (catalogues.Count != CatalogueVersions.Count ||
+            catalogues.Any(entry => !CatalogueVersions.TryGetValue(entry.Key, out var digest) || digest != entry.Value))
+            throw new InvalidDataException($"Recipe '{Id}' requires its recorded catalogue versions.");
+        if (OverrideLayer is not null)
+            throw new InvalidDataException($"Recipe '{Id}' requires an authored override pass.");
+        return WorldGenerator.GenerateDetailed(Options, cancellationToken: cancellationToken);
+    }
+
+    internal static int? LayoutVersion(GameplayProfile? profile) => profile is null ? null
+        : profile.ContentDensity is null ? GameplayWorld.LayoutVersion : GameplayContentDensity.LayoutVersion;
+
+    private void Validate()
+    {
+        if (Version != CurrentVersion || string.IsNullOrWhiteSpace(Id) || Id.Length > 64 ||
+            string.IsNullOrWhiteSpace(LayoutArchetype) || Options is null || GeneratorVersion < 1 ||
+            GameplayLayoutVersion is < 1 || (Options.Gameplay is null) != (GameplayLayoutVersion is null) ||
+            CatalogueVersions is null || CatalogueVersions.Values.Any(value => !IsHash(value)) ||
+            OriginalSource is { } source && (!IsHash(source.ArchiveSha256) || !IsHash(source.TerrainFingerprint)
+                || source.GeneratorRevision is not { Length: 40 } revision || !revision.All(Uri.IsHexDigit)))
+            throw new InvalidDataException("Recipe version, identity, catalogue versions or original source is invalid.");
+        if (OverrideLayer is { } path && (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path)
+            || path.Split('/', '\\').Contains("..")))
+            throw new InvalidDataException("An override path must be relative to its recipe.");
+        Options.Validate();
+    }
+
+    private static bool IsHash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
+
+    private static System.Collections.ObjectModel.ReadOnlyDictionary<string, string> ReadCatalogueVersions()
+    {
+        var versions = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var core = typeof(WorldGenerator).Assembly;
+        var archive = typeof(WorldGenerationOptions).Assembly;
+        Record("biomes", archive, "ProceduralWorld.Core.Catalogue.Biomes.json");
+        Record("traversal", archive, "ProceduralWorld.Core.Catalogue.Traversal.json");
+        Record("gameplayScale", archive, "ProceduralWorld.Core.GameplayScale.json");
+        Record("obstacles", core, "ProceduralWorld.Core.Catalogue.Obstacles.");
+        Record("scatter", core, "ProceduralWorld.Core.Catalogue.Scatter.");
+        Record("structures", core, "ProceduralWorld.Core.Catalogue.Structures.");
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(versions);
+
+        void Record(string key, System.Reflection.Assembly assembly, string prefix)
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            foreach (string name in assembly.GetManifestResourceNames().Where(name => name.StartsWith(prefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+            {
+                using var resource = new StreamReader(assembly.GetManifestResourceStream(name)!);
+                hash.AppendData(Encoding.UTF8.GetBytes(name + "\n"));
+                string content = resource.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal);
+                hash.AppendData(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
+            }
+            versions.Add(key, Convert.ToHexStringLower(hash.GetHashAndReset()));
+        }
+    }
+}
+
+public sealed record WorldRecipeSource(string GeneratorRevision, string ArchiveSha256, string TerrainFingerprint);

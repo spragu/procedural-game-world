@@ -25,6 +25,7 @@ if (args.Contains("--help"))
     Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
     Console.WriteLine("--export [path]: export a generated world to a .pworld archive file (default: world.pworld).");
     Console.WriteLine("--schema 1|2: select the archive schema when exporting (default: 1).");
+    Console.WriteLine("  --recipe <file>: generate from a reviewed recipe instead of individual world options.");
     Console.WriteLine("  Export options: --seed <int>, --world-size <WxH in world units> --tile-size <units>, --size <WxH tiles>, --shape <Shape>, --chunk <int>, --height-scale <float>, --no-gameplay, --no-hydro.");
     return 0;
 }
@@ -362,7 +363,15 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
     bool includeGameplay = !args.Contains("--no-gameplay");
     bool includeHydro = !args.Contains("--no-hydro");
 
-    var options = new WorldGenerationOptions
+    int recipeIndex = Array.IndexOf(args, "--recipe");
+    if (recipeIndex >= 0 && (recipeIndex + 1 >= args.Length || args[recipeIndex + 1].StartsWith("--", StringComparison.Ordinal) ||
+        args.Any(argument => argument is "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--no-gameplay" or "--no-hydro")))
+    {
+        Console.Error.WriteLine("Use --recipe <file> without individual world generation options.");
+        return 1;
+    }
+    var recipe = recipeIndex >= 0 ? WorldRecipe.Read(args[recipeIndex + 1]) : null;
+    var options = recipe?.Options ?? new WorldGenerationOptions
     {
         Seed = seed,
         Width = width,
@@ -373,9 +382,11 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
         Gameplay = includeGameplay ? new GameplayProfile() : null,
     };
 
-    Console.WriteLine($"Generating world (seed {seed}, {shape}, {options.Width}x{options.Height} tiles)...");
+    Console.WriteLine($"Generating world (seed {options.Seed}, {options.Shape}, {options.Width}x{options.Height} tiles)...");
     var stopwatch = Stopwatch.StartNew();
-    var result = WorldGenerator.GenerateDetailed(options, cancellationToken: cancellationToken);
+    var result = recipe is null
+        ? WorldGenerator.GenerateDetailed(options, cancellationToken: cancellationToken)
+        : recipe.Generate(cancellationToken);
     stopwatch.Stop();
     Console.WriteLine($"Generation finished in {stopwatch.ElapsedMilliseconds} ms.");
 
@@ -385,8 +396,8 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
         SchemaVersion = schema,
         ChunkSize = chunkSize,
         HeightScale = heightScale,
-        IncludeGameplay = includeGameplay,
-        IncludeHydrology = includeHydro,
+        IncludeGameplay = result.Gameplay is not null,
+        IncludeHydrology = result.Hydrology is not null,
     };
 
     WorldArchiveWriter.WriteToFile(result, exportPath, exportOptions, cancellationToken);
