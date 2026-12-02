@@ -1011,11 +1011,14 @@ Cheaper generation for large worlds, and tiles that do more than block or slow.
     41 headwaters and the same 2,310.8-unit main route. For 2- and 1-unit gameplay tiles respectively,
     hydrology took 510 and 502 ms, region growth 276 and 275 ms, and final projection 535 and 3,125 ms.
     Schema 2 round-trips passed for the 2-unit Windward and terraced Spine Range fixtures.
-- [ ] **P6-2 Both: low obstacles.** Stumps, logs, fences, pits and rubble block walking and let bullets and
+- [x] **P6-2 Both: low obstacles.** (generator `261a9dd`, game `3a8b4c3e`) Stumps, logs, fences, pits and rubble block walking and let bullets and
   sight through. The generator sets only the walking bit in the collision plane, and the game maps it to the
   walk-only blocking of P3-5.
   - Done when: a low archetype stops a player in the game and lets shots pass.
   - After P3-5 and P3-22. Changes output. Review [5.2], [5.6] stage 2.
+  - A fresh Windward candidate exported 4,078 walking-only props from all five archetypes. Both game
+    loaders imported the generated stump at tile (334, 334). The player body stopped after 2.65 units
+    while sight and the game projectile ray passed across the full 8-unit segment.
 - [ ] **P6-3 Both: concealment.** Tall grass, canopy and mist block sight only. The client draws a
   vision-only tile as a wall today; stop that.
   - Done when: a concealment tile hides what is behind it and can be walked and shot through.
