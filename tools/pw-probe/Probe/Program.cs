@@ -33,6 +33,7 @@ switch (command)
     case "scalesweep": ScaleSweep(int.Parse(args[1]), args.Skip(2).Select(int.Parse).ToArray()); break;
     case "rivers": RiverWidths(); break;
     case "scalequality": ScaleQuality(int.Parse(args[1])); break;
+    case "densityquality": DensityScaleQuality(); break;
     case "elderglenwater": ElderglenWater(); break;
     case "glacier": GlacierPrevalence(); break;
     case "followups": Followups(); break;
@@ -40,7 +41,7 @@ switch (command)
     case "exportworld": ExportWorlds(args[1], int.Parse(args[2]), float.Parse(args[3]), args.Skip(4).Select(int.Parse).ToArray()); break;
     case "obstacles": Obstacles(); break;
     default:
-        Console.WriteLine("resdep <sizes...> | determinism | open | compress | newline <outDir> | repro <outDir> | biomes <seeds> | readerfuzz | perf | content | blight | scale | scalesweep <seeds> [raster sizes...] | rivers | scalequality <seeds> | elderglenwater | glacier | followups | obstacles");
+        Console.WriteLine("resdep <sizes...> | determinism | open | compress | newline <outDir> | repro <outDir> | biomes <seeds> | readerfuzz | perf | content | blight | scale | scalesweep <seeds> [raster sizes...] | rivers | scalequality <seeds> | densityquality | elderglenwater | glacier | followups | obstacles");
         break;
 }
 
@@ -512,6 +513,74 @@ static void ScaleQuality(int seedCount)
         Console.WriteLine($"  {size}x{size} tiles = {size * 2} units: accepted {screens.Count}/{seedCount}; generation {Stat(seconds, "0.0")} s");
         Console.WriteLine($"      playable screens {Stat(screens, "0")}; main route {Stat(route, "0")} units; slowest landing to core {Stat(slowest, "0")} s at speed 6");
         Console.WriteLine($"      sites {Stat(sites, "0")}; screens per site {Stat(perSite, "0.0")}; screens per region {Stat(regionScreens, "0")}; road share of land {Stat(roadShare, "0.0")}%");
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// P4-7: compare the phased density profile at the three physical extents and report every refusal.
+static void DensityScaleQuality()
+{
+    const double ScreenArea = 74.7 * 42;
+    var groups = new (ContinentShape Shape, int Extent, int Count)[]
+    {
+        (ContinentShape.Continent, 1024, 20), (ContinentShape.Continent, 2048, 20), (ContinentShape.Continent, 4096, 20),
+        (ContinentShape.Island, 4096, 4), (ContinentShape.Archipelago, 4096, 4),
+    };
+    foreach (var group in groups)
+    {
+        var summaries = new (double[]? Measurements, string? Error)[group.Count];
+        Parallel.For(0, group.Count, new ParallelOptions { MaxDegreeOfParallelism = 2 }, seed =>
+        {
+            try
+            {
+                var generated = WorldGenerator.GenerateDetailed(new WorldGenerationOptions
+                {
+                    Seed = seed, Shape = group.Shape, Size = new(group.Extent, group.Extent, 2),
+                    Gameplay = new() { ContentDensity = new() { SiteDensityVariation = .85 } },
+                }, new WorldGenerationExecutionOptions { MaxDegreeOfParallelism = 8 });
+                var gameplay = generated.Gameplay!;
+                var quality = gameplay.Quality;
+                double screens = quality.PlayableTiles * 4d / ScreenArea;
+                summaries[seed].Measurements = [screens, quality.MainRouteLength,
+                    gameplay.Landings.Max(landing => landing.TravelSecondsToCore), quality.OptionalSites,
+                    screens / Math.Max(1, quality.OptionalSites), MedianRiverRun(generated.Map), quality.RegionCount];
+            }
+            catch (GameplayGenerationException exception)
+            {
+                summaries[seed].Error = exception.Message;
+            }
+        });
+        for (int seed = 0; seed < summaries.Length; seed++)
+            if (summaries[seed].Error is { } error) Console.WriteLine($"{group.Shape} {group.Extent} seed {seed} rejected. {error}");
+        var accepted = summaries.Where(summary => summary.Measurements is not null).Select(summary => summary.Measurements!).ToArray();
+        Console.WriteLine($"{group.Shape} {group.Extent} units: accepted {accepted.Length}/{group.Count}");
+        if (accepted.Length == 0) continue;
+        double[] medians = Enumerable.Range(0, 7).Select(column =>
+        {
+            var ordered = accepted.Select(sample => sample[column]).Order().ToArray();
+            return (ordered[(ordered.Length - 1) / 2] + ordered[ordered.Length / 2]) / 2;
+        }).ToArray();
+        Console.WriteLine($"  Median {medians[0]:F0} playable screens, {medians[1]:F0} unit main route, {medians[2]:F0} s slowest landing, " +
+            $"{medians[3]:F1} sites, {medians[4]:F1} screens per site, {medians[5]:F1} unit river run, {medians[6]:F0} regions.");
+    }
+
+    static double MedianRiverRun(WorldMap map)
+    {
+        var runs = new List<int>();
+        for (int y = 0; y < map.Height; y += 4)
+        {
+            int run = 0;
+            for (int x = 0; x < map.Width; x++)
+            {
+                if (map[x, y].Biome is BiomeId.River or BiomeId.RiverBridge) { run++; continue; }
+                if (run > 0) runs.Add(run);
+                run = 0;
+            }
+            if (run > 0) runs.Add(run);
+        }
+        if (runs.Count == 0) return 0;
+        runs.Sort();
+        return (runs[(runs.Count - 1) / 2] + runs[runs.Count / 2]) * map.Scale.TileSize / 2;
     }
 }
 
