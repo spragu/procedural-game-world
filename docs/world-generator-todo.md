@@ -963,7 +963,8 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   mirrored on placement. Move encounter families to data too.
   - Done when: today's recipes come from files, and one template has walls.
   - After P2-10. Changes output. Review [4.6], [7.2].
-  - [ ] Move the existing recipes, floor patterns and encounter families into the catalogue.
+  - [x] Move the existing recipes, floor patterns and encounter families into the catalogue (`8ca7176`).
+    41 focused checks passed and the Windward Reach export matched the pinned archive byte for byte.
   - [ ] Stamp authored tile patterns with transforms, entrances, spawn sockets and walls.
 - [ ] **P5-9 Arena cover templates.** A court with an authored cover pattern (ring of pillars, cross walls,
   offset blocks) that the encounter's bullet patterns are designed against, with spawn sockets in place of
