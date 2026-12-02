@@ -16,6 +16,8 @@ internal static partial class GameplayPlanner
         new("cliff terraces and passes", 1, 0x434C494646504153UL, AddCliffPasses);
     private static readonly GameplayPass<ConstructedLayout, ValidatedLayout> Regions =
         new("gameplay regions", 1, 0x524547494F4E5321UL, ValidateTerrain);
+    private static readonly GameplayPass<ValidatedLayout, ValidatedLayout> Provinces =
+        new("biome provinces", 1, 0x50524F56494E4345UL, ApplyProvinces);
     private static readonly GameplayPass<ValidatedLayout, PlannedActivities> SitesAndEncounters =
         new("gameplay sites and encounters", 1, SitePlanner.SeedSalt, PopulateSitesAndEncounters);
     private static readonly GameplayPass<(PlannedActivities Planned, IReadOnlyList<ScatterRule> Rules), ObstructedLayout> Obstacles =
@@ -44,6 +46,7 @@ internal static partial class GameplayPlanner
         var construction = Run(Construction, progression);
         if (terracedTerrain is not null) construction = Run(CliffPasses, (construction, terracedTerrain));
         var regions = Run(Regions, construction);
+        if (profile.UseBiomeProvinces) regions = Run(Provinces, regions);
         var activities = Run(SitesAndEncounters, regions);
         var obstructed = Run(Obstacles, (activities, obstacleRules ?? ScatterCatalogue.For(profile.ExtraObstacles)));
         var final = Run(Finalize, obstructed);
@@ -63,6 +66,13 @@ internal static partial class GameplayPlanner
             return result;
         }
     }
+
+    private static ValidatedLayout ApplyProvinces(ValidatedLayout layout, GameplayPassContext context) =>
+        layout with
+        {
+            Regions = BiomeProvincePlanner.Apply(layout.Regions, layout.Layout.Input.Tiles, layout.Reservations,
+                context.Seed, context.CancellationToken),
+        };
 
     private static CrossingLayout PrepareCrossings(GameplayInput input, GameplayPassContext context)
     {

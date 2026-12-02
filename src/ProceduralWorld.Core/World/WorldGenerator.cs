@@ -96,7 +96,8 @@ public static class WorldGenerator
         bool caldera = options.TerrainLayout == WorldTerrainLayout.Caldera;
         bool islandChain = options.TerrainLayout == WorldTerrainLayout.IslandChain;
         int passCount = 9 + (options.Gameplay is null ? 0 : GameplayPlanner.PassCount) + (options.Terraces is null ? 0 : 1)
-            + (caldera || islandChain ? 2 : 0) + (options.UseFordsAndWaterfalls && options.Terraces is not null && options.RiverCount != 0 ? 1 : 0);
+            + (caldera || islandChain ? 2 : 0) + (options.UseFordsAndWaterfalls && options.Terraces is not null && options.RiverCount != 0 ? 1 : 0)
+            + (options.Gameplay?.UseBiomeProvinces == true ? 1 : 0);
         var timings = new List<GenerationPassTiming>(passCount);
         var generationPasses = new List<GenerationPassVersion>(passCount);
 

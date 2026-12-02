@@ -73,6 +73,8 @@ public readonly struct WorldTile
 
     internal WorldTile WithBiome(BiomeId biome) =>
         new((byte)biome, _temperature, _moisture, _riverFlow, _danger, _elevation, _shoreDistance, _slope);
+    internal WorldTile WithClimate(BiomeId biome, float temperature, float moisture) =>
+        new((byte)biome, PackUnit8(temperature), PackUnit8(moisture), _riverFlow, _danger, _elevation, _shoreDistance, _slope);
 
     public float Elevation => _elevation * (1f / 65535f);
     public ushort ElevationSample => _elevation;

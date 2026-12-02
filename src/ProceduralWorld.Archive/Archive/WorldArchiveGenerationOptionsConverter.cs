@@ -223,7 +223,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (gameplay.ValueKind == JsonValueKind.Null)
             return null;
 
-        var fields = ReadFields(gameplay, "gameplay", 20);
+        var fields = ReadFields(gameplay, "gameplay", 21);
         bool hasDensity = fields.TryGetValue("contentDensity", out var contentDensity);
         bool hasThemes = fields.TryGetValue("useCatalogueThemes", out var themes);
         bool hasTerrainRegions = fields.TryGetValue("followTerrainRegions", out var terrainRegions);
@@ -232,6 +232,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         bool hasExtraObstacles = fields.TryGetValue("extraObstacles", out var extraObstacles);
         bool hasTerrainAwareRoads = fields.TryGetValue("terrainAwareRoads", out var terrainAwareRoads);
         bool hasRoadHierarchy = fields.TryGetValue("useRoadHierarchy", out var hierarchy);
+        bool hasProvinces = fields.TryGetValue("useBiomeProvinces", out var provinces);
         var result = new GameplayProfile
         {
             WorldExtent = Field(fields, "worldExtent").GetSingle(),
@@ -254,10 +255,11 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             ExtraObstacles = hasExtraObstacles ? ReadObstacleLayers(extraObstacles.GetString()) : WorldObstacleLayers.None,
             TerrainAwareRoads = hasTerrainAwareRoads && terrainAwareRoads.GetBoolean(),
             UseRoadHierarchy = hasRoadHierarchy && hierarchy.GetBoolean(),
+            UseBiomeProvinces = hasProvinces && provinces.GetBoolean(),
         };
         if (fields.Count != 12 + (hasDensity ? 1 : 0) + (hasThemes ? 1 : 0) + (hasTerrainRegions ? 1 : 0)
             + (hasTemplates ? 1 : 0) + (hasArena ? 1 : 0) + (hasExtraObstacles ? 1 : 0) + (hasTerrainAwareRoads ? 1 : 0)
-            + (hasRoadHierarchy ? 1 : 0))
+            + (hasRoadHierarchy ? 1 : 0) + (hasProvinces ? 1 : 0))
             throw new InvalidDataException("Archive option 'gameplay' contains an unknown field.");
         return result;
     }
@@ -323,6 +325,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (profile.ExtraObstacles != WorldObstacleLayers.None) writer.WriteString("extraObstacles", profile.ExtraObstacles.ToString());
         if (profile.TerrainAwareRoads) writer.WriteBoolean("terrainAwareRoads", true);
         if (profile.UseRoadHierarchy) writer.WriteBoolean("useRoadHierarchy", true);
+        if (profile.UseBiomeProvinces) writer.WriteBoolean("useBiomeProvinces", true);
         writer.WriteEndObject();
     }
 

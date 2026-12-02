@@ -1144,9 +1144,14 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Done when: one reviewed archive contains both ford and bridge crossings and downhill waterfall records.
   - Results: terraced Windward archived seven walkable stream fords, six bridges and two waterfalls
     with drops of 3.10 and 2.92 world units. The atlas Hydrology view marks each crest.
-- [ ] **B-4 Biome provinces and enclaves.** Give each region a climate offset so neighbours contrast, and
+- [x] **B-4 Biome provinces and enclaves.** Give each region a climate offset so neighbours contrast, and
   allow enclaves: an oasis in desert, a glade in forest, hot springs in tundra. Changes output. Review [4.2]
   fix 3.
+  - Done when: a reviewed map archives distinct adjacent province climates and connected examples
+    of an oasis, a glade and a hot spring.
+  - Results: opt-in Windward assigned climates to all 100 regions and archived 22 oases, 71 glades
+    and 30 hot springs. The smallest enclave covered 102 tiles. The override runs before scatter,
+    and preserves traversability, cliff classes, water and the road reservations.
 - [ ] **B-5 Signature biomes.** Salt flats, crystal fields, petrified forest and mushroom groves, each with
   its own obstacles and hazards. After P3-14. Changes output. Review [4.2] fix 4.
 - [ ] **B-6 Names.** For regions, rivers and peaks. Review [9.1].

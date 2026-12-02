@@ -68,7 +68,18 @@ internal static class CoarseWorldProjection
                 reservations[index] = source.ReservationAt(x / factor, y / factor);
             }
         }
-        var origins = source.Regions.Regions.Select(region => region with { Anchor = Project(region.Anchor, factor) }).ToArray();
+        var origins = source.Regions.Regions.Select(region => region with
+        {
+            Anchor = Project(region.Anchor, factor),
+            Province = region.Province is { } province ? province with
+            {
+                Enclaves = province.Enclaves.Select(enclave => enclave with
+                {
+                    Center = Project(enclave.Center, factor),
+                    TileCount = enclave.TileCount * factor * factor,
+                }).ToArray(),
+            } : null,
+        }).ToArray();
         var entry = Project(source.Entry, factor);
         var obstacles = source.Obstacles.ToArray();
         var collision = obstacles.Length == 0 ? null : RasterizeObjects(obstacles, map, cancellationToken);
