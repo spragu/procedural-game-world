@@ -768,11 +768,15 @@ here gets those features only as a new pinned archive or a new registry epoch.
   - Checked: seed 1337 at 4096 x 4096 units generated exactly 100 regions and 220 sites in its
     count-based profile. Schema 2 export and integrity verification also passed (11.41 seconds total).
   - Review [3.7], [10.1]. Decision 10.
-- [ ] **P4-2 Content budgets as densities.** `RegionCount`, `SitesPerRegion`, the three landmarks and the
+- [x] **P4-2 Content budgets as densities.** (`dfc23ea`) `RegionCount`, `SitesPerRegion`, the three landmarks and the
   four to eight landings are counts, so content does not grow with the world: 26 to 28 sites and 12 regions
   at every size. Express them per unit of area or per region size, with an average of about one site per
   10 screens. A screen is 74.7 x 42 units.
   - Done when: a 4096-unit world has about 215 sites in about 100 regions.
+  - Checked: density layout 12 generated 100 regions, 219 sites, five landmarks and six landings at
+    4096 units on seed 1337. The site budget uses playable surface and rounds across all regions. The other
+    budgets use map area. The schema 2 export passed integrity verification. All 540 core tests, 15 canvas
+    tests and 30 quick-sweep worlds passed.
   - After P4-1. Changes output. Review [3.7], [10.1]. Decision 10.
 - [ ] **P4-3 A density weight per region.** Busy regions are as dense as Elderglen, at one site per
   5 screens, with quiet wilderness between them. The weights are tuning, set when candidate worlds are
