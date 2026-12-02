@@ -813,11 +813,22 @@ here gets those features only as a new pinned archive or a new registry epoch.
     The JSON ranking records biome shares, route lengths, chokepoints, cover by danger tier, landing
     balance and crossing spacing. Run with `--curate recipes/elderglen-continent-4096.json <output directory>`.
   - After P3-4 and P4-5. Review [8], [10.2]. Decisions 12 and 13.
-- [ ] **P4-7 Check acceptance at the decided scale.** Repeat the first table in [10.1]: continents from seeds
+- [x] **P4-7 Check acceptance at the decided scale.** (`e05ed39`) Repeat the first table in [10.1]: continents from seeds
   0 to 19 at 1024, 2048 and 4096 units, all at 2 units per tile. Try islands and archipelagos too; all four
   tried at 4096 units were rejected.
   - Done when: 4096 units is accepted as often as the smaller sizes, which are 20 of 20 today, and the island
     and archipelago results are noted here.
+  - Checked: continents accepted 20/20 at all three extents. The 4096-unit continents had 100 regions
+    and a median of 214 sites. The 4096-unit islands accepted 4/4. Archipelagos accepted 3/4, with
+    seed 0 unable to fit a complete regional road loop. Median measurements over the accepted continents
+    at 2 units per tile are below. Reproduce with `dotnet run --project tools/pw-probe/Probe -c Release -- densityquality`.
+
+  | Extent | Playable screens | Main route | Slowest landing at 6 units/s | Sites | Screens per site | East-west river run |
+  | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 1024 | 144 | 572 units | 74 s | 13 | 11.1 | 8 units |
+  | 2048 | 592 | 1090 units | 136 s | 53 | 11.2 | 8 units |
+  | 4096 | 2413 | 2135 units | 271 s | 214 | 11.3 | 8 units |
+
   - After P1-13 and P4-3. Review [10.1], [11.2].
 - [ ] **P4-8 Epoch draft export.** Export with each world the landings and the boss sites that meet the
   registry's placement rule: 1 to 32 landings on safe ground, and 1 to 16 required bosses on ground of high
