@@ -1223,8 +1223,13 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     20,047,424 to 1,071,373 bytes. The game matched all 4,194,304 tiles and four spawns. Windward
     shrank from 8,361,289 to 1,378,544 bytes, and both game loaders matched every tile, the props
     and all six spawns. Game package update `a5b8b038`.
-- [ ] **B-16 Wider determinism checks.** Linux is covered by P1-19. ARM64 and more seeds are untested. Review
+- [x] **B-16 Wider determinism checks.** Linux is covered by P1-19. ARM64 and more seeds are untested. Review
   [11.2].
+  - Results: all eight schema 2 archives across seven seeds matched bytes on Windows x64,
+    Linux x64 and Linux ARM64 running under QEMU's Cortex-A72 model. The corpus includes
+    named streams, cardinal winds, both dungeon layouts and runtime parcels. CI now runs
+    the same corpus on native Windows x64, Linux x64 and Linux ARM64 runners. Both original
+    Windows golden archive checks passed after switching their script to the standalone tool.
 - [ ] **B-17 Game: load the archive activity index.** Carry regions, sites, encounters and template placements
   through `PworldArchiveReader.ReadPlanar` for fixed worlds and registry epochs. Reject invalid references
   and sockets during activation. After P5-10.

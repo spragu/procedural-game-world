@@ -1,0 +1,10 @@
+[
+  {"id": "legacy-continent", "args": ["--seed", "1337", "--shape", "Continent", "--world-size", "1024x640", "--tile-size", "2"], "archiveSha256": "BD92862FFDCA66A44FF3003DD53B8641360779730418382A7444D156F8E13B37"},
+  {"id": "legacy-island", "args": ["--seed", "-20", "--shape", "Island", "--size", "192x128", "--no-gameplay"], "archiveSha256": "4A9D26B4B446605203DA2F70C358DE03A0C74D374236B06B822B33342468A4F3"},
+  {"id": "legacy-archipelago", "args": ["--seed", "0", "--shape", "Archipelago", "--size", "192x128", "--no-gameplay"], "archiveSha256": "A844DD54128C0281ABB6F7A5F843726A24F0CB7A7024519507462CC79138FDAE"},
+  {"id": "named-north", "args": ["--seed", "1337", "--shape", "Continent", "--size", "192x128", "--no-gameplay", "--seed-streams", "named", "--wind", "north-to-south"], "archiveSha256": "73EA3447BFD5FFA531A7340CCF9110694D1912DF520A329B5E7E2465E33CC30B"},
+  {"id": "named-south", "args": ["--seed", "1338", "--shape", "Island", "--size", "192x128", "--no-gameplay", "--seed-streams", "named", "--wind", "south-to-north"], "archiveSha256": "83F4B8BF47B6CA6E14D1D3ED851C2AEF9EF31E27D8BB7D1D4EF26CFEA407820C"},
+  {"id": "named-west", "args": ["--seed", "8128", "--shape", "Archipelago", "--size", "192x128", "--no-gameplay", "--seed-streams", "named", "--wind", "east-to-west"], "archiveSha256": "891C59FC6CCBE7EB17A97D0087E1D77B83E001CEC7A165DB489F373C7E285A04"},
+  {"id": "dungeon-rooms", "args": ["--seed", "2026", "--dungeon", "rooms"], "archiveSha256": "CF4D1B07D68C5E8A864B5C92481C693EDA5EA36F147771C09642C63E485B0D6F"},
+  {"id": "dungeon-cave-runtime", "args": ["--seed", "2027", "--dungeon", "cave", "--runtime", "--parcels", "256x64"], "archiveSha256": "7728EEB25BBEA19AA62C672256A8C432D371379DF4AA48971847588063CA7668"}
+]

@@ -10,9 +10,9 @@ $fixture = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'fixtures/gold
 $schema = if ($SchemaTwo) { 2 } else { 1 }
 
 if ($GenerateNative) {
-    $project = Join-Path $PSScriptRoot '../src/ProceduralWorld.Bench'
+    $project = Join-Path $PSScriptRoot '../src/ProceduralWorld.Tool'
     $size = "$($fixture.worldWidth)x$($fixture.worldHeight)"
-    dotnet run --project $project -c Release -- --export $ArchivePath --schema $schema --seed $fixture.seed --shape $fixture.shape --world-size $size --tile-size $fixture.tileSize
+    dotnet run --project $project -c Release -- export $ArchivePath --schema $schema --seed $fixture.seed --shape $fixture.shape --world-size $size --tile-size $fixture.tileSize
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 

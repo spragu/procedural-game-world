@@ -39,6 +39,20 @@ jobs:
         shell: pwsh
         run: ./tests/check-golden-world.ps1 -ArchivePath artifacts/golden-native-v2.pworld -GenerateNative -SchemaTwo
 
+  native-archive-corpus:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Compare native schema 2 archives byte for byte
+        shell: pwsh
+        run: ./tests/check-native-archive-corpus.ps1
+
   browser-golden:
     runs-on: ubuntu-latest
     steps:
