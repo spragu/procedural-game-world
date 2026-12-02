@@ -105,7 +105,8 @@ internal static partial class GameplayPlanner
                 int area = connections.Labels[index];
                 if (area == 0) continue;
                 var position = new TilePosition(index % terrain.Width, index / terrain.Width);
-                if (!foundations.CanOccupy(position.X, position.Y, profile.ArenaRadius + profile.PlayerRadius)) continue;
+                if (!WorldArchetypes.AllowsEndgame(terrain, position) ||
+                    !foundations.CanOccupy(position.X, position.Y, profile.ArenaRadius + profile.PlayerRadius)) continue;
                 (destinations[area] ??= []).Add((position, DestinationScore(position)));
             }
             foreach (var choices in destinations)
@@ -169,7 +170,7 @@ internal static partial class GameplayPlanner
                 if (connections.Labels[index] != entryArea) continue;
                 var position = new TilePosition(index % terrain.Width, index / terrain.Width);
                 float distance = Distance(position, entry);
-                if (distance < profile.MinimumLandmarkDistance ||
+                if (distance < profile.MinimumLandmarkDistance || !WorldArchetypes.AllowsEndgame(terrain, position) ||
                     !foundations.CanOccupy(position.X, position.Y, profile.ArenaRadius + profile.PlayerRadius)) continue;
                 suitable.Add((position, DestinationScore(position)));
             }
