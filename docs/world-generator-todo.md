@@ -762,9 +762,11 @@ without it.
 The world that decisions 1, 2, 10, 12 and 13 describe. Phase 5 changes generated terrain, so a world exported
 here gets those features only as a new pinned archive or a new registry epoch.
 
-- [ ] **P4-1 Raise the region limit.** The profile allows at most 64 regions. The decided density needs
+- [x] **P4-1 Raise the region limit.** The profile allows at most 64 regions. The decided density needs
   about 100.
   - Done when: a world with 100 regions generates and validates.
+  - Checked: seed 1337 at 4096 x 4096 units generated exactly 100 regions and 220 sites in its
+    count-based profile. Schema 2 export and integrity verification also passed (11.41 seconds total).
   - Review [3.7], [10.1]. Decision 10.
 - [ ] **P4-2 Content budgets as densities.** `RegionCount`, `SitesPerRegion`, the three landmarks and the
   four to eight landings are counts, so content does not grow with the world: 26 to 28 sites and 12 regions

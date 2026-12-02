@@ -2,6 +2,8 @@ namespace ProceduralWorld.Core.World.Gameplay;
 
 public sealed record GameplayProfile
 {
+    public const int MaximumRegionCount = 256;
+
     public float WorldExtent { get; init; } = 1024f;
     public float PlayerRadius { get; init; } = GameplayScale.Default.PlayerRadius;
     public float MovementSpeed { get; init; } = GameplayScale.Default.MovementSpeed;
@@ -50,7 +52,7 @@ public sealed record GameplayProfile
             throw new ArgumentOutOfRangeException(nameof(ArenaRadius));
         if (MinimumLandmarkDistance > WorldExtent)
             throw new ArgumentOutOfRangeException(nameof(MinimumLandmarkDistance));
-        if (RegionCount is < 1 or > 64)
+        if (RegionCount is < 1 or > MaximumRegionCount)
             throw new ArgumentOutOfRangeException(nameof(RegionCount));
         if (SitesPerRegion is < 0 or > 6)
             throw new ArgumentOutOfRangeException(nameof(SitesPerRegion));
