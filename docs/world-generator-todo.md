@@ -1249,10 +1249,15 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     budget. A projectile from the three-aim Rotating Arcs attack retired against a
     `court-wall` footprint. Ambient spawning skips the encounter footprint. Game change
     `faf3128f`.
-- [ ] **B-19 Game: discover sites and arena cues in Unity.** Send bounded map-scoped activity discovery
+- [x] **B-19 Game: discover sites and arena cues in Unity.** Send bounded map-scoped activity discovery
   alongside props and load the matching wall presentation. After B-18.
   - Done when: Unity displays a discovered site and its active arena. Transferring maps clears the old
     activity cues.
+  - Results: protocol 84 disclosed the Prism Marker and active Meridian Heart arena from the
+    signed-in server. A peer without the capability received terrain, and delayed cues from
+    the old admission were discarded. The native Unity editor rendered both labels and the
+    court-wall artwork and cleared cues on map change. Captures and logs are in
+    `artifacts/backlog/activity-presentation`. Game change `36a9502c`.
 - [ ] **B-20 Validate direct archive reads in Unity's Mono runtime.** The native editor disagreed with
   the schema 2 content hash of the P6-3 fixture. The .NET server accepted it and streamed tiles and
   props for both Unity captures. Extend B-16 to compare the canonical hash input across runtimes.
