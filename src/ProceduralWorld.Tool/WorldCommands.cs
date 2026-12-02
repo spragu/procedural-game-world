@@ -123,7 +123,7 @@ internal static class WorldCommands
                     throw new ArgumentException($"Duplicate option {arg}.");
                 continue;
             }
-            bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape";
+            bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--phase";
             known |= export && arg is "--schema" or "--chunk" or "--height-scale" or "--epoch-draft" or "--index";
             if (!known || index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException($"Unknown option or missing value: {arg}.");
@@ -191,6 +191,11 @@ internal static class WorldCommands
             RiverCount = flags.Contains("--no-hydro") ? 0 : 42,
             Gameplay = flags.Contains("--no-gameplay") ? null : new GameplayProfile(),
         };
+        if (values.ContainsKey("--phase"))
+        {
+            recipe ??= WorldRecipe.Create(FormattableString.Invariant($"seed-{seed}"), options);
+            recipe = recipe with { Phase = ReadInt("--phase", 0) };
+        }
 
         Console.WriteLine($"Generating world (seed {options.Seed}, {options.Shape}, {options.Width}x{options.Height} tiles)...");
         var stopwatch = Stopwatch.StartNew();

@@ -1111,11 +1111,15 @@ phases need them.
     overlay had an 84-pixel camera depth and a 1.4-pixel player diameter. An imported recipe kept its
     seed and climate offset through download and reopening its share URL. A pinned seed 1337
     overview remained next to the interactive seed 991 world. Canvas tests passed 15/15.
-- [ ] **P7-8 World phases.** One recipe plus a phase number gives variants of the same world: seasons, or the
+- [x] **P7-8 World phases.** One recipe plus a phase number gives variants of the same world: seasons, or the
   blight spreading outward one phase at a time. Each phase is its own pinned archive, which matches the
   registry's one frozen map per epoch.
   - Done when: two phases of one recipe share their landmass and differ only where the phase says.
   - After P2-1 and P4-5. Review [8].
+  - Results: phases 3 and 4 of Windward produced distinct verified schema 2 archives. The game
+    registry reader matched all 4,194,304 wet/dry, elevation, danger and walking samples, tile flags
+    and original landings. The diff found exactly 242,684 new blight tiles and zero gameplay plane,
+    object or record changes. The focused test constrained edits to the new radius band.
 
 ## Backlog
 

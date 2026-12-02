@@ -11,6 +11,7 @@ namespace ProceduralWorld.Core.World;
 public sealed record WorldRecipe
 {
     public const int CurrentVersion = 1;
+    public const int MaximumPhase = 8;
     public const string CenteredExpedition = "centered-expedition";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -34,6 +35,8 @@ public sealed record WorldRecipe
     public string? OverrideLayer { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? OverrideSha256 { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Phase { get; init; }
     private WorldOverrideLayer? AuthoredOverrides { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WorldRecipeSource? OriginalSource { get; init; }
@@ -87,6 +90,7 @@ public sealed record WorldRecipe
         options == Options ? this : Create(Id, options) with
         {
             OverrideLayer = OverrideLayer, OverrideSha256 = OverrideSha256, AuthoredOverrides = AuthoredOverrides,
+            Phase = Phase,
         };
 
     public void Write(string path)
@@ -120,7 +124,8 @@ public sealed record WorldRecipe
         if (OverrideLayer is not null && AuthoredOverrides is null)
             throw new InvalidDataException($"Recipe '{Id}' must be loaded beside its authored overrides.");
         var result = WorldGenerator.GenerateDetailed(effective, progress: progress, cancellationToken: cancellationToken);
-        return OverrideLayer is null ? result : WorldOverridePass.Apply(result, AuthoredOverrides!, cancellationToken);
+        if (OverrideLayer is not null) result = WorldOverridePass.Apply(result, AuthoredOverrides!, cancellationToken);
+        return Phase == 0 ? result : WorldPhasePass.Apply(result, Phase, cancellationToken);
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
@@ -148,6 +153,8 @@ public sealed record WorldRecipe
                 path.Split('/', '\\').Any(segment => string.IsNullOrWhiteSpace(segment) || segment is "." or "..") ||
                 Options.Gameplay is null))
             throw new InvalidDataException("Authored overrides require gameplay, a path relative to the recipe and an exact SHA-256.");
+        if (Phase is < 0 or > MaximumPhase)
+            throw new InvalidDataException($"World phase must be between 0 and {MaximumPhase}.");
         Options.Validate();
     }
 

@@ -278,6 +278,18 @@ The generation pass checks that routes, landings, approaches, and encounter spaw
 remain usable. It rejects edits that cut off previously reachable land. No-build
 cells are stored in the reservation plane and shaded blue in the Reservations view.
 
+### World phases
+
+Pass `--phase 0` for the original world or choose a blight phase from 1 to 8.
+A recipe can store the same setting in its `phase` field. Each step expands from the
+endgame landmark by one sixteenth of the shorter world side. Unreserved, compatible
+land in the new band takes the Blightlands biome and its movement speed in the game.
+The coastline, collision, roads, spawns and encounters keep their original layout.
+
+```powershell
+dotnet run --project src/ProceduralWorld.Tool -c Release -- export windward-3.pworld --recipe recipes/windward-reach.json --phase 3 --schema 2
+```
+
 ## Watersheds
 
 Drainage now follows a deterministic Priority-Flood surface, with catchment area
