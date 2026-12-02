@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using ProceduralWorld.Bench;
 using ProceduralWorld.Core.Archive;
 using ProceduralWorld.Core.Rendering;
 using ProceduralWorld.Core.World;
@@ -8,7 +9,8 @@ using ProceduralWorld.Core.World.Hydrology;
 
 bool isExport = args.Contains("--export");
 bool isArchiveQuality = args is ["--quality-archive", _];
-if (!isExport && !isArchiveQuality && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
+bool isCurator = args is ["--curate", ..];
+if (!isExport && !isArchiveQuality && !isCurator && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
 {
     Console.Error.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest] [--export <path>] [--help]");
     return 1;
@@ -22,6 +24,7 @@ if (args.Contains("--help"))
     Console.WriteLine("--gameplay: include terrain construction, routes, regions, and gameplay rendering.");
     Console.WriteLine("--quality: measure accepted/rejected gameplay layouts for 100 seeds per shape at 512x320; --quick uses 10 seeds.");
     Console.WriteLine("--quality-archive <path>: measure the crossing spacing of a saved world.");
+    Console.WriteLine("--curate <recipe.json> <output directory> [comma-separated seeds]: rank two or more worlds and write a contact sheet.");
     Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
     Console.WriteLine("--export [path]: export a generated world to a .pworld archive file (default: world.pworld).");
     Console.WriteLine("--schema 1|2: select the archive schema when exporting (default: 1).");
@@ -48,6 +51,18 @@ Console.CancelKeyPress += (_, eventArgs) =>
     eventArgs.Cancel = true;
     cancellation.Cancel();
 };
+
+if (isCurator)
+{
+    try { return WorldCurator.Run(args, cancellation.Token); }
+    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return 130; }
+    catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException or IOException or
+        InvalidDataException or System.Text.Json.JsonException)
+    {
+        Console.Error.WriteLine(exception.Message);
+        return 1;
+    }
+}
 
 if (isExport)
 {
