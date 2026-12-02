@@ -926,7 +926,8 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
     destinations received approaches, every road step cleared the required radius, and the archive
     retained both destination nodes. The quick sweep accepted all 30 legacy worlds.
 - [ ] **P5-5 Layout archetypes.** One at a time, each selectable in a recipe:
-  - [ ] Twin peaks
+  - [x] Twin peaks (`560d8ad`). The 100-seed recipe sweep passed all worlds. Seed 5 reached elevation
+    0.950 and 0.944 near the two sources, with a local median of 0.719 between them. Schema 2 verified.
   - [ ] Spine range with passes (needs P5-2)
   - [ ] Caldera with an island endgame
   - [ ] Island chain with one tier per island
