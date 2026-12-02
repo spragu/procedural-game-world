@@ -830,11 +830,14 @@ here gets those features only as a new pinned archive or a new registry epoch.
   | 4096 | 2413 | 2135 units | 271 s | 214 | 11.3 | 8 units |
 
   - After P1-13 and P4-3. Review [10.1], [11.2].
-- [ ] **P4-8 Epoch draft export.** Export with each world the landings and the boss sites that meet the
+- [x] **P4-8 Epoch draft export.** (`dfe060c`, game `e009d15b`) Export with each world the landings and the boss sites that meet the
   registry's placement rule: 1 to 32 landings on safe ground, and 1 to 16 required bosses on ground of high
   danger or above with clear tiles around them. An operator then starts from the generator's records.
   - Done when: the draft for a generated world passes the registry's landing and boss placement checks in the
     game.
+  - Checked: `--epoch-draft <file>` wrote a draft bound to the exact 4096-unit Elderglen candidate
+    archive. The game verified all six landings, three reachable bosses with clear dodge areas, and both
+    reviewed spawn profiles. The six backend registry tests also passed with the upgraded archive reader.
   - After P4-4. Review [10.1], [10.2]. Decision 13.
 - [ ] **P4-9 Choose and export the worlds.** Compare the candidates, Elderglen's continent among them. Export
   the chosen outworld, and a companion if R-6 calls for a generated one, at 4096 units and 2 units per tile,
