@@ -19,17 +19,22 @@ internal static class EncounterPlanner
         float actorRadius = traversal.Profile.PlayerRadius;
         var encounters = new List<WorldEncounter>();
         foreach (var landmark in landmarks)
+        {
+            var template = landmark.Template;
             Add(landmark.Id ?? $"landmark:{(int)landmark.Stage}", landmark.Name, landmark.Center, landmark.Radius,
-                landmark.Entrances, null, landmark.Stage, null);
+                template is null ? landmark.Entrances : landmark.Entrances.Concat(template.Entrances).Distinct().ToArray(),
+                null, landmark.Stage, template?.SpawnSockets,
+                template is null ? null : AuthoredTilePattern.GetArena(template.TemplateId).EncounterPattern);
+        }
         foreach (var site in sites)
             if (site.Kind == WorldSiteKind.PublicEvent)
                 Add($"site:{site.Id}", site.Name, site.Center, site.Radius,
                     site.Template?.Entrances ?? Array.AsReadOnly(new[] { site.Arrival, site.Retreat }), site.Id, null,
-                    site.Template?.SpawnSockets);
+                    site.Template?.SpawnSockets, null);
         return encounters.ToArray();
 
         void Add(string id, string name, TilePosition center, float radius, IReadOnlyList<TilePosition> entrances, int? siteId,
-            ProgressionStage? stage, IReadOnlyList<TilePosition>? sockets)
+            ProgressionStage? stage, IReadOnlyList<TilePosition>? sockets, EncounterPattern? authoredPattern)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ushort regionId = regions.RegionAt(center.X, center.Y);
@@ -54,9 +59,11 @@ internal static class EncounterPlanner
                 spawns.Add(position);
                 if (spawns.Count == targetPoints) break;
             }
+            if (authoredPattern is not null && spawns.Count < 2)
+                throw new GameplayGenerationException($"Arena encounter '{id}' needs two clear authored sockets.");
             if (spawns.Count == 0) return;
             var family = EncounterCatalog.FamilyFor(region.Theme);
-            encounters.Add(new WorldEncounter(id, name, regionId, family, EncounterCatalog.PatternFor(family), center,
+            encounters.Add(new WorldEncounter(id, name, regionId, family, authoredPattern ?? EncounterCatalog.PatternFor(family), center,
                 radius, Math.Max(actorRadius, radius - actorRadius), actorRadius, tier, budget, spawns.AsReadOnly(), entrances)
             {
                 SiteId = siteId,

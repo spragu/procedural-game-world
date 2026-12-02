@@ -1,3 +1,5 @@
+using ProceduralWorld.Core.World.Gameplay.Obstacles;
+
 namespace ProceduralWorld.Core.World.Gameplay;
 
 internal static partial class GameplayPlanner
@@ -57,9 +59,53 @@ internal static partial class GameplayPlanner
         if (profile.CoastalLandingCount > 0)
             roadNetwork = RoadNetworkConstruction.Build(terrain, tiles, profile, entry, landmarks[^1],
                 profile.CoastalLandingCount, searchWorkspace, cancellationToken, reservations);
+        if (profile.ArenaCoverTemplate is { } templateId)
+            layout = layout with { Landmarks = PlaceArenaTemplate(templateId) };
         RefreshSlopes();
 
         return new(layout, reservations, roadNetwork);
+
+        WorldLandmark[] PlaceArenaTemplate(string id)
+        {
+            var pattern = AuthoredTilePattern.GetArena(id);
+            var landmark = landmarks[^1];
+            var traversal = TraversalPlanner.Build(terrain, profile, cancellationToken);
+            var keepOut = ObstacleProtection.Build(traversal, reservations, [primary, alternate], roadNetwork,
+                landmarks[..^1], [], [], [], cancellationToken);
+            var footprint = new List<int>();
+            int socketReach = (int)MathF.Floor(profile.PlayerRadius / scale.TileSize + .5f);
+            int startingVariant = (int)(context.Seed & 7);
+            int obstructedEntrances = 0;
+            int obstructedSockets = 0;
+            int obstructedWalls = 0;
+            for (int offset = 0; offset < 8; offset++)
+            {
+                var placement = pattern.Place(landmark.Center, landmark.Radius, scale.TileSize, (uint)((startingVariant + offset) & 7));
+                if (!placement.Entrances.All(position => traversal.CanOccupy(position.X, position.Y, profile.ArenaExitWidth / 2f)))
+                { obstructedEntrances++; continue; }
+                if (!placement.SpawnSockets.All(position => traversal.CanOccupy(position.X, position.Y) &&
+                        (reservations[terrain.Index(position.X, position.Y)] & GameplayReservation.NoSpawn) == 0))
+                { obstructedSockets++; continue; }
+                if (!pattern.Cover(landmark.Center, landmark.Radius, scale, placement).All(cover => Fits(cover, placement.SpawnSockets)))
+                { obstructedWalls++; continue; }
+                PaintDisk(landmark.Center, landmark.Radius, (index, position) =>
+                {
+                    var surface = pattern.SurfaceAt((position.X - landmark.Center.X) * scale.TileSize,
+                        (position.Y - landmark.Center.Y) * scale.TileSize, landmark.Radius, placement);
+                    if (surface is { } biome) tiles[index] = CrossingPlanner.Surface(tiles[index], biome);
+                });
+                foreach (var entrance in placement.Entrances)
+                    PaintDisk(entrance, profile.ArenaExitWidth / 2f, (index, _) => reservations[index] |= GameplayReservation.NoSpawn);
+                return [.. landmarks[..^1], landmark with { Template = placement }];
+            }
+            throw new GameplayGenerationException($"Arena template '{id}' does not fit: {obstructedEntrances} orientations with obstructed entrances, " +
+                $"{obstructedSockets} obstructed sockets, {obstructedWalls} obstructed walls.");
+
+            bool Fits(ObstacleCandidate cover, IReadOnlyList<TilePosition> sockets) => ObstacleFootprintRaster.Rasterize(cover, terrain, scale, footprint) &&
+                footprint.All(index => (keepOut[index] & (GameplayReservation.ObstacleKeepOut | GameplayReservation.NoSpawn)) == 0 &&
+                    sockets.All(socket => Math.Max(Math.Abs(socket.X - index % terrain.Width),
+                        Math.Abs(socket.Y - index / terrain.Width)) > socketReach));
+        }
 
         void BuildRoad(WorldRoute route, GameplayReservation reservation)
         {
@@ -168,15 +214,18 @@ internal static partial class GameplayPlanner
         }
 
         float arenaClearance = traversal.ClearanceAt(arena.X, arena.Y);
-        if (arenaClearance < profile.ArenaRadius + profile.PlayerRadius || regions.RegionAt(arena.X, arena.Y) == 0)
+        float requiredArenaClearance = landmarks[^1].Template is not null && !collision.IsEmpty
+            ? routeRadius : profile.ArenaRadius + profile.PlayerRadius;
+        if (arenaClearance < requiredArenaClearance || regions.RegionAt(arena.X, arena.Y) == 0)
             throw new GameplayGenerationException("Constructed arena failed final reachability or clearance validation.");
-        foreach (var entrance in entrances)
+        foreach (var entrance in entrances.Concat(landmarks[^1].Template?.Entrances ?? []))
             if (!traversal.CanOccupy(entrance.X, entrance.Y, profile.ArenaExitWidth / 2f))
                 throw new GameplayGenerationException("Constructed arena failed exit-width validation.");
         foreach (var landmark in landmarks)
         {
+            float clearRadius = landmark.Template is not null && !collision.IsEmpty ? routeRadius : landmark.Radius + profile.PlayerRadius;
             if (regions.RegionAt(landmark.Center.X, landmark.Center.Y) == 0 ||
-                !traversal.CanOccupy(landmark.Center.X, landmark.Center.Y, landmark.Radius + profile.PlayerRadius))
+                !traversal.CanOccupy(landmark.Center.X, landmark.Center.Y, clearRadius))
                 throw new GameplayGenerationException("A progression landmark failed final clearance or reachability validation.");
             foreach (var entrance in landmark.Entrances)
                 if (!traversal.CanOccupy(entrance.X, entrance.Y, profile.ArenaExitWidth / 2f))

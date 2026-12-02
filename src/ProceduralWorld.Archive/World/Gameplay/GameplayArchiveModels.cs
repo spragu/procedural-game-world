@@ -39,6 +39,8 @@ public sealed record WorldLandmark(string Name, TilePosition Center, float Radiu
     public LandmarkPattern Pattern { get; init; } = LandmarkPattern.ConcentricCourt;
     public float RouteDistance { get; init; }
     public float TargetDanger { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorldTemplatePlacement? Template { get; init; }
 }
 
 public sealed record GameplayQualityReport(

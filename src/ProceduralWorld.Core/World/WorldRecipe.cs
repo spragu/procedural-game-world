@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -18,11 +19,10 @@ public sealed record WorldRecipe
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
-    private static readonly Lazy<IReadOnlyDictionary<string, string>>[,] EmbeddedCatalogues =
-    {
-        { new(() => ReadCatalogueVersions(false, false)), new(() => ReadCatalogueVersions(false, true)) },
-        { new(() => ReadCatalogueVersions(true, false)), new(() => ReadCatalogueVersions(true, true)) },
-    };
+    [Flags]
+    private enum CatalogueFeatures { None = 0, RegionThemes = 1, Sites = 2, Arenas = 4 }
+
+    private static readonly ConcurrentDictionary<CatalogueFeatures, IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new();
 
     public required int Version { get; init; }
     public required string Id { get; init; }
@@ -81,6 +81,7 @@ public sealed record WorldRecipe
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : options.Gameplay.ArenaCoverTemplate is not null ? 19
         : options.Gameplay.UseAuthoredTemplates ? 18
         : options.Gameplay.FollowTerrainRegions ? 17
         : options.Gameplay.UseCatalogueThemes ? 16
@@ -104,10 +105,16 @@ public sealed record WorldRecipe
 
     private static bool IsHash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
-    private static IReadOnlyDictionary<string, string> CataloguesFor(WorldGenerationOptions options) =>
-        EmbeddedCatalogues[options.Gameplay?.UseCatalogueThemes == true ? 1 : 0, options.Gameplay?.UseAuthoredTemplates == true ? 1 : 0].Value;
+    private static IReadOnlyDictionary<string, string> CataloguesFor(WorldGenerationOptions options)
+    {
+        CatalogueFeatures features = CatalogueFeatures.None;
+        if (options.Gameplay?.UseCatalogueThemes == true) features |= CatalogueFeatures.RegionThemes;
+        if (options.Gameplay?.UseAuthoredTemplates == true) features |= CatalogueFeatures.Sites;
+        if (options.Gameplay?.ArenaCoverTemplate is not null) features |= CatalogueFeatures.Arenas;
+        return EmbeddedCatalogues.GetOrAdd(features, ReadCatalogueVersions);
+    }
 
-    private static System.Collections.ObjectModel.ReadOnlyDictionary<string, string> ReadCatalogueVersions(bool includeThemes, bool includeTemplates)
+    private static IReadOnlyDictionary<string, string> ReadCatalogueVersions(CatalogueFeatures features)
     {
         var versions = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var core = typeof(WorldGenerator).Assembly;
@@ -118,13 +125,14 @@ public sealed record WorldRecipe
         Record("obstacles", core, "ProceduralWorld.Core.Catalogue.Obstacles.");
         Record("scatter", core, "ProceduralWorld.Core.Catalogue.Scatter.");
         Record("structures", core, "ProceduralWorld.Core.Catalogue.Structures.");
-        if (includeThemes) Record("regionThemes", core, RegionThemeCatalogue.ResourceName);
-        if (includeTemplates)
+        if (features.HasFlag(CatalogueFeatures.RegionThemes)) Record("regionThemes", core, RegionThemeCatalogue.ResourceName);
+        if ((features & (CatalogueFeatures.Sites | CatalogueFeatures.Arenas)) != 0)
         {
             Record("legacyGameplayTemplates", core, GameplayTemplateCatalogue.ResourceName);
-            Record("authoredGameplayTemplates", core, AuthoredTilePattern.ResourceName);
             Record("authoredObstacles", core, "ProceduralWorld.Core.Catalogue.AuthoredObstacles.");
         }
+        if (features.HasFlag(CatalogueFeatures.Sites)) Record("authoredGameplayTemplates", core, AuthoredTilePattern.ResourceName);
+        if (features.HasFlag(CatalogueFeatures.Arenas)) Record("arenaTemplates", core, AuthoredTilePattern.ArenaResourceName);
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(versions);
 
         void Record(string key, System.Reflection.Assembly assembly, string prefix)

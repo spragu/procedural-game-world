@@ -4,13 +4,15 @@ internal static class ObstacleProtection
 {
     internal static GameplayReservation[] Build(RegionMap regions, ReadOnlySpan<GameplayReservation> reservations,
         IReadOnlyList<WorldRoute> routes, WorldRoadNetwork? network, IReadOnlyList<WorldLandmark> landmarks,
-        IReadOnlyList<WorldSite> sites, IReadOnlyList<WorldEncounter> encounters, CancellationToken cancellationToken)
-        => Build(regions.Traversal, reservations, routes, network, landmarks, sites, encounters, regions.Regions, cancellationToken);
+        IReadOnlyList<WorldSite> sites, IReadOnlyList<WorldEncounter> encounters, CancellationToken cancellationToken,
+        bool protectSocketEdges = false)
+        => Build(regions.Traversal, reservations, routes, network, landmarks, sites, encounters, regions.Regions,
+            cancellationToken, protectSocketEdges);
 
     internal static GameplayReservation[] Build(TraversalMap traversal, ReadOnlySpan<GameplayReservation> reservations,
         IReadOnlyList<WorldRoute> routes, WorldRoadNetwork? network, IReadOnlyList<WorldLandmark> landmarks,
         IReadOnlyList<WorldSite> sites, IReadOnlyList<WorldEncounter> encounters, IReadOnlyList<WorldRegion> regions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool protectSocketEdges = false)
     {
         var terrain = traversal.Terrain;
         var profile = traversal.Profile;
@@ -38,7 +40,7 @@ internal static class ObstacleProtection
         }
         foreach (var encounter in encounters)
             foreach (var spawn in encounter.SpawnPoints)
-                Protect(spawn, encounter.ActorRadius);
+                Protect(spawn, encounter.ActorRadius, protectSocketEdges);
         foreach (var region in regions)
             Protect(region.Anchor, profile.PlayerRadius);
         return protectedTiles;
@@ -57,11 +59,12 @@ internal static class ObstacleProtection
             }
         }
 
-        void Protect(TilePosition center, float radius)
+        void Protect(TilePosition center, float radius, bool includeTouchingTiles = false)
         {
             cancellationToken.ThrowIfCancellationRequested();
             // Match the square clearance units used by traversal and route validation.
-            int reach = (int)MathF.Ceiling(radius / tileSize + 0.5f) - 1;
+            float extent = radius / tileSize + 0.5f;
+            int reach = includeTouchingTiles ? (int)MathF.Floor(extent) : (int)MathF.Ceiling(extent) - 1;
             for (int y = Math.Max(0, center.Y - reach); y <= Math.Min(terrain.Height - 1, center.Y + reach); y++)
                 for (int x = Math.Max(0, center.X - reach); x <= Math.Min(terrain.Width - 1, center.X + reach); x++)
                     protectedTiles[terrain.Index(x, y)] |= GameplayReservation.ObstacleKeepOut;

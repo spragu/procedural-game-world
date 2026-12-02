@@ -1,0 +1,18 @@
+[
+  {
+    "id": "offset-walls",
+    "wallArchetype": "court-wall",
+    "encounterPattern": "RotatingArcs",
+    "rows": [
+      "    E    ",
+      "  #.+..  ",
+      " .#.S... ",
+      " ....... ",
+      "E.+.S.+.E",
+      " ....... ",
+      " ....S.. ",
+      "  ..+..  ",
+      "    E    "
+    ]
+  }
+]

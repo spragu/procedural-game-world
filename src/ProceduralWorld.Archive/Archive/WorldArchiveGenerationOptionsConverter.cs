@@ -216,11 +216,12 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (gameplay.ValueKind == JsonValueKind.Null)
             return null;
 
-        var fields = ReadFields(gameplay, "gameplay", 16);
+        var fields = ReadFields(gameplay, "gameplay", 17);
         bool hasDensity = fields.TryGetValue("contentDensity", out var contentDensity);
         bool hasThemes = fields.TryGetValue("useCatalogueThemes", out var themes);
         bool hasTerrainRegions = fields.TryGetValue("followTerrainRegions", out var terrainRegions);
         bool hasTemplates = fields.TryGetValue("useAuthoredTemplates", out var templates);
+        bool hasArena = fields.TryGetValue("arenaCoverTemplate", out var arena);
         var result = new GameplayProfile
         {
             WorldExtent = Field(fields, "worldExtent").GetSingle(),
@@ -239,8 +240,10 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             UseCatalogueThemes = hasThemes && themes.GetBoolean(),
             FollowTerrainRegions = hasTerrainRegions && terrainRegions.GetBoolean(),
             UseAuthoredTemplates = hasTemplates && templates.GetBoolean(),
+            ArenaCoverTemplate = hasArena ? arena.GetString() ?? throw new InvalidDataException("Arena cover template must be a string.") : null,
         };
-        if (fields.Count != 12 + (hasDensity ? 1 : 0) + (hasThemes ? 1 : 0) + (hasTerrainRegions ? 1 : 0) + (hasTemplates ? 1 : 0))
+        if (fields.Count != 12 + (hasDensity ? 1 : 0) + (hasThemes ? 1 : 0) + (hasTerrainRegions ? 1 : 0)
+            + (hasTemplates ? 1 : 0) + (hasArena ? 1 : 0))
             throw new InvalidDataException("Archive option 'gameplay' contains an unknown field.");
         return result;
     }
@@ -294,6 +297,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (profile.UseCatalogueThemes) writer.WriteBoolean("useCatalogueThemes", true);
         if (profile.FollowTerrainRegions) writer.WriteBoolean("followTerrainRegions", true);
         if (profile.UseAuthoredTemplates) writer.WriteBoolean("useAuthoredTemplates", true);
+        if (profile.ArenaCoverTemplate is { } arena) writer.WriteString("arenaCoverTemplate", arena);
         writer.WriteEndObject();
     }
 

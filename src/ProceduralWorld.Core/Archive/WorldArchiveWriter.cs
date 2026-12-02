@@ -79,7 +79,7 @@ public static class WorldArchiveWriter
         int chunksY = (height + chunkSize - 1) / chunkSize;
 
         WorldScale scale = map.Scale;
-        bool includeAuthored = map.Options.Gameplay?.UseAuthoredTemplates == true;
+        bool includeAuthored = map.Options.Gameplay is { } profile && (profile.UseAuthoredTemplates || profile.ArenaCoverTemplate is not null);
         var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogueBuilder.BuildIndices(includeAuthored);
         var biomeIndices = catalogues.WriteBiomeIndices();
         var snapshot = result.ArchiveCatalogueSnapshot;

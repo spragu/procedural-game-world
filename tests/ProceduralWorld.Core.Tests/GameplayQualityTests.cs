@@ -44,6 +44,7 @@ public sealed class GameplayQualityTests
             int count => (object)(count + 1),
             bool flag => !flag,
             null when propertyName == nameof(GameplayProfile.ContentDensity) => new GameplayContentDensity(),
+            null when propertyName == nameof(GameplayProfile.ArenaCoverTemplate) => "offset-walls",
             _ => throw new InvalidOperationException(propertyName),
         });
         var options = new WorldGenerationOptions { Width = 16, Height = 16, Gameplay = profile };

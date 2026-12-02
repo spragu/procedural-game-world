@@ -4,13 +4,18 @@ using ProceduralWorld.Core.World.Gameplay.Obstacles;
 
 namespace ProceduralWorld.Core.World.Gameplay;
 
-internal sealed record AuthoredTilePattern(string Id, WorldSiteKind SiteKind, string WallArchetype, string[] Rows)
+internal sealed record AuthoredTilePattern(string Id, WorldSiteKind? SiteKind, string WallArchetype, string[] Rows,
+    EncounterPattern? EncounterPattern)
 {
     internal const string ResourceName = "ProceduralWorld.Core.Catalogue.SiteTilePatterns.json";
-    private static readonly Lazy<ReadOnlyCollection<AuthoredTilePattern>> Embedded = new(Load);
+    internal const string ArenaResourceName = "ProceduralWorld.Core.Catalogue.ArenaTilePatterns.json";
+    private static readonly Lazy<ReadOnlyCollection<AuthoredTilePattern>> Sites = new(() => Load(ResourceName, arena: false));
+    private static readonly Lazy<ReadOnlyCollection<AuthoredTilePattern>> Arenas = new(() => Load(ArenaResourceName, arena: true));
 
-    internal static AuthoredTilePattern? For(WorldSiteKind kind) => Embedded.Value.FirstOrDefault(pattern => pattern.SiteKind == kind);
-    internal static AuthoredTilePattern Get(string id) => Embedded.Value.Single(pattern => pattern.Id == id);
+    internal static AuthoredTilePattern? For(WorldSiteKind kind) => Sites.Value.FirstOrDefault(pattern => pattern.SiteKind == kind);
+    internal static AuthoredTilePattern Get(string id) => Sites.Value.Single(pattern => pattern.Id == id);
+    internal static AuthoredTilePattern GetArena(string id) => Arenas.Value.FirstOrDefault(pattern => pattern.Id == id)
+        ?? throw new InvalidDataException($"Unknown arena cover template '{id}'.");
 
     internal WorldTemplatePlacement Place(TilePosition center, float radius, float tileSize, uint variant)
     {
@@ -79,23 +84,24 @@ internal sealed record AuthoredTilePattern(string Id, WorldSiteKind SiteKind, st
         _ => (x, y),
     };
 
-    private static ReadOnlyCollection<AuthoredTilePattern> Load()
+    private static ReadOnlyCollection<AuthoredTilePattern> Load(string resourceName, bool arena)
     {
-        using var stream = typeof(AuthoredTilePattern).Assembly.GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidDataException("The authored site tile patterns are missing.");
+        using var stream = typeof(AuthoredTilePattern).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidDataException($"The tile patterns in '{resourceName}' are missing.");
         var patterns = JsonSerializer.Deserialize<AuthoredTilePattern[]>(stream, GameplayTemplateCatalogue.Json);
-        if (patterns is not { Length: > 0 and <= 32 }) throw new InvalidDataException("Invalid site tile pattern count.");
+        if (patterns is not { Length: > 0 and <= 32 }) throw new InvalidDataException("Invalid tile pattern count.");
         if (patterns.Select(pattern => pattern.Id).Distinct(StringComparer.Ordinal).Count() != patterns.Length ||
-            patterns.Select(pattern => pattern.SiteKind).Distinct().Count() != patterns.Length)
-            throw new InvalidDataException("Duplicate site tile pattern id or site kind.");
+            !arena && patterns.Select(pattern => pattern.SiteKind).Distinct().Count() != patterns.Length)
+            throw new InvalidDataException("Duplicate tile pattern id or site kind.");
         foreach (var pattern in patterns)
         {
-            if (string.IsNullOrWhiteSpace(pattern.Id) || pattern.Rows is not { Length: >= 3 and <= 31 } ||
+            if (string.IsNullOrWhiteSpace(pattern.Id) || (arena ? pattern.SiteKind is not null || pattern.EncounterPattern is null : pattern.SiteKind is null) ||
+                pattern.Rows is not { Length: >= 3 and <= 31 } ||
                 (pattern.Rows.Length & 1) == 0 || pattern.Rows.Any(row => row.Length != pattern.Rows.Length ||
                 row.Any(symbol => symbol is not (' ' or '.' or '+' or 'E' or 'S' or '#'))) ||
                 pattern.Rows.Sum(row => row.Count(symbol => symbol == 'E')) < 2 || !pattern.Rows.Any(row => row.Contains('S')) ||
                 !ObstacleCatalogue.Authored.ContainsKey(pattern.WallArchetype))
-                throw new InvalidDataException($"Invalid site tile pattern '{pattern.Id}'.");
+                throw new InvalidDataException($"Invalid tile pattern '{pattern.Id}'.");
         }
         return Array.AsReadOnly(patterns);
     }

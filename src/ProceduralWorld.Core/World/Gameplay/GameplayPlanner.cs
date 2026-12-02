@@ -107,12 +107,16 @@ internal static partial class GameplayPlanner
         foreach (var site in planned.Sites)
             if (site.Template is { } template)
                 candidates.AddRange(AuthoredTilePattern.Get(template.TemplateId).Cover(site.Center, site.Radius, scale, template));
+        foreach (var landmark in validated.Layout.Landmarks)
+            if (landmark.Template is { } template)
+                candidates.AddRange(AuthoredTilePattern.GetArena(template.TemplateId).Cover(landmark.Center, landmark.Radius, scale, template));
         if (candidates.Count == 0) return new(planned, new([], []));
         var protectedTiles = ObstacleProtection.Build(validated.Regions, validated.Reservations, validated.Routes,
             validated.RoadNetwork, validated.Layout.Landmarks, planned.Sites, planned.Encounters, context.CancellationToken);
         ReadOnlyMemory<GameplayReservation> authoredKeepOut = candidates.Any(candidate => candidate.Authored)
             ? ObstacleProtection.Build(validated.Regions, validated.Reservations, validated.Routes, validated.RoadNetwork,
-                validated.Layout.Landmarks, [], planned.Encounters, context.CancellationToken) : default;
+                validated.Layout.Landmarks.Where(landmark => landmark.Template is null).ToArray(), [], planned.Encounters,
+                context.CancellationToken, protectSocketEdges: true) : default;
         var obstacles = ObstaclePlacement.Place(validated.Regions, protectedTiles, candidates, ObstacleSightAnchors(validated),
             context.CancellationToken, authoredKeepOut);
         return new(planned, obstacles);
@@ -123,6 +127,15 @@ internal static partial class GameplayPlanner
         var planned = output.Activities;
         var before = planned.Layout;
         var placement = output.Placement;
+        var endgame = before.Layout.Landmarks[^1];
+        if (endgame.Template is { } arenaTemplate)
+        {
+            var pattern = AuthoredTilePattern.GetArena(arenaTemplate.TemplateId);
+            foreach (var required in pattern.Cover(endgame.Center, endgame.Radius, before.Regions.Traversal.Scale, arenaTemplate))
+                if (!placement.Obstacles.Any(obstacle => obstacle.ArchetypeId == required.Archetype.Id &&
+                    obstacle.WorldX == required.WorldX && obstacle.WorldY == required.WorldY && obstacle.RotationDegrees == required.RotationDegrees))
+                    throw new GameplayGenerationException($"Arena template '{arenaTemplate.TemplateId}' failed cover placement validation.");
+        }
         var validated = placement.Obstacles.Length == 0 ? before : ValidateTerrain(
             new(before.Layout, before.Reservations, before.RoadNetwork), context, placement.Collision, before.Regions);
         var layout = validated.Layout;

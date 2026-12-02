@@ -228,7 +228,7 @@ static int QualitySweep(int seedCount, bool cliffPasses, CancellationToken cance
     var profile = recipe is null ? new GameplayProfile() : recipe.Options.Gameplay ??
         throw new InvalidDataException("The quality sweep requires a recipe with gameplay enabled.");
     float requiredRouteClearance = Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth) / 2f;
-    float requiredArenaClearance = profile.ArenaRadius + profile.PlayerRadius;
+    float requiredArenaClearance = profile.ArenaCoverTemplate is null ? profile.ArenaRadius + profile.PlayerRadius : requiredRouteClearance;
     bool passed = true;
     var terraces = cliffPasses ? new CliffTerraces { OpenPasses = true } : null;
     var sweepOptions = recipe?.Options;

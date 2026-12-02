@@ -26,6 +26,8 @@ public sealed record GameplayProfile
     public bool FollowTerrainRegions { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseAuthoredTemplates { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ArenaCoverTemplate { get; init; }
 
     public WorldScale GetScale(WorldMap map)
     {
@@ -69,6 +71,9 @@ public sealed record GameplayProfile
         if (CoastalLandingCount != 0 && CoastalLandingCount is < 3 or > 8)
             throw new ArgumentOutOfRangeException(nameof(CoastalLandingCount));
         ContentDensity?.Validate();
+        if (ArenaCoverTemplate is { } template && (template.Length is < 1 or > 64 ||
+            template.Any(character => character is not (>= 'a' and <= 'z') and not '-')))
+            throw new ArgumentOutOfRangeException(nameof(ArenaCoverTemplate));
     }
 
     private static void Positive(float value, string parameterName)
