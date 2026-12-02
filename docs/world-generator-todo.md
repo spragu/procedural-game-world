@@ -1239,11 +1239,16 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     with three walkable sockets and six entrances at two units per tile. Both rejected a
     rehashed fixture with an unknown region and one with a bad socket. The pinned legacy
     fixture still loads. Game change `5300c1b1`.
-- [ ] **B-18 Game: run an authored encounter.** Map archive families and patterns to pinned GameData.
+- [x] **B-18 Game: run an authored encounter.** Map archive families and patterns to pinned GameData.
   Activate each encounter on approach, use its threat budget and spawn sockets, and reserve its
   footprint from ambient spawn cells. After B-17.
   - Done when: two signed-in clients approaching one court activate one encounter, enemies emerge at
     the exported sockets, and the Rotating Arcs attack interacts with exported wall collision.
+  - Results: two signed-in clients walked to the same court over TCP and triggered one
+    activation. Three pinned Storm Warden enemies used the exact sockets within the 18-point
+    budget. A projectile from the three-aim Rotating Arcs attack retired against a
+    `court-wall` footprint. Ambient spawning skips the encounter footprint. Game change
+    `faf3128f`.
 - [ ] **B-19 Game: discover sites and arena cues in Unity.** Send bounded map-scoped activity discovery
   alongside props and load the matching wall presentation. After B-18.
   - Done when: Unity displays a discovered site and its active arena. Transferring maps clears the old
