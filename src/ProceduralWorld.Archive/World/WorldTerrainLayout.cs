@@ -6,4 +6,5 @@ public enum WorldTerrainLayout : byte
     SpineRange = 2,
     Caldera = 3,
     IslandChain = 4,
+    Frontier = 5,
 }

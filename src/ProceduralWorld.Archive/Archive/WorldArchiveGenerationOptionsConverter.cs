@@ -53,6 +53,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
                 "SpineRange" => WorldTerrainLayout.SpineRange,
                 "Caldera" => WorldTerrainLayout.Caldera,
                 "IslandChain" => WorldTerrainLayout.IslandChain,
+                "Frontier" => WorldTerrainLayout.Frontier,
                 _ => throw new InvalidDataException("Archive options contain an unknown terrain layout."),
             } : null,
             OceanRim = Field(root, "oceanRim").GetSingle(),

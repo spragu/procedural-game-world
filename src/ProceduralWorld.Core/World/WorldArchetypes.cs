@@ -19,6 +19,7 @@ internal static class WorldArchetypes
         WorldTerrainLayout.SpineRange => "spine-range",
         WorldTerrainLayout.Caldera => "caldera",
         WorldTerrainLayout.IslandChain => "island-chain",
+        WorldTerrainLayout.Frontier => "frontier",
         _ => throw new ArgumentOutOfRangeException(nameof(layout)),
     };
 
@@ -46,6 +47,10 @@ internal static class WorldArchetypes
                 new() { Points = [new(.73f, .50f)], Falloff = .24f },
             ],
         },
+        WorldTerrainLayout.Frontier when options.DangerSources is null => options with
+        {
+            DangerSources = [new() { Points = [new(.89f, .12f), new(.89f, .88f)], Falloff = .72f }],
+        },
         _ => options,
     };
 
@@ -55,6 +60,7 @@ internal static class WorldArchetypes
             - .065f * Hill(new(.5f, .5f), .12f, u, v),
         WorldTerrainLayout.SpineRange => .24f * HillFromDistance(Spine.DistanceSquared(u, v, 1f, 1f), .12f)
             - .18f * MathF.Max(Hill(new(.476f, .414f), .044f, u, v), Hill(new(.541f, .604f), .047f, u, v)),
+        WorldTerrainLayout.Frontier => .13f * Transition(.52f, .84f, u),
         _ => 0f,
     };
 
@@ -87,6 +93,8 @@ internal static class WorldArchetypes
     {
         if (terrain.Options.TerrainLayout == WorldTerrainLayout.IslandChain)
             return IslandTier((position.X + .5f) / terrain.Width) == 2;
+        if (terrain.Options.TerrainLayout == WorldTerrainLayout.Frontier)
+            return (position.X + .5f) / terrain.Width > .60f;
         if (terrain.Options.TerrainLayout != WorldTerrainLayout.Caldera) return true;
         float maximum = Math.Max(terrain.Width, terrain.Height) * .045f;
         float x = position.X + .5f - terrain.Width * .5f;
@@ -111,6 +119,8 @@ internal static class WorldArchetypes
         1 => MathF.Min(.60f, .41f + danger * .20f),
         _ => MathF.Min(.99f, .83f + danger * .20f),
     };
+
+    internal static float FrontierDanger(float u, float danger) => .87f * Transition(.20f, .80f, u) + .13f * danger;
 
     internal static bool IslandCauseway(float u, float v) => ChannelDistance(u) < .041f &&
         (MathF.Abs(v - .29f) < .033f || MathF.Abs(v - .50f) < .033f || MathF.Abs(v - .71f) < .033f);

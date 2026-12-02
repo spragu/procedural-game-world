@@ -40,6 +40,7 @@ public static class WorldGenerator
 
     internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
+        { TerrainLayout: WorldTerrainLayout.Frontier } => 15,
         { TerrainLayout: WorldTerrainLayout.IslandChain } => 14,
         { TerrainLayout: WorldTerrainLayout.Caldera } => 13,
         { TerrainLayout: WorldTerrainLayout.SpineRange } => 12,
@@ -780,6 +781,8 @@ public static class WorldGenerator
                     d = MathF.Min(d, 0.30f + baseProximity * 0.20f);
                 else if (o.TerrainLayout == WorldTerrainLayout.IslandChain)
                     d = WorldArchetypes.IslandDanger((x + .5f) / w, d);
+                else if (o.TerrainLayout == WorldTerrainLayout.Frontier)
+                    d = WorldArchetypes.FrontierDanger((x + .5f) / w, d);
 
                 work[i] = Math.Clamp(d * o.DifficultyStrength, 0f, 1f);
             }
