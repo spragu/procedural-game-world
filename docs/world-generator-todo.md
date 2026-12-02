@@ -744,10 +744,17 @@ without it.
     The first tick took 7.85 seconds. This measures map and geometry startup for one two-world context.
     R-8 measures the registry host with its hub and a connected client as well.
   - After R-1. Review [3.3], [10.2].
-- [ ] **R-8 Game: rehearse a publication.** Publish a generated 2048 x 2048 world through the backend's
+- [x] **R-8 Game: rehearse a publication.** (game `36812413`) Publish a generated 2048 x 2048 world through the backend's
   registry on the dev stack and load it on a server. The review called the readers and the parcel preparation
   as library code. It ran no server, no backend and no publication.
   - Done when: a server hosts the published world and a client enters it.
+  - Checked: the disposable Dapr/PostgreSQL dev stack validated, stored and activated release 1. The game
+    host downloaded the 17,038,764-byte protected package and loaded both published maps. A signed-in
+    TCP client entered each through its hub gate and received 512 parcel assignments in each. The complete
+    rehearsal took 74.30 seconds, and the combined test process working set reached 1,973.9 MiB at the final
+    checkpoint. The full-sized ambient population uses the existing bounded replenishing cell cache.
+    The two archive hashes are `d9c1ea12ceefd59eea7dc76497451be74966f1ab4ae6c5cf153983801757e39f`
+    and `262e2f1273796591b21960bdff9d6bcd5e3c7204fd6d3b08c07a1978c529e7fd`.
   - After R-1, R-4 and R-5. Review [11.2].
 
 ## Phase 4: The 4096-unit outworld
