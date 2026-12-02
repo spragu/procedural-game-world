@@ -7,13 +7,12 @@ internal static class RoadNetworkOverlay
     public static byte[] Build(GameplayWorld world, RenderRegion region, int selectedRoadId)
     {
         var overlay = new byte[region.PixelWidth * region.PixelHeight];
-        int roadRadius = Math.Max(0, (int)(world.Profile.MinimumRouteWidth / (world.Traversal.Scale.TileSize * region.Stride * 2f)));
         if (world.RoadNetwork is { } network)
         {
             foreach (var road in network.Roads.OrderBy(road => road.Kind == RoadKind.RegionalLoop ? 1 : 0))
-                PaintRoad(road.Route, (byte)((int)road.Kind + 1));
+                PaintRoad(road.Route, (byte)((int)road.Kind + 1), road.Width);
             if (network.Roads.FirstOrDefault(road => road.Id == selectedRoadId) is { } selected)
-                PaintRoad(selected.Route, 4);
+                PaintRoad(selected.Route, 4, selected.Width);
             foreach (var node in network.Nodes)
                 Paint(node.Position, 2, node.Kind switch
                 {
@@ -30,8 +29,10 @@ internal static class RoadNetworkOverlay
         }
         return overlay;
 
-        void PaintRoad(WorldRoute route, byte kind)
+        void PaintRoad(WorldRoute route, byte kind, float? width = null)
         {
+            int roadRadius = Math.Max(0, (int)((width ?? world.Profile.MinimumRouteWidth) /
+                (world.Traversal.Scale.TileSize * region.Stride * 2f)));
             foreach (var position in route.Tiles) Paint(position, roadRadius, kind);
         }
 

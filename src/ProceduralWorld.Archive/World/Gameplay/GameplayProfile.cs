@@ -32,6 +32,8 @@ public sealed record GameplayProfile
     public WorldObstacleLayers ExtraObstacles { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TerrainAwareRoads { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseRoadHierarchy { get; init; }
 
     public WorldScale GetScale(WorldMap map)
     {

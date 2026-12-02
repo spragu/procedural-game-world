@@ -10,8 +10,12 @@ internal static class RoadNetworkConstruction
         var planning = TraversalPlanner.BuildForRoadConstruction(terrain, profile, cancellationToken);
         var network = RoadNetworkPlanner.Plan(planning, natural, entry, core, landingCount, workspace, CanPlaceLanding, cancellationToken);
         float routeRadius = profile.MinimumRouteWidth / 2f + profile.PlayerRadius;
-        int radius = (int)MathF.Ceiling(routeRadius / natural.Scale.TileSize + 0.5f);
+        if (profile.UseRoadHierarchy)
+            network = network with { Roads = network.Roads.Select(road => ClassifyRoad(road, profile.MinimumRouteWidth)).ToArray() };
         foreach (var road in network.Roads)
+        {
+            float bridgeRadius = Math.Max(routeRadius, (road.Width ?? profile.MinimumRouteWidth) / 2f + profile.PlayerRadius);
+            int radius = (int)MathF.Ceiling(bridgeRadius / natural.Scale.TileSize + 0.5f);
             foreach (var position in road.Route.Tiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -23,8 +27,9 @@ internal static class RoadNetworkConstruction
                             tiles[index] = CrossingPlanner.Surface(tiles[index], BiomeId.RiverBridge);
                     }
             }
+        }
         var finalTraversal = TraversalPlanner.Build(terrain, profile, cancellationToken);
-        foreach (var road in network.Roads)
+        foreach (var road in profile.UseRoadHierarchy ? network.Roads.OrderBy(road => road.Surface) : network.Roads.AsEnumerable())
             for (int index = 1; index < road.Route.Tiles.Count; index++)
                 if (!finalTraversal.CanStep(road.Route.Tiles[index - 1], road.Route.Tiles[index], routeRadius))
                     throw new GameplayGenerationException("Constructed regional road failed clearance validation.");
@@ -48,14 +53,14 @@ internal static class RoadNetworkConstruction
                 if (pathIndex > 0)
                     distance += MathF.Sqrt(CrossingPlanner.SquaredDistance(position, road.Route.Tiles[pathIndex - 1])) * natural.Scale.TileSize;
                 float danger = ProgressionPlanner.DangerAt(distance / Math.Max(road.Route.Length, natural.Scale.TileSize), startDanger, destinationDanger);
-                Paint(position, profile.MinimumRouteWidth / 2f, index =>
+                Paint(position, (road.Width ?? profile.MinimumRouteWidth) / 2f, index =>
                 {
                     var protectedSurface = GameplayReservation.Arena | GameplayReservation.Starter |
                         GameplayReservation.PrimaryRoute | GameplayReservation.AlternateRoute;
                     if (!Biomes.Get(tiles[index].Biome).IsPassable) return;
                     reservations[index] |= GameplayReservation.NetworkRoad;
                     if ((reservations[index] & protectedSurface) != 0) return;
-                    var biome = tiles[index].Biome == BiomeId.RiverBridge ? BiomeId.RiverBridge : BiomeId.AncientRoad;
+                    var biome = RoadBiome(road.Surface, tiles[index].Biome);
                     tiles[index] = CrossingPlanner.Surface(tiles[index], biome, danger: danger);
                 });
             }
@@ -92,5 +97,20 @@ internal static class RoadNetworkConstruction
                     if (CrossingPlanner.SquaredDistance(center, new(column, row)) * natural.Scale.TileSize * natural.Scale.TileSize <= radiusInUnits * radiusInUnits)
                         paint(terrain.Index(column, row));
         }
+    }
+
+    internal static WorldRoad ClassifyRoad(WorldRoad road, float standardWidth) => road.Kind switch
+    {
+        RoadKind.CoastalApproach => road with { Surface = RoadSurface.Causeway, Width = standardWidth * 1.5f },
+        RoadKind.RegionalLoop => road with { Surface = RoadSurface.Track, Width = standardWidth },
+        _ => road with { Surface = RoadSurface.HiddenPath, Width = standardWidth * .65f },
+    };
+
+    internal static BiomeId RoadBiome(RoadSurface? surface, BiomeId current)
+    {
+        if (current == BiomeId.RiverBridge || surface == RoadSurface.HiddenPath ||
+            surface is not null && Biomes.Get(current).IsWater)
+            return current;
+        return surface == RoadSurface.Track ? BiomeId.RockyShore : BiomeId.AncientRoad;
     }
 }

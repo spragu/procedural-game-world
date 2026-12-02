@@ -1133,8 +1133,12 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Results: `terrainAwareRoads` adds physical grade and biome costs followed by bounded raster
     smoothing. Six focused tests passed. A full Windward export retained six landings and five units
     of minimum route clearance. The original Windward recipe reproduced its pinned archive bytes.
-- [ ] **B-2 Road hierarchy.** Causeway, track and hidden path, instead of one width and surface for every
+- [x] **B-2 Road hierarchy.** Causeway, track and hidden path, instead of one width and surface for every
   road. Changes output. Review [4.7].
+  - Done when: a reviewed export records all three classes and paints their distinct widths and surfaces.
+  - Results: `useRoadHierarchy` exported Windward's 18 network roads as nine-unit causeways, six-unit
+    tracks and 3.9-unit hidden paths. The decoded tracks used gravel, and hidden paths kept their
+    original biomes outside road intersections and bridges.
 - [ ] **B-3 Fords and waterfalls.** Let streams form fords, so not every crossing is a stone bridge. Add
   waterfalls where a river crosses a cliff step. After P5-1. Changes output. Review [4.7].
 - [ ] **B-4 Biome provinces and enclaves.** Give each region a climate offset so neighbours contrast, and
