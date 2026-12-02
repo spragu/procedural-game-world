@@ -75,6 +75,7 @@ public readonly struct WorldTile
         new((byte)biome, _temperature, _moisture, _riverFlow, _danger, _elevation, _shoreDistance, _slope);
 
     public float Elevation => _elevation * (1f / 65535f);
+    public ushort ElevationSample => _elevation;
 
     public float Temperature => _temperature * ByteToUnit;
 
@@ -83,6 +84,7 @@ public readonly struct WorldTile
     public float RiverFlow => _riverFlow * ByteToUnit;
 
     public float Danger => _danger * ByteToUnit;
+    public byte DangerSample => _danger;
 
     public float ShoreDistance => _shoreDistance;
 
@@ -183,9 +185,9 @@ public sealed class WorldMap
     internal WorldMap(
         WorldGenerationOptions options,
         WorldTile[] tiles,
-        int generatorVersion = WorldGenerator.AlgorithmVersion,
+        int generatorVersion = WorldFormatVersions.Generator,
         int fingerprintFormatVersion = WorldFingerprint.FormatVersion,
-        int gameplayLayoutVersion = GameplayWorld.LayoutVersion,
+        int gameplayLayoutVersion = WorldFormatVersions.GameplayLayout,
         WorldScale? scale = null)
     {
         Options = options;

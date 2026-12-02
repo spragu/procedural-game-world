@@ -140,13 +140,11 @@ public sealed record WorldGenerationOptions
 
     public void Validate()
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(Width, 16);
-        ArgumentOutOfRangeException.ThrowIfLessThan(Height, 16);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(Width, 4096);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(Height, 4096);
-        ArgumentOutOfRangeException.ThrowIfNegative(RiverCount);
+        if (Width is < 16 or > 4096) throw new ArgumentOutOfRangeException(nameof(Width));
+        if (Height is < 16 or > 4096) throw new ArgumentOutOfRangeException(nameof(Height));
+        if (RiverCount < 0) throw new ArgumentOutOfRangeException(nameof(RiverCount));
 
-        if (!Enum.IsDefined(Shape))
+        if (!Enum.IsDefined(typeof(ContinentShape), Shape))
             throw new ArgumentOutOfRangeException(nameof(Shape), Shape, "Unknown landmass shape.");
 
         RequireFinite(OceanRim, nameof(OceanRim));

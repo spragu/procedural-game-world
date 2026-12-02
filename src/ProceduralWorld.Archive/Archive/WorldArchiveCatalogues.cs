@@ -1,7 +1,5 @@
 using System.Text.Json.Serialization;
 using ProceduralWorld.Core.World;
-using ProceduralWorld.Core.World.Gameplay;
-using ProceduralWorld.Core.World.Gameplay.Obstacles;
 
 namespace ProceduralWorld.Core.Archive;
 
@@ -12,12 +10,7 @@ public sealed record WorldArchiveCatalogues(
     IReadOnlyList<WorldArchiveCatalogueEntry> ObstacleArchetypes,
     IReadOnlyList<WorldArchiveCatalogueEntry> RegionThemes)
 {
-    internal static WorldArchiveCatalogues Create() => new(
-        BiomeCatalogue.Entries.Select(entry => new WorldArchiveCatalogueEntry(entry.Id, entry.LegacyIndex)).ToArray(),
-        Indexed(ObstacleCatalogue.BuiltIn.Keys.Concat(StructureCatalogue.BuiltIn.Keys)),
-        Indexed(Enum.GetNames<RegionTheme>()));
-
-    internal BiomeId?[] ReadBiomeIndices()
+    public BiomeId?[] ReadBiomeIndices()
     {
         ValidateEntries(Biomes, "biomes", byte.MaxValue);
         ValidateEntries(ObstacleArchetypes, "obstacle archetypes", ushort.MaxValue);
@@ -32,6 +25,8 @@ public sealed record WorldArchiveCatalogues(
         return byIndex;
     }
 
+    public static BiomeId? ReadLegacyBiome(byte index) => BiomeCatalogue.FromLegacyIndex(index);
+
     internal ushort[] WriteBiomeIndices()
     {
         var decoding = ReadBiomeIndices();
@@ -43,11 +38,7 @@ public sealed record WorldArchiveCatalogues(
     }
 
     internal static bool IsStableId(string? id) => id is { Length: >= 1 and <= 64 }
-        && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
-
-    private static WorldArchiveCatalogueEntry[] Indexed(IEnumerable<string> ids) =>
-        ids.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
-            .Select((id, index) => new WorldArchiveCatalogueEntry(id, index)).ToArray();
+        && id.All(character => character is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '-' or '_' or '.');
 
     private static void ValidateEntries(IReadOnlyList<WorldArchiveCatalogueEntry>? entries, string name, int maximumIndex)
     {

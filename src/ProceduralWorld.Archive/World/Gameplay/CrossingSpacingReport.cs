@@ -11,7 +11,7 @@ public sealed record CrossingSpacingReport(
 
     public static CrossingSpacingReport Measure(WorldMap terrain, float tileSize, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(terrain);
+        if (terrain is null) throw new ArgumentNullException(nameof(terrain));
         if (!float.IsFinite(tileSize) || tileSize <= 0f) throw new ArgumentOutOfRangeException(nameof(tileSize));
 
         int width = terrain.Width;

@@ -8,7 +8,7 @@ namespace ProceduralWorld.Core.Archive;
 
 public sealed class WorldArchivePackage
 {
-    private readonly Dictionary<(int X, int Y), WorldArchiveChunk> _chunks;
+    private readonly IReadOnlyDictionary<(int X, int Y), WorldArchiveChunk> _chunks;
 
     public WorldArchiveManifest Manifest { get; }
     public WorldMap Map { get; }
@@ -24,7 +24,7 @@ public sealed class WorldArchivePackage
         WorldMap map,
         GameplayWorld? gameplay,
         WorldHydrology? hydrology,
-        Dictionary<(int X, int Y), WorldArchiveChunk> chunks)
+        IReadOnlyDictionary<(int X, int Y), WorldArchiveChunk> chunks)
     {
         Manifest = manifest ?? throw new ArgumentNullException(nameof(manifest));
         Map = map ?? throw new ArgumentNullException(nameof(map));

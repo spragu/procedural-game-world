@@ -36,7 +36,7 @@ namespace ProceduralWorld.Core.World;
 /// </summary>
 public static class WorldGenerator
 {
-    public const int AlgorithmVersion = 7;
+    public const int AlgorithmVersion = WorldFormatVersions.Generator;
 
     /// <summary>
     /// Per-pass wall-clock timings from the most recent <see cref="Generate"/> call.

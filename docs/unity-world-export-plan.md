@@ -374,6 +374,9 @@ The fixed outworld, schema 1 exporter and reader, and atlas archive workflow are
   `contentHash`. The payload digest uses the legacy ordered chunk digests and raw gameplay and
   hydrology metadata. The manifest binds the snapshot and collision checksums. The snapshot binds
   the traversal table. ZIP timestamps, creator platform and file attributes use fixed values.
+- `ProceduralWorld.Archive` targets .NET Standard 2.1. Its `WorldArchiveDataReader` verifies the file
+  and exposes decoded tiles, gameplay metadata, traversal, collision, and catalogue data to clients.
+  The generator builds its traversal and region objects from those decoded records.
 - Use `dotnet run --project src/ProceduralWorld.Tool -c Release -- repack source.pworld output.pworld metadata/traversal.json catalogue/traversal.json` to attach the table. The command writes a new archive and copies all untouched entry contents byte for byte.
 - Added native CLI command: `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export [path]`.
 - Implemented and verified comprehensive tests in `WorldArchiveTests`:

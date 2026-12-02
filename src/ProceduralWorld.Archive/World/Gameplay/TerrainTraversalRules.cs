@@ -3,16 +3,33 @@ using System.Text.Json;
 
 namespace ProceduralWorld.Core.World.Gameplay;
 
-internal sealed class TerrainTraversalRules(float[] movementMultipliers, byte[]? archiveJson)
+public sealed class TerrainTraversalRules
 {
+    private readonly float[] _movementMultipliers;
+    private readonly byte[]? _archiveJson;
+    private readonly HashSet<BiomeId>? _explicitBiomes;
+
+    private TerrainTraversalRules(float[] movementMultipliers, byte[]? archiveJson, HashSet<BiomeId>? explicitBiomes = null)
+    {
+        _movementMultipliers = movementMultipliers;
+        _archiveJson = archiveJson;
+        _explicitBiomes = explicitBiomes;
+    }
+
     internal const string ArchiveEntryName = "metadata/traversal.json";
     internal const int MaximumArchiveBytes = 16 * 1024;
     internal static TerrainTraversalRules Legacy { get; } = new(DefaultMultipliers(), null);
     internal static TerrainTraversalRules Current { get; } = LoadCurrent();
 
-    internal ReadOnlySpan<byte> ArchiveJson => archiveJson;
-    internal float Multiplier(BiomeId biome) => movementMultipliers[(byte)biome];
-    internal bool CanWalk(BiomeId biome) => Multiplier(biome) > 0f;
+    internal ReadOnlySpan<byte> ArchiveJson => _archiveJson;
+    public bool HasExplicitTable => _archiveJson is not null;
+    public float Multiplier(BiomeId biome) => _movementMultipliers[(byte)biome];
+    public bool CanWalk(BiomeId biome) => Multiplier(biome) > 0f;
+    public bool TryGetExplicitMultiplier(BiomeId biome, out float multiplier)
+    {
+        multiplier = Multiplier(biome);
+        return _explicitBiomes?.Contains(biome) == true;
+    }
     internal bool AllowsSiteOrLanding(BiomeId biome) => CanWalk(biome) && !Biomes.Get(biome).IsWater && biome != BiomeId.Glacier;
 
     internal static TerrainTraversalRules Read(byte[] json)
@@ -36,7 +53,7 @@ internal sealed class TerrainTraversalRules(float[] movementMultipliers, byte[]?
             multipliers[(byte)biome] = multiplier;
         }
 
-        return new(multipliers, json);
+        return new(multipliers, json, seen);
     }
 
     private static TerrainTraversalRules LoadCurrent()
@@ -50,7 +67,7 @@ internal sealed class TerrainTraversalRules(float[] movementMultipliers, byte[]?
     private static float[] DefaultMultipliers()
     {
         var multipliers = new float[256];
-        foreach (BiomeId biome in Enum.GetValues<BiomeId>())
+        foreach (BiomeId biome in Enum.GetValues(typeof(BiomeId)))
             multipliers[(byte)biome] = Biomes.Get(biome).IsPassable ? 1f : 0f;
         return multipliers;
     }

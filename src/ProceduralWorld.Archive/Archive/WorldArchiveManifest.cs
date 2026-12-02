@@ -15,7 +15,7 @@ public sealed class WorldArchiveManifest
 
     public int SchemaVersion { get; set; } = LegacySchemaVersion;
     public int ExporterVersion { get; set; } = CurrentExporterVersion;
-    public int GeneratorVersion { get; set; } = WorldGenerator.AlgorithmVersion;
+    public int GeneratorVersion { get; set; } = WorldFormatVersions.Generator;
     public int? GameplayLayoutVersion { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<GenerationPassVersion>? GenerationPasses { get; set; }

@@ -17,7 +17,7 @@ public sealed record GameplayProfile
 
     public WorldScale GetScale(WorldMap map)
     {
-        ArgumentNullException.ThrowIfNull(map);
+        if (map is null) throw new ArgumentNullException(nameof(map));
         return GetScale(map.Width, map.Height, map.Options.Size?.TileSize);
     }
 

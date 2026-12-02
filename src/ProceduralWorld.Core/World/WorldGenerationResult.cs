@@ -17,7 +17,6 @@ public sealed record WorldGenerationExecutionOptions
 }
 
 public readonly record struct GenerationPassTiming(string Pass, long Milliseconds);
-public readonly record struct GenerationPassVersion(string Name, int Version);
 
 public readonly record struct WorldGenerationProgress(string Pass, int CompletedPasses, int TotalPasses);
 

@@ -1,7 +1,5 @@
-using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using ProceduralWorld.Core.World.Gameplay;
-using ProceduralWorld.Core.World.Gameplay.Obstacles;
 
 namespace ProceduralWorld.Core.Archive;
 
@@ -31,15 +29,6 @@ public sealed record WorldArchiveCatalogueSnapshot(
     internal const string EntryName = "metadata/catalogues.json";
     internal const int MaximumArchiveBytes = 2 * 1024 * 1024;
 
-    internal static WorldArchiveCatalogueSnapshot Create(TerrainTraversalRules traversal)
-    {
-        var objects = ObstacleCatalogue.BuiltIn.Values.Select(archetype => FromArchetype(archetype, null))
-            .Concat(StructureCatalogue.BuiltIn.Values.Select(template => FromArchetype(template.Archetype,
-                new(template.CellSize, template.Width, template.Height, template.OccupiedCells))))
-            .OrderBy(definition => definition.Id, StringComparer.Ordinal).ToArray();
-        return new(1, TraversalDigest(traversal), objects);
-    }
-
     internal void Validate(WorldArchiveCatalogues? catalogues, TerrainTraversalRules traversal)
     {
         if (Version != 1 || catalogues is null || Obstacles is null || Obstacles.Count != catalogues.ObstacleArchetypes.Count
@@ -68,14 +57,8 @@ public sealed record WorldArchiveCatalogueSnapshot(
         }
     }
 
-    private static WorldArchiveObstacleDefinition FromArchetype(ObstacleArchetype archetype, WorldArchiveStructureFootprint? structure) =>
-        new(archetype.Id, archetype.Footprint.Shape.ToString().ToLowerInvariant(), archetype.Footprint.Width,
-            archetype.Footprint.Depth, archetype.Collision.ToString().ToLowerInvariant(), archetype.Height.ToString().ToLowerInvariant(),
-            archetype.Tags, archetype.Variants, archetype.Rotation == ObstacleRotation.QuarterTurns
-                ? "quarter-turns" : archetype.Rotation.ToString().ToLowerInvariant(), structure);
-
     private static bool Positive(float value) => float.IsFinite(value) && value > 0f;
 
-    private static string? TraversalDigest(TerrainTraversalRules traversal) =>
-        traversal.ArchiveJson.IsEmpty ? null : Convert.ToHexString(SHA256.HashData(traversal.ArchiveJson));
+    internal static string? TraversalDigest(TerrainTraversalRules traversal) =>
+        traversal.ArchiveJson.IsEmpty ? null : WorldArchiveHash.Sha256(traversal.ArchiveJson);
 }

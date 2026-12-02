@@ -24,7 +24,7 @@ internal static class WorldArchiveManifestContract
             hash.AppendData("pworld-schema-2\0"u8);
             hash.AppendData(payloadDigest);
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(manifest, SchemaTwoJson));
-            return Convert.ToHexString(hash.GetHashAndReset());
+            return WorldArchiveHash.Hex(hash.GetHashAndReset());
         }
         finally
         {

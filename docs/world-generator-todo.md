@@ -618,9 +618,12 @@ What the two projects agree on: movement rules, sight limits, the archive format
     including all 4,194,304 tiles. The schema 1 golden digests held. Native schema 2 ZIP bytes and digests
     matched on Windows and Linux, and CI now checks them. All 536 core tests passed.
   - After P3-14 to P3-17. Review [6.5].
-- [ ] **P3-19 Shared library.** A small `netstandard2.1` library that holds the reader, the data model and
+- [x] **P3-19 Shared library.** A small `netstandard2.1` library that holds the reader, the data model and
   the enums, for the generator, the game server and Unity.
   - Done when: the generator uses it and its tests pass.
+  - Checked: the generator now delegates ZIP validation and decoding to `ProceduralWorld.Archive`.
+    The full solution built, all 536 core and 15 canvas tests passed, and native golden exports preserved
+    the schema 1 digests and schema 2 ZIP bytes on Windows and Linux. The final archive checks passed 37/37.
   - After P3-18. Review [6.5].
 - [ ] **P3-20 Game: adopt the shared library and schema version 2.** Replace the game's own manifest and
   gameplay DTOs, biome table and danger bands. Map biomes by id instead of ordinal plus one. The 11-byte

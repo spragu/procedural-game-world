@@ -90,7 +90,7 @@ public static class Biomes
 
     private static BiomeInfo[] BuildTable()
     {
-        var values = Enum.GetValues<BiomeId>();
+        var values = (BiomeId[])Enum.GetValues(typeof(BiomeId));
         var table = new BiomeInfo[values.Length];
 
         foreach (var id in values)

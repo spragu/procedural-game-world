@@ -22,13 +22,13 @@ internal static class BiomeCatalogue
         foreach (var entry in entries)
         {
             if (entry.LegacyIndex is < 0 or > byte.MaxValue || LegacyBiomes[entry.LegacyIndex] is not null ||
-                !Enum.TryParse<BiomeId>(entry.Id, out var biome) || Enum.GetName(biome) != entry.Id ||
+                !Enum.TryParse<BiomeId>(entry.Id, out var biome) || Enum.GetName(typeof(BiomeId), biome) != entry.Id ||
                 !included.Add(biome) || !ById.TryAdd(entry.Id, biome))
                 throw new InvalidDataException($"Invalid embedded biome catalogue entry '{entry.Id}'.");
             LegacyBiomes[entry.LegacyIndex] = biome;
             LegacyIndices[(byte)biome] = (byte)entry.LegacyIndex;
         }
-        if (included.Count != Enum.GetValues<BiomeId>().Length)
+        if (included.Count != Enum.GetValues(typeof(BiomeId)).Length)
             throw new InvalidDataException("The embedded biome catalogue must list every biome.");
         Entries = Array.AsReadOnly(entries.OrderBy(entry => entry.LegacyIndex)
             .Select(entry => (entry.Id, entry.LegacyIndex)).ToArray());

@@ -79,11 +79,11 @@ public static class WorldArchiveWriter
         int chunksY = (height + chunkSize - 1) / chunkSize;
 
         WorldScale scale = map.Scale;
-        var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogues.Create();
+        var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogueBuilder.BuildIndices();
         var biomeIndices = catalogues.WriteBiomeIndices();
         var snapshot = result.ArchiveCatalogueSnapshot;
         if (snapshot is null && (schemaTwo || result.ArchiveCatalogues is null && !result.TraversalRules.ArchiveJson.IsEmpty))
-            snapshot = WorldArchiveCatalogueSnapshot.Create(result.TraversalRules);
+            snapshot = WorldArchiveCatalogueBuilder.BuildSnapshot(result.TraversalRules);
 
         var manifest = new WorldArchiveManifest
         {
@@ -365,21 +365,4 @@ public static class WorldArchiveWriter
         SHA256.HashData(data, hash);
         return Convert.ToHexString(hash);
     }
-}
-
-public sealed class GameplayMetadataDto
-{
-    public int PlayableAreaId { get; set; }
-    public TilePosition Entry { get; set; }
-    public WorldLandmark Landmark { get; set; } = null!;
-    public List<WorldLandmark> Landmarks { get; set; } = [];
-    public List<WorldRoute> Routes { get; set; } = [];
-    public List<WorldCrossing> Crossings { get; set; } = [];
-    public List<WorldLanding> Landings { get; set; } = [];
-    public WorldRoadNetwork? RoadNetwork { get; set; }
-    public List<WorldRegion> Regions { get; set; } = [];
-    public List<ConnectedArea> ConnectedAreas { get; set; } = [];
-    public List<WorldSite> Sites { get; set; } = [];
-    public List<WorldEncounter> Encounters { get; set; } = [];
-    public GameplayQualityReport Quality { get; set; } = null!;
 }

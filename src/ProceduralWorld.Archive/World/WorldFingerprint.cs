@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ProceduralWorld.Core.Archive;
 
 namespace ProceduralWorld.Core.World;
 
@@ -12,7 +13,7 @@ public static class WorldFingerprint
 
     public static string Compute(WorldMap map, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(map);
+        if (map is null) throw new ArgumentNullException(nameof(map));
         return ComputeForFormat(map, map.FingerprintFormatVersion, cancellationToken);
     }
 
@@ -96,6 +97,6 @@ public static class WorldFingerprint
             hash.AppendData(buffer[..(count * WorldTile.CanonicalSize)]);
         }
 
-        return Convert.ToHexString(hash.GetHashAndReset());
+        return WorldArchiveHash.Hex(hash.GetHashAndReset());
     }
 }

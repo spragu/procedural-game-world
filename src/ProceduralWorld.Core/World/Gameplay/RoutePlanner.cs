@@ -1,7 +1,5 @@
 namespace ProceduralWorld.Core.World.Gameplay;
 
-public sealed record WorldRoute(string Name, IReadOnlyList<TilePosition> Tiles, float Length, float TravelSeconds);
-
 internal sealed class RouteSearchWorkspace
 {
     public RouteSearchWorkspace(int tileCount)
