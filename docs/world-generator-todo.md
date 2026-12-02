@@ -694,12 +694,18 @@ without it.
   - Checked: ten 512 x 512 continents (seeds 0–9) and the 2048 x 2048 continent built and validated
     geometry 3. Each tile was assigned, with 136–145 connected parcels on the small maps and 1,865
     on the large map at the original 1,125-tile target. Six registry and six fixed-outworld geometry tests passed.
+    Game commit `f35a6f8d` advertises connected geometry separately from the legacy readiness field.
   - Review [10.1], [10.2]. Decision 13.
-- [ ] **R-3 Decide the parcel size.** On the decided world, a target of 977 tiles (Elderglen's parcel size in
+- [x] **R-3 Decide the parcel size.** On the decided world, a target of 977 tiles (Elderglen's parcel size in
   world units) gives about 2,090 parcels some 62 units across. The registry's default of 1125 tiles gives
   1,861. Its maximum of 4096 tiles gives 530, some 128 units across. Elderglen has 155. This is a question
   about the land economy more than about the map.
   - Done when: the target area is noted here.
+  - Use **16,384 square world units**, or 4,096 tiles at two units per tile, for the target. Keep the
+    registry minimum of 320 tiles (1,280 square units). On the generated continent, the three targets
+    produced 2,088, 1,865 and 533 connected parcels. The selected target has a 128-unit nominal side,
+    and all 533 parcels contain open land. This keeps the new world's parcel count within the existing
+    registry budget while leaving several hundred parcels available for the land economy.
   - Review [10.1], [10.3].
 - [ ] **R-4 Game: plot limits for 2-unit tiles.** Parcel preparation refuses more than 2,048 plots, and more
   than 150,000,000 plot-to-tile comparisons, which is 35 plots on a 2048 x 2048 map. An epoch's target plot
