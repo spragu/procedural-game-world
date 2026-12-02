@@ -76,6 +76,7 @@ public static class WorldArchiveReader
 
         int gameplayTileSize = GetGameplayTileSize(manifest.Layers);
         ValidateLayout(manifest, entries, gameplayTileSize, cancellationToken);
+        var biomeIndices = manifest.Catalogues?.ReadBiomeIndices();
         var dims = manifest.Dimensions;
         var traversalRules = entries.TryGetValue(TerrainTraversalRules.ArchiveEntryName, out var traversalEntry)
             ? TerrainTraversalRules.Read(ReadEntryBytes(traversalEntry)) : TerrainTraversalRules.Legacy;
@@ -100,7 +101,7 @@ public static class WorldArchiveReader
         foreach (var chunkInfo in manifest.Chunks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var chunk = ReadChunkInternal(zip, chunkInfo, gameplayTileSize, options.ValidateChecksums, contentHash);
+            var chunk = ReadChunkInternal(zip, chunkInfo, gameplayTileSize, options.ValidateChecksums, biomeIndices, contentHash);
             loadedChunks[(chunk.IndexX, chunk.IndexY)] = chunk;
 
             // Copy chunk into global world arrays
@@ -338,7 +339,8 @@ public static class WorldArchiveReader
         if (chunkInfo.GameplayEntry is not null)
             ValidateSafeZipEntryPath(chunkInfo.GameplayEntry);
 
-        return ReadChunkInternal(archive, chunkInfo, GetGameplayTileSize(manifest.Layers), validateChecksum);
+        return ReadChunkInternal(archive, chunkInfo, GetGameplayTileSize(manifest.Layers), validateChecksum,
+            manifest.Catalogues?.ReadBiomeIndices());
     }
 
     private static int GetGameplayTileSize(WorldArchiveLayers? layers)
@@ -354,6 +356,7 @@ public static class WorldArchiveReader
         WorldArchiveChunkInfo info,
         int gameplayTileSize,
         bool validateChecksum,
+        BiomeId?[]? biomeIndices,
         IncrementalHash? contentHash = null)
     {
         var terrainEntry = zip.GetEntry(info.TerrainEntry)
@@ -372,9 +375,11 @@ public static class WorldArchiveReader
         int offset = 0;
         for (int i = 0; i < tileCount; i++)
         {
-            tiles[i] = WorldTile.ReadCanonical(terrainBytes.AsSpan(offset, WorldTile.CanonicalSize));
-            if (!Enum.IsDefined(tiles[i].Biome))
+            byte index = terrainBytes[offset];
+            BiomeId? biome = biomeIndices is null ? BiomeCatalogue.FromLegacyIndex(index) : biomeIndices[index];
+            if (!biome.HasValue)
                 throw new InvalidDataException($"Chunk '{info.TerrainEntry}' contains an unknown terrain biome.");
+            tiles[i] = WorldTile.ReadCanonical(terrainBytes.AsSpan(offset, WorldTile.CanonicalSize), biome.Value);
             offset += WorldTile.CanonicalSize;
         }
 

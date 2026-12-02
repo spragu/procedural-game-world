@@ -116,12 +116,11 @@ public readonly struct WorldTile
 
     internal const int CanonicalSize = 11;
 
-    internal static WorldTile ReadCanonical(ReadOnlySpan<byte> source)
+    internal static WorldTile ReadCanonical(ReadOnlySpan<byte> source, BiomeId biome)
     {
         if (source.Length < CanonicalSize)
             throw new ArgumentException("Source span is too short for canonical tile.", nameof(source));
 
-        byte biome = source[0];
         byte temp = source[1];
         byte moist = source[2];
         byte flow = source[3];
@@ -130,12 +129,12 @@ public readonly struct WorldTile
         ushort shore = BinaryPrimitives.ReadUInt16LittleEndian(source[7..]);
         ushort slope = BinaryPrimitives.ReadUInt16LittleEndian(source[9..]);
 
-        return new WorldTile(biome, temp, moist, flow, danger, elev, shore, slope);
+        return new WorldTile((byte)biome, temp, moist, flow, danger, elev, shore, slope);
     }
 
     internal void WriteCanonical(Span<byte> destination)
     {
-        destination[0] = _biome;
+        destination[0] = BiomeCatalogue.LegacyIndex(Biome);
         destination[1] = _temperature;
         destination[2] = _moisture;
         destination[3] = _riverFlow;

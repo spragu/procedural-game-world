@@ -12,6 +12,7 @@
     <InternalsVisibleTo Include="ProceduralWorld.Core.Tests" />
     <EmbeddedResource Include="../../catalogue/gameplay-scale.json" LogicalName="ProceduralWorld.Core.GameplayScale.json" />
     <EmbeddedResource Include="../../catalogue/traversal.json" LogicalName="ProceduralWorld.Core.Catalogue.Traversal.json" />
+    <EmbeddedResource Include="../../catalogue/biomes.json" LogicalName="ProceduralWorld.Core.Catalogue.Biomes.json" />
     <EmbeddedResource Include="../../catalogue/obstacles/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.Obstacles.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../catalogue/scatter/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.Scatter.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../catalogue/structures/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.Structures.%(Filename)%(Extension)" />

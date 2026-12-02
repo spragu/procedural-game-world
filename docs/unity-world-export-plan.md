@@ -355,6 +355,10 @@ The fixed outworld, schema 1 exporter and reader, and atlas archive workflow are
 - Packed chunked `.pworld` ZIP container with `manifest.json`, 11-byte `terrain.bin` tile records, and `metadata/` JSON entries for gameplay and hydrology. The `gameplay.bin` tile records use 9 bytes with an 8-bit reservation field by default. With `layers.gameplayReservationBytes` set to `2`, all gameplay chunks use 10-byte records with a little-endian 16-bit reservation field.
 - The optional `collision.bin` contains one byte per tile in row-major order. Bits `0x01`, `0x02`, and `0x04` block walking, bullets, and sight. The manifest's `collisionSha256` verifies this plane. The base `contentHash` continues to cover the terrain, gameplay, and hydrology entries so older readers can verify those entries and load the archive.
 - The optional `metadata/traversal.json` carries the version 1 traversal catalogue. It maps biome names to movement multipliers. Zero blocks walking, and values between zero and one slow movement. Biomes omitted from the table use their original rules. The entry can travel with an existing archive while preserving its manifest and base content hash.
+- The manifest `catalogues` maps biome, obstacle archetype and region theme IDs to archive-local indices.
+  Version 1 exports keep the original terrain byte assignments defined in `catalogue/biomes.json`.
+  The reader resolves labelled terrain indices by ID. Archives without this manifest field use the frozen
+  version 1 mapping.
 - Use `dotnet run --project src/ProceduralWorld.Tool -c Release -- repack source.pworld output.pworld metadata/traversal.json catalogue/traversal.json` to attach the table. The command writes a new archive and copies all untouched entry contents byte for byte.
 - Added native CLI command: `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export [path]`.
 - Implemented and verified comprehensive tests in `WorldArchiveTests`:

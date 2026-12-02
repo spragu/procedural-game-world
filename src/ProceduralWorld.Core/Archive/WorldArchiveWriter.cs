@@ -88,6 +88,7 @@ public static class WorldArchiveWriter
             GenerationPasses = result.GenerationPasses?.ToList(),
             FingerprintFormatVersion = map.FingerprintFormatVersion,
             Fingerprint = WorldFingerprint.Compute(map, cancellationToken),
+            Catalogues = WorldArchiveCatalogues.Create(),
             Dimensions = new WorldArchiveDimensions
             {
                 Width = width,

@@ -256,13 +256,75 @@ public sealed class WorldArchiveTests
         using var archive = new MemoryStream();
         WorldArchiveWriter.Write(world, archive);
 
-        EditJsonEntry(archive, "manifest.json", manifest => Assert.True(manifest.Remove("generationPasses")));
+        EditJsonEntry(archive, "manifest.json", manifest =>
+        {
+            Assert.True(manifest.Remove("generationPasses"));
+            Assert.True(manifest.Remove("catalogues"));
+        });
 
         archive.Position = 0;
         var package = WorldArchiveReader.Read(archive);
         Assert.Null(package.Manifest.GenerationPasses);
+        Assert.Null(package.Manifest.Catalogues);
         Assert.Null(package.ToGenerationResult().GenerationPasses);
         Assert.True(package.VerifyIntegrity(out var error), error);
+    }
+
+    [Fact]
+    public void ArchiveBiomeIndicesCanBeReorderedWithoutChangingAnyTile()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 16, Height = 16 });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive, new WorldArchiveExportOptions { ChunkSize = 16, IncludeHydrology = false });
+        string digest;
+        const string terrainPath = "chunks/0000_0000/terrain.bin";
+        archive.Position = 0;
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var original = zip.GetEntry(terrainPath)!;
+            var data = new byte[original.Length];
+            using (var stream = original.Open()) stream.ReadExactly(data);
+            for (int offset = 0; offset < data.Length; offset += WorldTile.CanonicalSize)
+                data[offset] = AlternateIndex(data[offset]);
+            original.Delete();
+            using (var stream = zip.CreateEntry(terrainPath).Open()) stream.Write(data);
+            digest = Convert.ToHexString(SHA256.HashData(data));
+        }
+        EditJsonEntry(archive, "manifest.json", manifest =>
+        {
+            var catalogues = manifest["catalogues"]!;
+            Assert.NotEmpty(catalogues["obstacleArchetypes"]!.AsArray());
+            Assert.NotEmpty(catalogues["regionThemes"]!.AsArray());
+            foreach (var entry in catalogues["biomes"]!.AsArray())
+                entry!["index"] = AlternateIndex(entry["index"]!.GetValue<byte>());
+            manifest["chunks"]![0]!["terrainSha256"] = digest;
+            manifest["contentHash"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(digest)));
+        });
+        archive.Position = 0;
+        var package = WorldArchiveReader.Read(archive);
+        Assert.True(package.VerifyIntegrity(out var error), error);
+        Assert.Equal(world.Map.Tiles.ToArray(), package.Map.Tiles.ToArray());
+
+        archive.Position = 0;
+        using var streaming = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
+        Assert.Equal(world.Map.Tiles.ToArray(), WorldArchiveReader.ReadChunk(streaming, package.Manifest, 0, 0).Tiles);
+
+        static byte AlternateIndex(byte original) => (byte)(byte.MaxValue - original);
+    }
+
+    [Fact]
+    public void DuplicateBiomeCatalogueIndicesAreRejected()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 16, Height = 16 });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+        EditJsonEntry(archive, "manifest.json", manifest =>
+        {
+            var entries = manifest["catalogues"]!["biomes"]!.AsArray();
+            entries[1]!["index"] = entries[0]!["index"]!.GetValue<int>();
+        });
+        archive.Position = 0;
+        Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive));
     }
 
     [Fact]

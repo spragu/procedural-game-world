@@ -29,7 +29,7 @@ internal sealed class TerrainTraversalRules(float[] movementMultipliers, byte[]?
         var seen = new HashSet<BiomeId>();
         foreach (var entry in entries.EnumerateObject())
         {
-            if (!Enum.TryParse<BiomeId>(entry.Name, out var biome) || Enum.GetName(biome) != entry.Name || !seen.Add(biome) ||
+            if (!BiomeCatalogue.TryGet(entry.Name, out var biome) || !seen.Add(biome) ||
                 entry.Value.ValueKind != JsonValueKind.Number || !entry.Value.TryGetSingle(out float multiplier) ||
                 !float.IsFinite(multiplier) || multiplier is < 0f or > 1f)
                 throw new InvalidDataException($"Invalid traversal multiplier for '{entry.Name}'.");
