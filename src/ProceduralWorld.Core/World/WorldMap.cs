@@ -132,9 +132,9 @@ public readonly struct WorldTile
         return new WorldTile((byte)biome, temp, moist, flow, danger, elev, shore, slope);
     }
 
-    internal void WriteCanonical(Span<byte> destination)
+    internal void WriteCanonical(Span<byte> destination, byte? archiveBiomeIndex = null)
     {
-        destination[0] = BiomeCatalogue.LegacyIndex(Biome);
+        destination[0] = archiveBiomeIndex ?? BiomeCatalogue.LegacyIndex(Biome);
         destination[1] = _temperature;
         destination[2] = _moisture;
         destination[3] = _riverFlow;

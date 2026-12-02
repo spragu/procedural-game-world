@@ -1,3 +1,4 @@
+using ProceduralWorld.Core.Archive;
 using ProceduralWorld.Core.World.Gameplay;
 using ProceduralWorld.Core.World.Gameplay.Obstacles;
 using ProceduralWorld.Core.World.Hydrology;
@@ -51,6 +52,8 @@ public sealed class WorldGenerationResult
     public IReadOnlyList<GenerationPassTiming> Timings { get; }
     public IReadOnlyList<GenerationPassVersion>? GenerationPasses { get; }
     internal TerrainTraversalRules TraversalRules { get; }
+    internal WorldArchiveCatalogues? ArchiveCatalogues { get; init; }
+    internal WorldArchiveCatalogueSnapshot? ArchiveCatalogueSnapshot { get; init; }
 
     public TimeSpan Elapsed { get; }
 

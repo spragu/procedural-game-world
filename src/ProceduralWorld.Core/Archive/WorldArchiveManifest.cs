@@ -25,6 +25,8 @@ public sealed class WorldArchiveManifest
     public string? CollisionSha256 { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WorldArchiveCatalogues? Catalogues { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CatalogueSha256 { get; set; }
 
     public WorldArchiveDimensions Dimensions { get; set; } = new();
     public WorldArchiveLayers Layers { get; set; } = new();

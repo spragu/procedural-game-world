@@ -32,6 +32,19 @@ public sealed record WorldArchiveCatalogues(
         return byIndex;
     }
 
+    internal ushort[] WriteBiomeIndices()
+    {
+        var decoding = ReadBiomeIndices();
+        var indices = new ushort[256];
+        Array.Fill(indices, ushort.MaxValue);
+        for (int index = 0; index < decoding.Length; index++)
+            if (decoding[index] is { } biome) indices[(byte)biome] = (ushort)index;
+        return indices;
+    }
+
+    internal static bool IsStableId(string? id) => id is { Length: >= 1 and <= 64 }
+        && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
+
     private static WorldArchiveCatalogueEntry[] Indexed(IEnumerable<string> ids) =>
         ids.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
             .Select((id, index) => new WorldArchiveCatalogueEntry(id, index)).ToArray();
@@ -45,8 +58,7 @@ public sealed record WorldArchiveCatalogues(
         var indices = new HashSet<int>();
         foreach (var entry in entries)
         {
-            if (entry is null || entry.Index < 0 || entry.Index > maximumIndex || entry.Id is not { Length: >= 1 and <= 64 } ||
-                entry.Id.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('-' or '_' or '.')) ||
+            if (entry is null || entry.Index < 0 || entry.Index > maximumIndex || !IsStableId(entry.Id) ||
                 !ids.Add(entry.Id) || !indices.Add(entry.Index))
                 throw new InvalidDataException($"Archive catalogue '{name}' has an invalid or duplicate entry.");
         }

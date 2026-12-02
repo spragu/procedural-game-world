@@ -47,6 +47,17 @@ try {
             throw "Golden archive traversal hash mismatch. Expected $($fixture.traversalSha256), received $traversalHash."
         }
     }
+    if ($null -ne $fixture.catalogueSha256) {
+        $catalogueEntry = $zip.GetEntry('metadata/catalogues.json')
+        if ($null -eq $catalogueEntry) { throw 'Golden archive has no catalogue snapshot.' }
+        $catalogueStream = $catalogueEntry.Open()
+        try {
+            $catalogueHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($catalogueStream))
+        } finally { $catalogueStream.Dispose() }
+        if ($catalogueHash -cne $fixture.catalogueSha256 -or $catalogueHash -cne $manifest.catalogueSha256) {
+            throw "Golden archive catalogue hash mismatch. Expected $($fixture.catalogueSha256), received $catalogueHash."
+        }
+    }
 } finally { $zip.Dispose() }
 
 if ($manifest.options.seed -ne $fixture.seed -or $manifest.options.shape -cne $fixture.shape -or

@@ -14,6 +14,7 @@ public sealed class WorldArchivePackage
     public WorldMap Map { get; }
     public GameplayWorld? Gameplay { get; }
     public WorldHydrology? Hydrology { get; }
+    public WorldArchiveCatalogueSnapshot? CatalogueSnapshot { get; internal init; }
     internal TerrainTraversalRules TraversalRules { get; init; } = TerrainTraversalRules.Legacy;
 
     public IReadOnlyDictionary<(int X, int Y), WorldArchiveChunk> Chunks => _chunks;
@@ -43,7 +44,11 @@ public sealed class WorldArchivePackage
         Gameplay,
         Hydrology,
         Manifest.GenerationPasses?.ToList(),
-        TraversalRules);
+        TraversalRules)
+    {
+        ArchiveCatalogues = Manifest.Catalogues,
+        ArchiveCatalogueSnapshot = CatalogueSnapshot,
+    };
 
     public bool VerifyIntegrity(out string? error)
     {

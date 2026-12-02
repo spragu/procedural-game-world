@@ -80,6 +80,8 @@ public static class WorldArchiveReader
         var dims = manifest.Dimensions;
         var traversalRules = entries.TryGetValue(TerrainTraversalRules.ArchiveEntryName, out var traversalEntry)
             ? TerrainTraversalRules.Read(ReadEntryBytes(traversalEntry)) : TerrainTraversalRules.Legacy;
+        var catalogueSnapshot = entries.TryGetValue(WorldArchiveCatalogueSnapshot.EntryName, out var catalogueEntry)
+            ? ReadCatalogueSnapshot(manifest, catalogueEntry, traversalRules) : null;
 
         var scale = new WorldScale(dims.TileSize, dims.Width * dims.TileSize, dims.Height * dims.TileSize);
         if (manifest.FingerprintFormatVersion == WorldFingerprint.PhysicalScaleFormatVersion &&
@@ -182,7 +184,23 @@ public static class WorldArchiveReader
                 ReadCollisionPlane(manifest, entries, expectedTileCount, cancellationToken));
         }
 
-        return new WorldArchivePackage(manifest, map, gameplayWorld, hydrology, loadedChunks) { TraversalRules = traversalRules };
+        return new WorldArchivePackage(manifest, map, gameplayWorld, hydrology, loadedChunks)
+        {
+            TraversalRules = traversalRules,
+            CatalogueSnapshot = catalogueSnapshot,
+        };
+    }
+
+    private static WorldArchiveCatalogueSnapshot ReadCatalogueSnapshot(
+        WorldArchiveManifest manifest, ZipArchiveEntry entry, TerrainTraversalRules traversal)
+    {
+        byte[] bytes = ReadEntryBytes(entry);
+        if (!string.Equals(ComputeSha256(bytes), manifest.CatalogueSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Archive catalogue snapshot checksum mismatch.");
+        var snapshot = JsonSerializer.Deserialize<WorldArchiveCatalogueSnapshot>(bytes, JsonOptions)
+            ?? throw new InvalidDataException("Archive catalogue snapshot is empty.");
+        snapshot.Validate(manifest.Catalogues, traversal);
+        return snapshot;
     }
 
     internal static Dictionary<string, ZipArchiveEntry> ValidateEntries(
@@ -220,7 +238,7 @@ public static class WorldArchiveReader
 
         var used = new HashSet<string>(StringComparer.Ordinal)
             { "manifest.json", "metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName,
-                TerrainTraversalRules.ArchiveEntryName };
+                TerrainTraversalRules.ArchiveEntryName, WorldArchiveCatalogueSnapshot.EntryName };
         var occupied = new bool[manifest.Chunks.Count];
         foreach (var chunk in manifest.Chunks)
         {
@@ -245,6 +263,16 @@ public static class WorldArchiveReader
         if (entries.TryGetValue(TerrainTraversalRules.ArchiveEntryName, out var table) &&
             table.Length is < 1 or > TerrainTraversalRules.MaximumArchiveBytes)
             throw new InvalidDataException("Archive traversal table size is out of bounds.");
+        if (entries.TryGetValue(WorldArchiveCatalogueSnapshot.EntryName, out var snapshot))
+        {
+            if (manifest.Catalogues is null || manifest.CatalogueSha256 is null ||
+                snapshot.Length is < 1 or > WorldArchiveCatalogueSnapshot.MaximumArchiveBytes)
+                throw new InvalidDataException("Archive catalogue snapshot needs a checksum, declared IDs and bounded size.");
+        }
+        else if (manifest.CatalogueSha256 is not null)
+        {
+            throw new InvalidDataException("Archive is missing its declared catalogue snapshot.");
+        }
         if (entries.TryGetValue(WorldArchiveManifest.CollisionEntryName, out var collisionEntry))
         {
             if (!manifest.Layers.HasGameplay || manifest.CollisionSha256 is null || collisionEntry.Length != dims.Width * dims.Height)

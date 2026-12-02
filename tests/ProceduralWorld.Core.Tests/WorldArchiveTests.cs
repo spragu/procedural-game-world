@@ -256,10 +256,14 @@ public sealed class WorldArchiveTests
         using var archive = new MemoryStream();
         WorldArchiveWriter.Write(world, archive);
 
+        archive.Position = 0;
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
+            zip.GetEntry(WorldArchiveCatalogueSnapshot.EntryName)!.Delete();
         EditJsonEntry(archive, "manifest.json", manifest =>
         {
             Assert.True(manifest.Remove("generationPasses"));
             Assert.True(manifest.Remove("catalogues"));
+            Assert.True(manifest.Remove("catalogueSha256"));
         });
 
         archive.Position = 0;
@@ -335,7 +339,11 @@ public sealed class WorldArchiveTests
         WorldArchiveWriter.Write(world, archive);
         archive.Position = 0;
         using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
+        {
             zip.GetEntry(TerrainTraversalRules.ArchiveEntryName)!.Delete();
+            zip.GetEntry(WorldArchiveCatalogueSnapshot.EntryName)!.Delete();
+        }
+        EditJsonEntry(archive, "manifest.json", manifest => Assert.True(manifest.Remove("catalogueSha256")));
 
         archive.Position = 0;
         var package = WorldArchiveReader.Read(archive);
@@ -349,6 +357,59 @@ public sealed class WorldArchiveTests
         copy.Position = 0;
         using var rewritten = new ZipArchive(copy, ZipArchiveMode.Read);
         Assert.Null(rewritten.GetEntry(TerrainTraversalRules.ArchiveEntryName));
+    }
+
+    [Fact]
+    public void ArchiveCatalogueUsesAndPreservesItsOwnObstacleDefinitions()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 16, Height = 16 });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+        const string archiveId = "archived-oak";
+        EditJsonEntry(archive, WorldArchiveCatalogueSnapshot.EntryName, snapshot =>
+        {
+            var oak = snapshot["obstacles"]!.AsArray().Single(entry => (string?)entry!["id"] == "oak")!;
+            oak["id"] = archiveId;
+            oak["width"] = 7.5f;
+            oak["depth"] = 7.5f;
+            oak["tags"] = new JsonArray(JsonValue.Create("archived-wood"));
+        });
+        string digest;
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true))
+        using (var stream = zip.GetEntry(WorldArchiveCatalogueSnapshot.EntryName)!.Open())
+            digest = Convert.ToHexString(SHA256.HashData(stream));
+        EditJsonEntry(archive, "manifest.json", manifest =>
+        {
+            manifest["catalogueSha256"] = digest;
+            var oak = manifest["catalogues"]!["obstacleArchetypes"]!.AsArray().Single(entry => (string?)entry!["id"] == "oak")!;
+            oak["id"] = archiveId;
+        });
+
+        var package = WorldArchiveReader.Read(archive);
+        var snapshot = Assert.IsType<WorldArchiveCatalogueSnapshot>(package.CatalogueSnapshot);
+        var definition = Assert.Single(snapshot.Obstacles, item => item.Id == archiveId);
+        Assert.Equal(7.5f, definition.Width);
+        Assert.Equal("archived-wood", Assert.Single(definition.Tags));
+        Assert.Contains(snapshot.Obstacles, item => item.Structure is { OccupiedCells.Count: > 1 });
+        Assert.DoesNotContain(snapshot.Obstacles, item => item.Id == "oak");
+
+        using var copy = new MemoryStream();
+        WorldArchiveWriter.Write(package.ToGenerationResult(), copy);
+        copy.Position = 0;
+        var rewritten = WorldArchiveReader.Read(copy);
+        Assert.Equal(7.5f, Assert.Single(rewritten.CatalogueSnapshot!.Obstacles, item => item.Id == archiveId).Width);
+        Assert.Equal(package.Manifest.ContentHash, rewritten.Manifest.ContentHash);
+        Assert.True(rewritten.VerifyIntegrity(out var error), error);
+    }
+
+    [Fact]
+    public void ArchiveCatalogueRejectsAReplacedTraversalTable()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 16, Height = 16 });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive);
+        EditJsonEntry(archive, TerrainTraversalRules.ArchiveEntryName, table => table["movementMultipliers"]!["Stream"] = 0.5f);
+        Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive));
     }
 
     [Fact]
@@ -506,7 +567,7 @@ public sealed class WorldArchiveTests
         var expectedNames = package1.Manifest.Chunks
             .SelectMany(chunk => new[] { chunk.TerrainEntry, chunk.GameplayEntry! })
             .Concat(["metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName,
-                TerrainTraversalRules.ArchiveEntryName, "manifest.json"]);
+                TerrainTraversalRules.ArchiveEntryName, WorldArchiveCatalogueSnapshot.EntryName, "manifest.json"]);
         Assert.Equal(expectedNames, zip.Entries.Select(entry => entry.FullName));
         Assert.All(zip.Entries, entry => Assert.Equal(new DateTime(1980, 1, 1), entry.LastWriteTime.DateTime));
         foreach (var entry in zip.Entries.Where(entry => entry.Name.EndsWith(".json", StringComparison.Ordinal)))

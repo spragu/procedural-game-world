@@ -78,6 +78,11 @@ public static class WorldArchiveWriter
         int chunksY = (height + chunkSize - 1) / chunkSize;
 
         WorldScale scale = map.Scale;
+        var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogues.Create();
+        var biomeIndices = catalogues.WriteBiomeIndices();
+        var snapshot = result.ArchiveCatalogueSnapshot;
+        if (snapshot is null && result.ArchiveCatalogues is null && !result.TraversalRules.ArchiveJson.IsEmpty)
+            snapshot = WorldArchiveCatalogueSnapshot.Create(result.TraversalRules);
 
         var manifest = new WorldArchiveManifest
         {
@@ -88,7 +93,7 @@ public static class WorldArchiveWriter
             GenerationPasses = result.GenerationPasses?.ToList(),
             FingerprintFormatVersion = map.FingerprintFormatVersion,
             Fingerprint = WorldFingerprint.Compute(map, cancellationToken),
-            Catalogues = WorldArchiveCatalogues.Create(),
+            Catalogues = catalogues,
             Dimensions = new WorldArchiveDimensions
             {
                 Width = width,
@@ -133,7 +138,7 @@ public static class WorldArchiveWriter
 
                 // 1. Terrain chunk
                 string terrainEntryPath = $"chunks/{cx:D4}_{cy:D4}/terrain.bin";
-                byte[] terrainBytes = EncodeTerrainChunk(map, tileX, tileY, chunkW, chunkH);
+                byte[] terrainBytes = EncodeTerrainChunk(map, tileX, tileY, chunkW, chunkH, biomeIndices);
                 string terrainSha = ComputeSha256(terrainBytes);
                 hashAggregator.AppendData(Encoding.UTF8.GetBytes(terrainSha));
 
@@ -242,7 +247,19 @@ public static class WorldArchiveWriter
             traversalStream.Write(result.TraversalRules.ArchiveJson);
         }
 
-        // Finalize the base content hash and manifest. Optional collision carries its own digest.
+        if (snapshot is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            snapshot.Validate(catalogues, result.TraversalRules);
+            byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, JsonOptions);
+            if (bytes.Length > WorldArchiveCatalogueSnapshot.MaximumArchiveBytes)
+                throw new InvalidDataException("Archive catalogue snapshot is too large.");
+            manifest.CatalogueSha256 = ComputeSha256(bytes);
+            using var snapshotStream = CreateEntry(WorldArchiveCatalogueSnapshot.EntryName).Open();
+            snapshotStream.Write(bytes);
+        }
+
+        // Optional collision and catalogue entries carry independent digests.
         manifest.ContentHash = Convert.ToHexString(hashAggregator.GetHashAndReset());
 
         var manifestEntry = CreateEntry("manifest.json");
@@ -259,7 +276,7 @@ public static class WorldArchiveWriter
         }
     }
 
-    private static byte[] EncodeTerrainChunk(WorldMap map, int tileX, int tileY, int width, int height)
+    private static byte[] EncodeTerrainChunk(WorldMap map, int tileX, int tileY, int width, int height, ushort[] biomeIndices)
     {
         byte[] buffer = new byte[width * height * WorldTile.CanonicalSize];
         int offset = 0;
@@ -268,7 +285,7 @@ public static class WorldArchiveWriter
             for (int x = 0; x < width; x++)
             {
                 var tile = map[tileX + x, tileY + y];
-                tile.WriteCanonical(buffer.AsSpan(offset, WorldTile.CanonicalSize));
+                tile.WriteCanonical(buffer.AsSpan(offset, WorldTile.CanonicalSize), checked((byte)biomeIndices[(byte)tile.Biome]));
                 offset += WorldTile.CanonicalSize;
             }
         }
