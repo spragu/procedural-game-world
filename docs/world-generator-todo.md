@@ -716,16 +716,24 @@ without it.
     accepted the last tile of the full-size raster and its highest supported parcel ID after negotiation.
     The registry, fixed-geometry, and packet tests passed.
   - After R-2 and R-3. Review [10.1], [10.2].
-- [ ] **R-5 Game: store parcel geometry as an artifact.** The registry stores geometry as JSON with one
+- [x] **R-5 Game: store parcel geometry as an artifact.** (game `e3e69cbd`) The registry stores geometry as JSON with one
   number per tile, and rebuilds it whenever a map is validated or a server loads it. Preparing about 2,000
   parcels took over two minutes. Store and verify a compact artifact, as the fixed-outworld path does.
   - Done when: a server starts on a 2048 x 2048 registry world without preparing its parcels again.
+  - Checked: a fresh loopback game server loaded the prepared registry epoch and took its first tick in
+    4.29 seconds. The geometry archive held 533 parcels and all 4,194,304 tile assignments in 163,543 bytes
+    (15,122,404 bytes as JSON). The semantic geometry hash matched R-4. Registry and fixed-geometry tests
+    passed, including rejection of damaged geometry and a mismatched raster size.
   - After R-2. Review [10.1], [10.2].
-- [ ] **R-6 Decide the companion world.** The registry cannot be switched on with fewer than two enabled
+- [x] **R-6 Decide the companion world.** The registry cannot be switched on with fewer than two enabled
   worlds, and a host needs two to four available worlds in each context. The companion can be a second
   generated world or one that exists already. Elderglen's continent at the new scale and a new seed would
   make a pair.
   - Done when: the choice is noted here.
+  - Use two generated continents in the first registry context, both 4096 units square at 2 units per tile.
+    Compare the Elderglen continent seed (`-50501562`) alongside seed `1337` and other seeds in P4-6, and
+    select the two final maps in P4-9. This keeps the existing half-unit Elderglen archive on its separate
+    fixed-outworld path. Start the registry rehearsal with the two named candidate seeds.
   - Review [10.1], [10.3].
 - [ ] **R-7 Game: check memory with the registry's worlds loaded.** A world of this size holds 192 MiB of
   tiles at 47.9 bytes per tile, and the registry wants two to four worlds per context.
