@@ -6,8 +6,13 @@ namespace ProceduralWorld.Core.Archive;
 
 internal static class WorldArchiveCatalogueBuilder
 {
-    internal static WorldArchiveCatalogues BuildIndices(GameplayProfile? profile = null) => new(
-        (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes) == true ? BiomeCatalogue.Entries : BiomeCatalogue.BaseEntries)
+    internal static WorldArchiveCatalogues BuildIndices(GameplayProfile? profile = null, bool dungeon = false) => new(
+        BiomeCatalogue.Entries.Where(entry => BiomeCatalogue.FromLegacyIndex((byte)entry.LegacyIndex) switch
+            {
+                BiomeId.DungeonWall => dungeon,
+                { } biome when BiomeCatalogue.IsSignature(biome) => profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes) == true,
+                _ => true,
+            })
             .Select(entry => new WorldArchiveCatalogueEntry(entry.Id, entry.LegacyIndex)).ToArray(),
         Indexed(Archetypes(profile).Select(archetype => archetype.Id).Concat(StructureCatalogue.BuiltIn.Keys)),
         Indexed(Enum.GetNames<RegionTheme>()));

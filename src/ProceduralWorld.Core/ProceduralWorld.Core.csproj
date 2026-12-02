@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>1.0.1</Version>
+    <Description>Deterministic world and dungeon generation, rendering and archive export.</Description>
   </PropertyGroup>
 
   <ItemGroup>

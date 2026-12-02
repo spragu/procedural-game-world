@@ -24,6 +24,7 @@ const string usage = """
                    --world-size <WxH units> --tile-size <units>, --no-gameplay, --no-hydro
     --phase <0–8> selects the blight phase for a generated or exported world.
     --name-geography names regions, headwaters and peaks.
+    --dungeon rooms|cave generates a compact, enclosed instance.
     """;
 
 if (args.Contains("--help") || args.Contains("-h"))

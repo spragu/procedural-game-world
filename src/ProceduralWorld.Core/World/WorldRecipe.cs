@@ -24,7 +24,7 @@ public sealed record WorldRecipe
     private enum CatalogueFeatures
     {
         None = 0, RegionThemes = 1, Sites = 2, Arenas = 4, LowObstacles = 8, Concealment = 16, Hazards = 32,
-        SignatureBiomes = 64,
+        SignatureBiomes = 64, DungeonBiomes = 128,
     }
 
     private static readonly ConcurrentDictionary<CatalogueFeatures, IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new();
@@ -43,6 +43,8 @@ public sealed record WorldRecipe
     public int Phase { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NameGeography { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DungeonLayout? Dungeon { get; init; }
     private WorldOverrideLayer? AuthoredOverrides { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WorldRecipeSource? OriginalSource { get; init; }
@@ -56,6 +58,21 @@ public sealed record WorldRecipe
             Version = CurrentVersion, Id = id, Options = options, LayoutArchetype = WorldArchetypes.Name(options.TerrainLayout),
             GeneratorVersion = WorldGenerator.VersionFor(options), GameplayLayoutVersion = LayoutVersion(options),
             CatalogueVersions = CataloguesFor(options),
+        };
+    }
+
+    public static WorldRecipe CreateDungeon(string id, int seed, DungeonLayout layout, WorldSize? size = null)
+    {
+        var options = new WorldGenerationOptions
+        {
+            Seed = seed, Size = size ?? new WorldSize(256, 192, 2), RiverCount = 0,
+            Gameplay = new GameplayProfile { ArenaRadius = 12, RegionCount = 6, SitesPerRegion = 0, CoastalLandingCount = 0 },
+        };
+        return Create(id, options) with
+        {
+            Dungeon = layout, LayoutArchetype = DungeonGenerator.Archetype(layout),
+            GameplayLayoutVersion = DungeonGenerator.LayoutVersion,
+            CatalogueVersions = CataloguesFor(options, dungeon: true),
         };
     }
 
@@ -98,6 +115,10 @@ public sealed record WorldRecipe
             OverrideLayer = OverrideLayer, OverrideSha256 = OverrideSha256, AuthoredOverrides = AuthoredOverrides,
             Phase = Phase,
             NameGeography = NameGeography,
+            Dungeon = Dungeon,
+            LayoutArchetype = Dungeon is { } dungeon ? DungeonGenerator.Archetype(dungeon) : WorldArchetypes.Name(options.TerrainLayout),
+            GameplayLayoutVersion = Dungeon is null ? LayoutVersion(options) : DungeonGenerator.LayoutVersion,
+            CatalogueVersions = CataloguesFor(options, Dungeon is not null),
         };
 
     public void Write(string path)
@@ -121,16 +142,18 @@ public sealed record WorldRecipe
     {
         Validate();
         var effective = WorldArchetypes.Configure(Options);
-        if (LayoutArchetype != WorldArchetypes.Name(effective.TerrainLayout) || GeneratorVersion != WorldGenerator.VersionFor(effective)
-            || GameplayLayoutVersion != LayoutVersion(effective))
+        string archetype = Dungeon is { } dungeon ? DungeonGenerator.Archetype(dungeon) : WorldArchetypes.Name(effective.TerrainLayout);
+        int? version = Dungeon is null ? LayoutVersion(effective) : DungeonGenerator.LayoutVersion;
+        if (LayoutArchetype != archetype || GeneratorVersion != WorldGenerator.VersionFor(effective) || GameplayLayoutVersion != version)
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded generator and layout version.");
-        var catalogues = CataloguesFor(effective);
+        var catalogues = CataloguesFor(effective, Dungeon is not null);
         if (catalogues.Count != CatalogueVersions.Count ||
             catalogues.Any(entry => !CatalogueVersions.TryGetValue(entry.Key, out var digest) || digest != entry.Value))
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded catalogue versions.");
         if (OverrideLayer is not null && AuthoredOverrides is null)
             throw new InvalidDataException($"Recipe '{Id}' must be loaded beside its authored overrides.");
-        var result = WorldGenerator.GenerateDetailed(effective, progress: progress, cancellationToken: cancellationToken);
+        var result = Dungeon is { } layout ? DungeonGenerator.Generate(effective, layout, progress, cancellationToken)
+            : WorldGenerator.GenerateDetailed(effective, progress: progress, cancellationToken: cancellationToken);
         if (OverrideLayer is not null) result = WorldOverridePass.Apply(result, AuthoredOverrides!, cancellationToken);
         if (Phase != 0) result = WorldPhasePass.Apply(result, Phase, cancellationToken);
         return NameGeography ? WorldGeographyNames.Apply(result, cancellationToken) : result;
@@ -168,14 +191,18 @@ public sealed record WorldRecipe
             throw new InvalidDataException("Authored overrides require gameplay, a path relative to the recipe and an exact SHA-256.");
         if (Phase is < 0 or > MaximumPhase)
             throw new InvalidDataException($"World phase must be between 0 and {MaximumPhase}.");
+        if (Dungeon is { } dungeon && (!Enum.IsDefined(dungeon) || Options.Gameplay is null || Options.TerrainLayout is not null ||
+            Options.Terraces is not null || Options.UseCoarseSimulation || Options.RiverCount != 0 || Options.Gameplay.CoastalLandingCount != 0))
+            throw new InvalidDataException("A dungeon needs a gameplay profile without a coast, terrain archetype, terraces or rivers.");
         Options.Validate();
     }
 
     private static bool IsHash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
-    private static IReadOnlyDictionary<string, string> CataloguesFor(WorldGenerationOptions options)
+    private static IReadOnlyDictionary<string, string> CataloguesFor(WorldGenerationOptions options, bool dungeon = false)
     {
         CatalogueFeatures features = CatalogueFeatures.None;
+        if (dungeon) features |= CatalogueFeatures.DungeonBiomes;
         if (options.Gameplay?.UseCatalogueThemes == true) features |= CatalogueFeatures.RegionThemes;
         if (options.Gameplay?.UseAuthoredTemplates == true) features |= CatalogueFeatures.Sites;
         if (options.Gameplay?.ArenaCoverTemplate is not null) features |= CatalogueFeatures.Arenas;
@@ -226,6 +253,7 @@ public sealed record WorldRecipe
             Record("signatureObstacles", core, "ProceduralWorld.Core.Catalogue.SignatureObstacles.");
             Record("signatureScatter", core, "ProceduralWorld.Core.Catalogue.SignatureScatter.");
         }
+        if (features.HasFlag(CatalogueFeatures.DungeonBiomes)) Record("dungeonBiomes", archive, BiomeCatalogue.DungeonResource);
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(versions);
 
         void Record(string key, System.Reflection.Assembly assembly, string prefix)

@@ -1165,9 +1165,13 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Done when: the same recipe yields unique names for all three feature types on both exports.
   - Results: `--name-geography` named 12 regions, 41 rivers and four peaks in Spine Range.
     Two exports matched byte for byte. The atlas can focus any named headwater or summit.
-- [ ] **B-7 Dungeon and cave mode.** Rooms and corridors, or cellular caves, built with the same traversal,
+- [x] **B-7 Dungeon and cave mode.** Rooms and corridors, or cellular caves, built with the same traversal,
   obstacle, encounter and archive code. The game server can call it in-process for fresh instances. After
   P2-1. Review [8].
+  - Results: seed 2026 produced verified 128 × 96 room and cave archives at a two-unit tile size.
+    A second room archive was byte-identical. The in-process server test loaded both modes and
+    confirmed walkable entrances and walls that block walking, bullets and sight. Game change
+    `a9f22574` exposes the mode through `--dungeon-layout rooms|cave`.
 - [ ] **B-8 Both: parcels from the generator.** Export land parcels that follow roads, rivers and region
   borders; they are connected by construction. This follows R-2 and needs a registry that accepts supplied
   parcels. Review [8], [10.2]. Decision 13.

@@ -10,14 +10,14 @@ internal static class BiomeCatalogue
     private static readonly BiomeId?[] LegacyBiomes = new BiomeId?[256];
 
     internal static IReadOnlyList<(string Id, int LegacyIndex)> Entries { get; }
-    internal static IReadOnlyList<(string Id, int LegacyIndex)> BaseEntries { get; }
     internal const string SignatureResource = "ProceduralWorld.Core.Catalogue.SignatureBiomes.json";
+    internal const string DungeonResource = "ProceduralWorld.Core.Catalogue.DungeonBiomes.json";
 
     static BiomeCatalogue()
     {
         Array.Fill(LegacyIndices, ushort.MaxValue);
-        var baseEntries = Load("ProceduralWorld.Core.Catalogue.Biomes.json");
-        var entries = baseEntries.Concat(Load(SignatureResource)).ToArray();
+        var entries = Load("ProceduralWorld.Core.Catalogue.Biomes.json").Concat(Load(SignatureResource))
+            .Concat(Load(DungeonResource)).ToArray();
         var included = new HashSet<BiomeId>();
         foreach (var entry in entries)
         {
@@ -32,8 +32,6 @@ internal static class BiomeCatalogue
             throw new InvalidDataException("The embedded biome catalogue must list every biome.");
         Entries = Array.AsReadOnly(entries.OrderBy(entry => entry.LegacyIndex)
             .Select(entry => (entry.Id, entry.LegacyIndex)).ToArray());
-        BaseEntries = Array.AsReadOnly(baseEntries.OrderBy(entry => entry.LegacyIndex)
-            .Select(entry => (entry.Id, entry.LegacyIndex)).ToArray());
     }
 
     private static Entry[] Load(string resource)
@@ -44,7 +42,7 @@ internal static class BiomeCatalogue
             ?? throw new InvalidDataException("The embedded biome catalogue is empty.");
     }
 
-    internal static bool IsSignature(BiomeId biome) => biome >= BiomeId.SaltFlats;
+    internal static bool IsSignature(BiomeId biome) => biome is >= BiomeId.SaltFlats and <= BiomeId.MushroomGrove;
     internal static bool TryGet(string id, out BiomeId biome) => ById.TryGetValue(id, out biome);
     internal static byte LegacyIndex(BiomeId biome) => checked((byte)LegacyIndices[(byte)biome]);
     internal static BiomeId? FromLegacyIndex(byte index) => LegacyBiomes[index];

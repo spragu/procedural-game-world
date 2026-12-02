@@ -71,6 +71,7 @@ public static class BiomePalette
                 BiomeId.CrystalFields => (new Rgb(32, 73, 91), new Rgb(62, 135, 157), new Rgb(113, 196, 210)),
                 BiomeId.PetrifiedForest => (new Rgb(77, 65, 66), new Rgb(125, 98, 92), new Rgb(154, 129, 111)),
                 BiomeId.MushroomGrove => (new Rgb(59, 46, 75), new Rgb(105, 79, 124), new Rgb(161, 115, 158)),
+                BiomeId.DungeonWall => (new Rgb(23, 26, 35), new Rgb(35, 41, 51), new Rgb(48, 59, 69)),
                 BiomeId.AncientRoad => (new Rgb(142, 140, 122), new Rgb(174, 171, 151), new Rgb(202, 199, 180)),
                 BiomeId.RiverBridge => (new Rgb(158, 159, 152), new Rgb(195, 196, 184), new Rgb(224, 223, 208)),
                 BiomeId.RuinCourt => (new Rgb(137, 133, 125), new Rgb(177, 172, 159), new Rgb(208, 202, 184)),

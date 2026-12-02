@@ -84,7 +84,8 @@ public static class WorldArchiveWriter
         int chunksY = (height + chunkSize - 1) / chunkSize;
 
         WorldScale scale = map.Scale;
-        var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogueBuilder.BuildIndices(map.Options.Gameplay);
+        var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogueBuilder.BuildIndices(map.Options.Gameplay,
+            map.GameplayLayoutVersion == DungeonGenerator.LayoutVersion);
         var biomeIndices = catalogues.WriteBiomeIndices();
         var snapshot = result.ArchiveCatalogueSnapshot;
         if (snapshot is null && (schemaTwo || result.ArchiveCatalogues is null && !result.TraversalRules.ArchiveJson.IsEmpty))

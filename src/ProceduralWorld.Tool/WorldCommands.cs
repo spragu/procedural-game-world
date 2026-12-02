@@ -123,7 +123,7 @@ internal static class WorldCommands
                     throw new ArgumentException($"Duplicate option {arg}.");
                 continue;
             }
-            bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--phase";
+            bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--phase" or "--dungeon";
             known |= export && arg is "--schema" or "--chunk" or "--height-scale" or "--epoch-draft" or "--index";
             if (!known || index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException($"Unknown option or missing value: {arg}.");
@@ -178,7 +178,7 @@ internal static class WorldCommands
 
         var recipe = values.TryGetValue("--recipe", out string? recipePath) ? WorldRecipe.Read(recipePath) : null;
         if (recipe is not null && (flags.Any(flag => flag is "--no-gameplay" or "--no-hydro") ||
-            values.Keys.Any(key => key is "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape")))
+            values.Keys.Any(key => key is "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--dungeon")))
             throw new ArgumentException("Use --recipe <file> without individual world generation options.");
 
         var options = recipe?.Options ?? new WorldGenerationOptions
@@ -191,6 +191,17 @@ internal static class WorldCommands
             RiverCount = flags.Contains("--no-hydro") ? 0 : 42,
             Gameplay = flags.Contains("--no-gameplay") ? null : new GameplayProfile(),
         };
+        if (values.TryGetValue("--dungeon", out string? dungeon))
+        {
+            if (!Enum.TryParse<DungeonLayout>(dungeon, ignoreCase: true, out var layout) || !Enum.IsDefined(layout) ||
+                flags.Contains("--no-gameplay") || values.ContainsKey("--shape"))
+                throw new ArgumentException("Select --dungeon rooms or --dungeon cave for a gameplay instance.");
+            var dungeonSize = worldSize ?? (values.ContainsKey("--size") ? new WorldSize(width * 2f, height * 2f, 2f) : null);
+            recipe = WorldRecipe.CreateDungeon(FormattableString.Invariant($"dungeon-{seed}"), seed, layout, dungeonSize);
+            options = recipe.Options;
+        }
+        if (recipe?.Dungeon is not null && !values.ContainsKey("--schema"))
+            schema = WorldArchiveManifest.CurrentSchemaVersion;
         if (values.ContainsKey("--phase") || flags.Contains("--name-geography"))
         {
             recipe ??= WorldRecipe.Create(FormattableString.Invariant($"seed-{seed}"), options);

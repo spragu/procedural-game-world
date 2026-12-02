@@ -44,6 +44,7 @@ public enum BiomeId : byte
     CrystalFields,
     PetrifiedForest,
     MushroomGrove,
+    DungeonWall,
 }
 
 /// <summary>
@@ -114,6 +115,7 @@ public static class Biomes
                 BiomeId.CrystalFields => new(id, "Crystal Fields", "Mineral needles and shards of blue crystal.", false, true, DangerTier.High),
                 BiomeId.PetrifiedForest => new(id, "Petrified Forest", "Stone trunks standing above a floor of dust.", false, true, DangerTier.Moderate),
                 BiomeId.MushroomGrove => new(id, "Mushroom Grove", "Broad caps shelter a damp forest floor.", false, true, DangerTier.Moderate),
+                BiomeId.DungeonWall => new(id, "Dungeon Wall", "Solid rock between chambers.", false, false, DangerTier.Moderate),
                 BiomeId.Lake => new(id, "Lake", "Still inland freshwater.", true, false, DangerTier.Low),
                 BiomeId.Marsh => new(id, "Marsh", "Waterlogged reeds and slow black water.", false, true, DangerTier.Moderate),
                 BiomeId.Grassland => new(id, "Grassland", "Rolling prairie of wind-combed grass.", false, true, DangerTier.Low),
