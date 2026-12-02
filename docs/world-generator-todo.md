@@ -860,9 +860,12 @@ here gets those features only as a new pinned archive or a new registry epoch.
     for the 2-unit map and the original half-unit Elderglen packet. It disabled the pack for an ordinary
     map. Six game integration tests passed, including legacy packet and live negotiation checks.
   - Review [3.4], [10.2].
-- [ ] **P4-11 Game: run the new world as a fixed outworld.** Add a fixed-outworld manifest for local testing,
+- [x] **P4-11 Game: run the new world as a fixed outworld.** (game `3bbbac0b`) Add a fixed-outworld manifest for local testing,
   with the parcel area from R-3.
   - Done when: the server starts on it with `--fixed-outworld` and `--local-prototype`.
+  - Checked: the game CLI started on loopback with both flags, registered Windward Reach on the
+    NonLadder hub's northern terrace and loaded 534 prepared parcels. The fixed prototype uses the
+    R-3 area terms and pins its geometry at `002a607cec5f90ac435073ba8fef2dba4f558f907dc5f7a2f3709f878dc6d064`.
   - After P4-9, P4-10 and R-3. Review [10.2].
 - [ ] **P4-12 Game: playtest it.** Look at tile scale on screen (30 to 37 by 21 tiles), cover, crossings,
   site density and travel time: 3.9 to 9.8 minutes from a landing to the endgame at 10 to 4 units per second.
