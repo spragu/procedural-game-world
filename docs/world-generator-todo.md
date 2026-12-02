@@ -896,18 +896,21 @@ here gets those features only as a new pinned archive or a new registry epoch.
 
 Structure at the scale a fight happens at. Today a seed changes the outline of a world and not its layout.
 
-- [x] **P5-1 Cliffs and terraces.** In highland and badland biomes, quantize elevation into steps and mark
+- [x] **P5-1 Cliffs and terraces.** (`ebce12e`) In highland and badland biomes, quantize elevation into steps and mark
   the step edges as blocking where slope per world unit exceeds a threshold. Slope is computed and stored
   today and never consulted, so mountains and snow peaks are open ground.
   - Done when: a generated mountain range has blocking edges in the atlas traversal view.
   - After P3-1. Changes output. Review [4.3] change 2.
   - Seed 5 at 2 units per tile produced 1,702 blocked cliff edges with the standard obstacle catalogue.
     The traversal atlas displays the edges and schema 2 export preserves every classification.
-- [ ] **P5-2 Guaranteed passes.** Open passes through cliff lines with the trial-and-rollback pattern the
+- [x] **P5-2 Guaranteed passes.** (`6249e3d`) Open passes through cliff lines with the trial-and-rollback pattern the
   bridge planner already uses.
   - Done when: with cliffs on, nothing playable is cut off and the quality sweep accepts as many worlds as
     before.
   - After P5-1. Changes output. Review [4.3] change 2.
+  - The 300-seed sweep with `--cliff-passes` matched the baseline at 100/100 islands, 100/100 continents
+    and 97/100 archipelagos. The same three archipelago seeds failed the circuit check. A split-wall test
+    confirmed that a pass joins both sides at route clearance and keeps the remaining cliff edges blocked.
 - [ ] **P5-3 Danger sources.** `BuildDanger` is centre proximity raised to a power, plus noise and altitude.
   Replace the centre with a small set of danger sources: points or polylines with falloff. One source at the
   centre is today's radial layout.
