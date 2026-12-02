@@ -20,7 +20,7 @@ public sealed record WorldRecipe
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
     [Flags]
-    private enum CatalogueFeatures { None = 0, RegionThemes = 1, Sites = 2, Arenas = 4, LowObstacles = 8 }
+    private enum CatalogueFeatures { None = 0, RegionThemes = 1, Sites = 2, Arenas = 4, LowObstacles = 8, Concealment = 16 }
 
     private static readonly ConcurrentDictionary<CatalogueFeatures, IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new();
 
@@ -81,6 +81,7 @@ public sealed record WorldRecipe
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) ? 21
         : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) ? 20
         : options.Gameplay.ArenaCoverTemplate is not null ? 19
         : options.Gameplay.UseAuthoredTemplates ? 18
@@ -113,6 +114,7 @@ public sealed record WorldRecipe
         if (options.Gameplay?.UseAuthoredTemplates == true) features |= CatalogueFeatures.Sites;
         if (options.Gameplay?.ArenaCoverTemplate is not null) features |= CatalogueFeatures.Arenas;
         if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) == true) features |= CatalogueFeatures.LowObstacles;
+        if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) == true) features |= CatalogueFeatures.Concealment;
         return EmbeddedCatalogues.GetOrAdd(features, ReadCatalogueVersions);
     }
 
@@ -139,6 +141,11 @@ public sealed record WorldRecipe
         {
             Record("lowObstacles", core, "ProceduralWorld.Core.Catalogue.LowObstacles.");
             Record("lowScatter", core, "ProceduralWorld.Core.Catalogue.LowScatter.");
+        }
+        if (features.HasFlag(CatalogueFeatures.Concealment))
+        {
+            Record("concealmentObstacles", core, "ProceduralWorld.Core.Catalogue.ConcealmentObstacles.");
+            Record("concealmentScatter", core, "ProceduralWorld.Core.Catalogue.ConcealmentScatter.");
         }
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(versions);
 

@@ -1,0 +1,6 @@
+biomes: [TemperateForest, Rainforest, BorealForest]
+layers:
+  - archetypes: { overhanging-canopy: 1 }
+    spacing: 30
+    patch: { wavelength: 55, coverage: 0.64 }
+    slope: { max: 0.018 }

@@ -27,6 +27,8 @@ internal static class WorldArchiveCatalogueBuilder
             archetypes = archetypes.Concat(ObstacleCatalogue.Authored.Values);
         if (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) == true)
             archetypes = archetypes.Concat(ObstacleCatalogue.Low.Values);
+        if (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) == true)
+            archetypes = archetypes.Concat(ObstacleCatalogue.Concealment.Values);
         return archetypes;
     }
 

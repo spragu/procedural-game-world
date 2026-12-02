@@ -7,12 +7,20 @@ internal static class ScatterCatalogue
 {
     private static readonly Lazy<IReadOnlyList<ScatterRule>> Embedded = new(() =>
         Array.AsReadOnly(ReadEmbedded("Scatter", Parse).ToArray()));
-    private static readonly Lazy<IReadOnlyList<ScatterRule>> WithLow = new(() =>
-        Array.AsReadOnly(BuiltIn.Concat(ReadEmbedded("LowScatter", Parse)).ToArray()));
+    private static readonly Lazy<IReadOnlyList<ScatterRule>> Low = new(() =>
+        Array.AsReadOnly(ReadEmbedded("LowScatter", Parse).ToArray()));
+    private static readonly Lazy<IReadOnlyList<ScatterRule>> Concealment = new(() =>
+        Array.AsReadOnly(ReadEmbedded("ConcealmentScatter", Parse).ToArray()));
 
     internal static IReadOnlyList<ScatterRule> BuiltIn => Embedded.Value;
-    internal static IReadOnlyList<ScatterRule> For(WorldObstacleLayers layers) =>
-        layers.HasFlag(WorldObstacleLayers.Low) ? WithLow.Value : BuiltIn;
+    internal static IReadOnlyList<ScatterRule> For(WorldObstacleLayers layers)
+    {
+        if (layers == WorldObstacleLayers.None) return BuiltIn;
+        var rules = BuiltIn.ToList();
+        if (layers.HasFlag(WorldObstacleLayers.Low)) rules.AddRange(Low.Value);
+        if (layers.HasFlag(WorldObstacleLayers.Concealment)) rules.AddRange(Concealment.Value);
+        return rules.AsReadOnly();
+    }
 
     internal static ScatterRule LoadFile(string path)
     {

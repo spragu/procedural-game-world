@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 1.45 }
+collision: concealment
+height: tall
+tags: [wood, forest]
+variants: 1
+rotation: fixed

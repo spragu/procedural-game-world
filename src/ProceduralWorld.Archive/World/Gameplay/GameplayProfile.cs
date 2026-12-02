@@ -76,7 +76,7 @@ public sealed record GameplayProfile
         if (ArenaCoverTemplate is { } template && (template.Length is < 1 or > 64 ||
             template.Any(character => character is not (>= 'a' and <= 'z') and not '-')))
             throw new ArgumentOutOfRangeException(nameof(ArenaCoverTemplate));
-        if ((ExtraObstacles & ~WorldObstacleLayers.Low) != 0)
+        if ((ExtraObstacles & ~(WorldObstacleLayers.Low | WorldObstacleLayers.Concealment)) != 0)
             throw new ArgumentOutOfRangeException(nameof(ExtraObstacles));
     }
 

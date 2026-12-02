@@ -16,12 +16,17 @@ internal static class ObstacleCatalogue
     private static readonly Lazy<IReadOnlyDictionary<string, ObstacleArchetype>> LowEmbedded = new(() =>
         new ReadOnlyDictionary<string, ObstacleArchetype>(ReadEmbedded("LowObstacles", Parse)
             .ToDictionary(archetype => archetype.Id, StringComparer.Ordinal)));
+    private static readonly Lazy<IReadOnlyDictionary<string, ObstacleArchetype>> ConcealmentEmbedded = new(() =>
+        new ReadOnlyDictionary<string, ObstacleArchetype>(ReadEmbedded("ConcealmentObstacles", Parse)
+            .ToDictionary(archetype => archetype.Id, StringComparer.Ordinal)));
 
     internal static IReadOnlyDictionary<string, ObstacleArchetype> BuiltIn => Embedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Authored => AuthoredEmbedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Low => LowEmbedded.Value;
+    internal static IReadOnlyDictionary<string, ObstacleArchetype> Concealment => ConcealmentEmbedded.Value;
 
-    internal static ObstacleArchetype? Find(string id) => BuiltIn.GetValueOrDefault(id) ?? Authored.GetValueOrDefault(id) ?? Low.GetValueOrDefault(id);
+    internal static ObstacleArchetype? Find(string id) => BuiltIn.GetValueOrDefault(id) ?? Authored.GetValueOrDefault(id) ?? Low.GetValueOrDefault(id)
+        ?? Concealment.GetValueOrDefault(id);
 
     internal static ObstacleArchetype LoadFile(string path)
     {

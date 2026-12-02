@@ -1,0 +1,6 @@
+footprint: { shape: rectangle, width: 2.2, depth: 1.5 }
+collision: concealment
+height: low
+tags: [grass, grassland]
+variants: 1
+rotation: quarter-turns

@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 1.35 }
+collision: concealment
+height: low
+tags: [fog, marsh]
+variants: 1
+rotation: fixed

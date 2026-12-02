@@ -1,0 +1,6 @@
+biomes: [Marsh, SaltMarsh]
+layers:
+  - archetypes: { ground-mist: 1 }
+    spacing: 17
+    patch: { wavelength: 45, coverage: 0.71 }
+    slope: { max: 0.013 }
