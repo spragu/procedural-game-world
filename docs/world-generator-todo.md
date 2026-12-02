@@ -707,10 +707,14 @@ without it.
     and all 533 parcels contain open land. This keeps the new world's parcel count within the existing
     registry budget while leaving several hundred parcels available for the land economy.
   - Review [10.1], [10.3].
-- [ ] **R-4 Game: plot limits for 2-unit tiles.** Parcel preparation refuses more than 2,048 plots, and more
+- [x] **R-4 Game: plot limits for 2-unit tiles.** (game `cd1316fc`) Parcel preparation refuses more than 2,048 plots, and more
   than 150,000,000 plot-to-tile comparisons, which is 35 plots on a 2048 x 2048 map. An epoch's target plot
   area must be 64 to 4,096 tiles.
   - Done when: the limits admit the size from R-3 on a 2048 x 2048 map.
+  - Checked: the selected settings produced 533 parcels in 0.61 seconds, down from 9.95 seconds on
+    the same map. All eleven geometry hashes from R-2 and the selected-area hash matched. The registry packet
+    accepted the last tile of the full-size raster and its highest supported parcel ID after negotiation.
+    The registry, fixed-geometry, and packet tests passed.
   - After R-2 and R-3. Review [10.1], [10.2].
 - [ ] **R-5 Game: store parcel geometry as an artifact.** The registry stores geometry as JSON with one
   number per tile, and rebuilds it whenever a map is validated or a server loads it. Preparing about 2,000
