@@ -38,7 +38,12 @@ public static class WorldGenerator
 {
     public const int AlgorithmVersion = WorldFormatVersions.Generator;
 
-    internal static int VersionFor(WorldGenerationOptions options) => options.Terraces is null ? AlgorithmVersion : 8;
+    internal static int VersionFor(WorldGenerationOptions options) => options.Terraces switch
+    {
+        { OpenPasses: true } => 9,
+        not null => 8,
+        _ => AlgorithmVersion,
+    };
 
     /// <summary>
     /// Per-pass wall-clock timings from the most recent <see cref="Generate"/> call.
@@ -77,6 +82,7 @@ public static class WorldGenerator
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var fields = new Fields(w, h, execution.MaxDegreeOfParallelism, cancellationToken);
 
+        bool openPasses = options.Gameplay is not null && options.Terraces is { OpenPasses: true };
         int passCount = 9 + (options.Gameplay is null ? 0 : GameplayPlanner.PassCount) + (options.Terraces is null ? 0 : 1);
         var timings = new List<GenerationPassTiming>(passCount);
         var generationPasses = new List<GenerationPassVersion>(passCount);
@@ -110,11 +116,17 @@ public static class WorldGenerator
 
         int layoutVersion = WorldRecipe.LayoutVersion(options.Gameplay) ?? GameplayWorld.LayoutVersion;
         var map = new WorldMap(options, tiles, generatorVersion: VersionFor(options), gameplayLayoutVersion: layoutVersion);
-        if (options.Terraces is { } terraceOptions)
+        if (!openPasses && options.Terraces is { } terraceOptions)
             Time("cliff terraces", 1, () => TerraceTerrain.Apply(map, tiles, terraceOptions, cancellationToken));
         GameplayWorld? gameplay = null;
         if (options.Gameplay is { } profile)
-            gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken, Time, execution.ObstacleRules);
+        {
+            var planningTerrain = openPasses
+                ? new WorldMap(options with { Terraces = null }, tiles, generatorVersion: VersionFor(options), gameplayLayoutVersion: layoutVersion)
+                : map;
+            gameplay = GameplayPlanner.Build(planningTerrain, tiles, profile, cancellationToken, Time, execution.ObstacleRules,
+                terracedTerrain: openPasses ? map : null);
+        }
 
         clock.Stop();
         return new WorldGenerationResult(map, timings, clock.Elapsed, fields.MaxDegreeOfParallelism, gameplay, hydrology, generationPasses);

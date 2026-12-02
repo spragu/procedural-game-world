@@ -52,6 +52,9 @@ public static class TraversalPlanner
     internal static TraversalMap BuildForFoundations(WorldMap terrain, GameplayProfile profile, CancellationToken cancellationToken)
         => Build(terrain, profile, false, true, default, cancellationToken);
 
+    internal static TraversalMap BuildWithoutCliffs(WorldMap terrain, GameplayProfile profile, CancellationToken cancellationToken)
+        => Build(terrain, profile, false, false, default, cancellationToken, includeCliffs: false);
+
     internal static TraversalMap BuildForRoadConstruction(WorldMap terrain, GameplayProfile profile, CancellationToken cancellationToken)
         => Build(terrain, profile, true, false, default, cancellationToken);
 
@@ -60,7 +63,7 @@ public static class TraversalPlanner
         => Build(terrain, profile, false, false, collision, cancellationToken);
 
     private static TraversalMap Build(WorldMap terrain, GameplayProfile profile, bool bridgeRivers, bool foundationsOnly,
-        ReadOnlyMemory<WorldTileCollision> collision, CancellationToken cancellationToken)
+        ReadOnlyMemory<WorldTileCollision> collision, CancellationToken cancellationToken, bool includeCliffs = true)
     {
         ArgumentNullException.ThrowIfNull(terrain);
         ArgumentNullException.ThrowIfNull(profile);
@@ -73,7 +76,7 @@ public static class TraversalPlanner
         bool IsBlocked(int index)
         {
             if (!collision.IsEmpty && (collision.Span[index] & WorldTileCollision.BlocksWalking) != 0) return true;
-            if (terrain.Options.Terraces is not null && terrain.IsCliff(index % terrain.Width, index / terrain.Width)) return true;
+            if (includeCliffs && terrain.Options.Terraces is not null && terrain.IsCliff(index % terrain.Width, index / terrain.Width)) return true;
             var biome = terrain.Tiles[index].Biome;
             if (foundationsOnly) return !TerrainTraversalRules.Current.AllowsSiteOrLanding(biome);
             return !TerrainTraversalRules.Current.CanWalk(biome) && !(bridgeRivers && biome == BiomeId.River);

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ProceduralWorld.Core.World;
 
 /// <summary>Vertical units are measured against the same scale as the exported elevation layer.</summary>
@@ -6,6 +8,8 @@ public sealed record CliffTerraces
     public float ElevationScale { get; init; } = 40f;
     public float StepHeight { get; init; } = 2.5f;
     public float BlockingGrade { get; init; } = .8f;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OpenPasses { get; init; }
 
     internal void Validate()
     {

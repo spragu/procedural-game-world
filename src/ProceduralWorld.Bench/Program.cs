@@ -10,7 +10,7 @@ using ProceduralWorld.Core.World.Hydrology;
 bool isExport = args.Contains("--export");
 bool isArchiveQuality = args is ["--quality-archive", _];
 bool isCurator = args is ["--curate", ..];
-if (!isExport && !isArchiveQuality && !isCurator && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest")))
+if (!isExport && !isArchiveQuality && !isCurator && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest" or "--cliff-passes")))
 {
     Console.Error.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest] [--export <path>] [--help]");
     return 1;
@@ -23,6 +23,7 @@ if (args.Contains("--help"))
     Console.WriteLine("--quick: 512x320, two fixed seeds, two measured runs after warm-up.");
     Console.WriteLine("--gameplay: include terrain construction, routes, regions, and gameplay rendering.");
     Console.WriteLine("--quality: measure accepted/rejected gameplay layouts for 100 seeds per shape at 512x320; --quick uses 10 seeds.");
+    Console.WriteLine("--cliff-passes: run the quality sweep with terraces and passes enabled.");
     Console.WriteLine("--quality-archive <path>: measure the crossing spacing of a saved world.");
     Console.WriteLine("--curate <recipe.json> <output directory> [comma-separated seeds]: rank two or more worlds and write a contact sheet.");
     Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
@@ -82,7 +83,7 @@ if (isExport)
 
 if (args.Contains("--quality"))
 {
-    try { return QualitySweep(quick ? 10 : 100, cancellation.Token); }
+    try { return QualitySweep(quick ? 10 : 100, args.Contains("--cliff-passes"), cancellation.Token); }
     catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
     {
         Console.Error.WriteLine("Quality sweep cancelled.");
@@ -209,7 +210,7 @@ static BenchmarkSample Measure(WorldGenerationOptions options, CancellationToken
         allocated, result.MaxDegreeOfParallelism, result.Timings, fingerprint, result.Gameplay?.Quality, result.Hydrology);
 }
 
-static int QualitySweep(int seedCount, CancellationToken cancellationToken)
+static int QualitySweep(int seedCount, bool cliffPasses, CancellationToken cancellationToken)
 {
     const int minimumAcceptancePercent = 95;
     const int minimumLandmarks = 3;
@@ -217,7 +218,8 @@ static int QualitySweep(int seedCount, CancellationToken cancellationToken)
     float requiredRouteClearance = Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth) / 2f;
     float requiredArenaClearance = profile.ArenaRadius + profile.PlayerRadius;
     bool passed = true;
-    Console.WriteLine($"Gameplay layout v{GameplayWorld.LayoutVersion}; generator v{WorldGenerator.AlgorithmVersion}; " +
+    var terraces = cliffPasses ? new CliffTerraces { OpenPasses = true } : null;
+    Console.WriteLine($"Gameplay layout v{GameplayWorld.LayoutVersion}; terraces and passes {(cliffPasses ? "on" : "off")}; " +
         $"default profile at 512x320; seeds 0..{seedCount - 1}.");
     Console.WriteLine("Rejected seeds are reported, never silently replaced. Connected share is measured over walkable land.");
     foreach (ContinentShape shape in Enum.GetValues<ContinentShape>())
@@ -231,7 +233,7 @@ static int QualitySweep(int seedCount, CancellationToken cancellationToken)
             {
                 var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions
                 {
-                    Seed = seed, Shape = shape, Gameplay = profile,
+                    Seed = seed, Shape = shape, Gameplay = profile, Terraces = terraces,
                 }, cancellationToken: cancellationToken);
                 accepted.Add(result.Gameplay!.Quality);
             }

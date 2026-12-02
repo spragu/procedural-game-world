@@ -94,6 +94,7 @@ public static class WorldFingerprint
                 writer.Write(terraces.ElevationScale);
                 writer.Write(terraces.StepHeight);
                 writer.Write(terraces.BlockingGrade);
+                if (terraces.OpenPasses) writer.Write("open passes");
             }
         }
 

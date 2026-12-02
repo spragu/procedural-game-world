@@ -4,7 +4,8 @@ namespace ProceduralWorld.Core.World;
 
 internal static class TerraceTerrain
 {
-    internal static void Apply(WorldMap map, WorldTile[] tiles, CliffTerraces options, CancellationToken cancellationToken)
+    internal static void Apply(WorldMap map, WorldTile[] tiles, CliffTerraces options, CancellationToken cancellationToken,
+        ReadOnlySpan<GameplayReservation> protectedTiles = default)
     {
         float step = options.StepHeight / options.ElevationScale;
         float sea = map.Options.SeaLevel;
@@ -15,6 +16,7 @@ internal static class TerraceTerrain
             {
                 int index = map.Index(x, y);
                 var tile = tiles[index];
+                if (!protectedTiles.IsEmpty && protectedTiles[index] != GameplayReservation.None) continue;
                 if (!CliffTerraces.IsTerraceBiome(tile.Biome) || tile.Elevation <= sea) continue;
                 float terrace = sea + (MathF.Floor((tile.Elevation - sea) / step) + .5f) * step;
                 tiles[index] = CrossingPlanner.Surface(tile, tile.Biome, elevation: MathF.Min(1, terrace));

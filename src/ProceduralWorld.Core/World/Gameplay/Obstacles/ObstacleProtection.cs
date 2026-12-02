@@ -5,8 +5,13 @@ internal static class ObstacleProtection
     internal static GameplayReservation[] Build(RegionMap regions, ReadOnlySpan<GameplayReservation> reservations,
         IReadOnlyList<WorldRoute> routes, WorldRoadNetwork? network, IReadOnlyList<WorldLandmark> landmarks,
         IReadOnlyList<WorldSite> sites, IReadOnlyList<WorldEncounter> encounters, CancellationToken cancellationToken)
+        => Build(regions.Traversal, reservations, routes, network, landmarks, sites, encounters, regions.Regions, cancellationToken);
+
+    internal static GameplayReservation[] Build(TraversalMap traversal, ReadOnlySpan<GameplayReservation> reservations,
+        IReadOnlyList<WorldRoute> routes, WorldRoadNetwork? network, IReadOnlyList<WorldLandmark> landmarks,
+        IReadOnlyList<WorldSite> sites, IReadOnlyList<WorldEncounter> encounters, IReadOnlyList<WorldRegion> regions,
+        CancellationToken cancellationToken)
     {
-        var traversal = regions.Traversal;
         var terrain = traversal.Terrain;
         var profile = traversal.Profile;
         float tileSize = traversal.Scale.TileSize;
@@ -34,7 +39,7 @@ internal static class ObstacleProtection
         foreach (var encounter in encounters)
             foreach (var spawn in encounter.SpawnPoints)
                 Protect(spawn, encounter.ActorRadius);
-        foreach (var region in regions.Regions)
+        foreach (var region in regions)
             Protect(region.Anchor, profile.PlayerRadius);
         return protectedTiles;
 

@@ -12,6 +12,8 @@ internal static partial class GameplayPlanner
         new("gameplay progression", 2, 0x50524F4752455353UL, PlanProgression);
     private static readonly GameplayPass<ProgressionLayout, ConstructedLayout> Construction =
         new("gameplay construction", 1, 0x434F4E5354525543UL, ConstructTerrain);
+    private static readonly GameplayPass<(ConstructedLayout Before, WorldMap Terrain), ConstructedLayout> CliffPasses =
+        new("cliff terraces and passes", 1, 0x434C494646504153UL, AddCliffPasses);
     private static readonly GameplayPass<ConstructedLayout, ValidatedLayout> Regions =
         new("gameplay regions", 1, 0x524547494F4E5321UL, ValidateTerrain);
     private static readonly GameplayPass<ValidatedLayout, PlannedActivities> SitesAndEncounters =
@@ -24,7 +26,8 @@ internal static partial class GameplayPlanner
         new("gameplay obstacle validation", 1, 0x56414C4944415445UL, ValidateObstaclePlacement);
 
     public static GameplayWorld Build(WorldMap terrain, WorldTile[] tiles, GameplayProfile profile,
-        CancellationToken cancellationToken, Action<string, int, Action>? time = null, IReadOnlyList<ScatterRule>? obstacleRules = null)
+        CancellationToken cancellationToken, Action<string, int, Action>? time = null, IReadOnlyList<ScatterRule>? obstacleRules = null,
+        WorldMap? terracedTerrain = null)
     {
         if (profile.ContentDensity is { } density)
         {
@@ -39,6 +42,7 @@ internal static partial class GameplayPlanner
         var crossings = Run(Crossings, new GameplayInput(terrain, tiles, profile));
         var progression = Run(Progression, crossings);
         var construction = Run(Construction, progression);
+        if (terracedTerrain is not null) construction = Run(CliffPasses, (construction, terracedTerrain));
         var regions = Run(Regions, construction);
         var activities = Run(SitesAndEncounters, regions);
         var obstructed = Run(Obstacles, (activities, obstacleRules ?? ScatterCatalogue.BuiltIn));
@@ -66,6 +70,20 @@ internal static partial class GameplayPlanner
         var cancellationToken = context.CancellationToken;
         var crossings = CrossingPlanner.Build(terrain, tiles, profile, cancellationToken);
         return new(input, crossings, TraversalPlanner.Build(terrain, profile, cancellationToken));
+    }
+
+    private static ConstructedLayout AddCliffPasses((ConstructedLayout Before, WorldMap Terrain) input, GameplayPassContext context)
+    {
+        var (before, terrain) = input;
+        var layout = before.Layout;
+        var (oldTerrain, tiles, profile) = layout.Input;
+        var cancellation = context.CancellationToken;
+        var traversal = TraversalPlanner.Build(oldTerrain, profile, cancellation);
+        var protectedTiles = ObstacleProtection.Build(traversal, before.Reservations, [layout.Primary, layout.Alternate],
+            before.RoadNetwork, layout.Landmarks, [], [], [], cancellation);
+        TerraceTerrain.Apply(terrain, tiles, terrain.Options.Terraces!, cancellation, protectedTiles);
+        CliffPassPlanner.OpenPasses(terrain, tiles, profile, cancellation, protectedTiles);
+        return before with { Layout = layout with { Input = new GameplayInput(terrain, tiles, profile) } };
     }
 
     private static PlannedActivities PopulateSitesAndEncounters(ValidatedLayout validated, GameplayPassContext context)

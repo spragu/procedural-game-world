@@ -114,6 +114,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             writer.WriteNumber("elevationScale", terraces.ElevationScale);
             writer.WriteNumber("stepHeight", terraces.StepHeight);
             writer.WriteNumber("blockingGrade", terraces.BlockingGrade);
+            if (terraces.OpenPasses) writer.WriteBoolean("openPasses", true);
             writer.WriteEndObject();
         }
         writer.WriteEndObject();
@@ -121,12 +122,15 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
 
     private static CliffTerraces ReadTerraces(JsonElement terraces)
     {
-        var fields = ReadFields(terraces, "terraces", 3);
+        var fields = ReadFields(terraces, "terraces", 4);
+        bool hasPasses = fields.TryGetValue("openPasses", out var passes);
+        if (fields.Count != (hasPasses ? 4 : 3)) throw new JsonException("Unexpected terrace fields.");
         return new CliffTerraces
         {
             ElevationScale = Field(fields, "elevationScale").GetSingle(),
             StepHeight = Field(fields, "stepHeight").GetSingle(),
             BlockingGrade = Field(fields, "blockingGrade").GetSingle(),
+            OpenPasses = hasPasses && passes.GetBoolean(),
         };
     }
 
