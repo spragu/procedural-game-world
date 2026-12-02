@@ -80,6 +80,8 @@ public sealed record WorldGenerationOptions
     public CliffTerraces? Terraces { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<DangerSource>? DangerSources { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorldTerrainLayout? TerrainLayout { get; init; }
 
     /// <summary>
     /// Normalised distance from each map edge reserved as guaranteed open ocean.
@@ -146,6 +148,8 @@ public sealed record WorldGenerationOptions
     {
         Terraces?.Validate();
         if (DangerSources is { } sources) DangerSource.Validate(sources);
+        if (TerrainLayout is { } layout && !Enum.IsDefined(typeof(WorldTerrainLayout), layout))
+            throw new ArgumentOutOfRangeException(nameof(TerrainLayout));
         if (Width is < 16 or > 4096) throw new ArgumentOutOfRangeException(nameof(Width));
         if (Height is < 16 or > 4096) throw new ArgumentOutOfRangeException(nameof(Height));
         if (RiverCount < 0) throw new ArgumentOutOfRangeException(nameof(RiverCount));

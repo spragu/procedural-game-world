@@ -40,6 +40,7 @@ public static class WorldGenerator
 
     internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
+        { TerrainLayout: not null } => 11,
         { DangerSources: not null } => 10,
         { Terraces.OpenPasses: true } => 9,
         { Terraces: not null } => 8,
@@ -69,6 +70,7 @@ public static class WorldGenerator
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
+        options = WorldArchetypes.Configure(options);
         var gameplayProfile = options.GetGameplayProfile();
         if (gameplayProfile != options.Gameplay)
             options = options with { Gameplay = gameplayProfile };
@@ -139,7 +141,7 @@ public static class WorldGenerator
         Action<string, int, Action, float[]> run)
     {
         run("mask", 1, () => BuildContinentMaskV1(options, fields), fields.Scratch);
-        run("elevation", 1, () => BuildElevationV1(options, fields), fields.Elevation);
+        run("elevation", options.TerrainLayout is null ? 1 : 2, () => BuildElevationV1(options, fields), fields.Elevation);
         run("sea level", 1, () => CalibrateSeaLevelV1(options, fields), fields.Elevation);
     }
 
@@ -302,6 +304,7 @@ public static class WorldGenerator
                 float land = baseH * 0.72f + 0.34f;
                 land += ridge * o.MountainStrength * mountainWeight;
                 land += detail.Sample(u, v) * 0.035f;
+                if (o.TerrainLayout is { } layout) land += WorldArchetypes.LandRelief(layout, u, v);
 
                 // Ocean floor still has structure so deep water is not a flat slab.
                 float floor = 0.06f + baseH * 0.20f;

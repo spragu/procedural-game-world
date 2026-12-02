@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "twin-peaks",
+  "options": {
+    "seed": 5,
+    "width": 512,
+    "height": 320,
+    "shape": "continent",
+    "gameplay": {
+      "worldExtent": 1024,
+      "playerRadius": 1,
+      "movementSpeed": 6,
+      "minimumRouteWidth": 6,
+      "arenaRadius": 24,
+      "arenaExitWidth": 8,
+      "minimumLandmarkDistance": 80,
+      "maximumStarterDanger": 0.16,
+      "regionCount": 12,
+      "sitesPerRegion": 3,
+      "minimumSiteSpacing": 48,
+      "coastalLandingCount": 4
+    },
+    "oceanRim": 0.18,
+    "seaLevel": 0.42,
+    "terrainScale": 2.6,
+    "coastWarp": 0.34,
+    "mountainStrength": 0.42,
+    "latitudeStrength": 0.85,
+    "temperatureBias": 0,
+    "moistureBias": 0,
+    "riverCount": 42,
+    "transitionSoftness": 0.055,
+    "difficultyStrength": 0.85,
+    "difficultyCurve": 1.6,
+    "difficultyWarp": 0.28,
+    "terrainLayout": "twinPeaks"
+  },
+  "layoutArchetype": "twin-peaks",
+  "generatorVersion": 11,
+  "gameplayLayoutVersion": 15,
+  "catalogueVersions": {
+    "biomes": "28f5b11f1cc4285c86722354ad7d0d7c311cd5a8fa9a27a228f06d2ad19af951",
+    "gameplayScale": "5a22d07ad8769b07a19df32a22db741eb217d409d851f711187e4d6c081e13c8",
+    "obstacles": "693b30431e052e48ae9067ebb9819778a4c75d425faaf9e5067a9feaaa910e24",
+    "scatter": "bf8361815e9a30ca4d6983f0a5f97ce0a28d001ca687dd76a83e5ac292086601",
+    "structures": "78fd9da289257a311448d23091c10da51cc3cfc7bf3839a61080a69cc63aec22",
+    "traversal": "2e2ce4ba190fe82adcbcc0c68554c7748ec9ed620f0bafe53fef648f57fc9963"
+  },
+  "overrideLayer": null
+}

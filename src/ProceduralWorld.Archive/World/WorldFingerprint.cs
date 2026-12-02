@@ -112,6 +112,11 @@ public static class WorldFingerprint
                     }
                 }
             }
+            if (options.TerrainLayout is { } layout)
+            {
+                writer.Write("terrain layout");
+                writer.Write((byte)layout);
+            }
         }
 
         hash.AppendData(header.GetBuffer().AsSpan(0, (int)header.Length));

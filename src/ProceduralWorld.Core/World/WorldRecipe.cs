@@ -34,9 +34,10 @@ public sealed record WorldRecipe
     public static WorldRecipe Create(string id, WorldGenerationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        options = WorldArchetypes.Configure(options);
         return new WorldRecipe
         {
-            Version = CurrentVersion, Id = id, Options = options, LayoutArchetype = CenteredExpedition,
+            Version = CurrentVersion, Id = id, Options = options, LayoutArchetype = WorldArchetypes.Name(options.TerrainLayout),
             GeneratorVersion = WorldGenerator.VersionFor(options), GameplayLayoutVersion = LayoutVersion(options),
             CatalogueVersions = EmbeddedCatalogues.Value,
         };
@@ -62,8 +63,9 @@ public sealed record WorldRecipe
     public WorldGenerationResult Generate(CancellationToken cancellationToken = default)
     {
         Validate();
-        if (LayoutArchetype != CenteredExpedition || GeneratorVersion != WorldGenerator.VersionFor(Options)
-            || GameplayLayoutVersion != LayoutVersion(Options))
+        var effective = WorldArchetypes.Configure(Options);
+        if (LayoutArchetype != WorldArchetypes.Name(effective.TerrainLayout) || GeneratorVersion != WorldGenerator.VersionFor(effective)
+            || GameplayLayoutVersion != LayoutVersion(effective))
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded generator and layout version.");
         var catalogues = EmbeddedCatalogues.Value;
         if (catalogues.Count != CatalogueVersions.Count ||
@@ -71,7 +73,7 @@ public sealed record WorldRecipe
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded catalogue versions.");
         if (OverrideLayer is not null)
             throw new InvalidDataException($"Recipe '{Id}' requires an authored override pass.");
-        return WorldGenerator.GenerateDetailed(Options, cancellationToken: cancellationToken);
+        return WorldGenerator.GenerateDetailed(effective, cancellationToken: cancellationToken);
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null

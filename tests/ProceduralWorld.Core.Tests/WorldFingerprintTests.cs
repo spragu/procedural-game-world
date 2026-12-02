@@ -42,6 +42,7 @@ public sealed class WorldFingerprintTests
             null when property.PropertyType == typeof(WorldSize?) => new WorldSize(16f, 16f, 1f),
             null when property.PropertyType == typeof(CliffTerraces) => new CliffTerraces(),
             null when property.PropertyType == typeof(IReadOnlyList<DangerSource>) => new DangerSource[] { new() { Points = [new(.5f, .5f)] } },
+            null when property.PropertyType == typeof(WorldTerrainLayout?) => WorldTerrainLayout.TwinPeaks,
             _ => throw new InvalidOperationException($"Missing fingerprint test value for {propertyName}."),
         });
 

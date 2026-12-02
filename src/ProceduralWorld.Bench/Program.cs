@@ -10,7 +10,8 @@ using ProceduralWorld.Core.World.Hydrology;
 bool isExport = args.Contains("--export");
 bool isArchiveQuality = args is ["--quality-archive", _];
 bool isCurator = args is ["--curate", ..];
-if (!isExport && !isArchiveQuality && !isCurator && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest" or "--cliff-passes")))
+bool isRecipeQuality = args is ["--quality-recipe", _] or ["--quality-recipe", _, "--quick"];
+if (!isExport && !isArchiveQuality && !isCurator && !isRecipeQuality && args.Any(argument => argument is not ("--quick" or "--help" or "--gameplay" or "--quality" or "--largest" or "--cliff-passes")))
 {
     Console.Error.WriteLine("Usage: ProceduralWorld.Bench [--quick] [--gameplay] [--quality] [--largest] [--export <path>] [--help]");
     return 1;
@@ -24,6 +25,7 @@ if (args.Contains("--help"))
     Console.WriteLine("--gameplay: include terrain construction, routes, regions, and gameplay rendering.");
     Console.WriteLine("--quality: measure accepted/rejected gameplay layouts for 100 seeds per shape at 512x320; --quick uses 10 seeds.");
     Console.WriteLine("--cliff-passes: run the quality sweep with terraces and passes enabled.");
+    Console.WriteLine("--quality-recipe <recipe.json> [--quick]: run the same quality sweep over one recipe's layout.");
     Console.WriteLine("--quality-archive <path>: measure the crossing spacing of a saved world.");
     Console.WriteLine("--curate <recipe.json> <output directory> [comma-separated seeds]: rank two or more worlds and write a contact sheet.");
     Console.WriteLine("--largest: benchmark only 4096x4096; combine with --quick for two seeds and two repetitions.");
@@ -81,13 +83,22 @@ if (isExport)
     }
 }
 
-if (args.Contains("--quality"))
+if (args.Contains("--quality") || isRecipeQuality)
 {
-    try { return QualitySweep(quick ? 10 : 100, args.Contains("--cliff-passes"), cancellation.Token); }
+    try
+    {
+        var recipe = isRecipeQuality ? WorldRecipe.Read(args[1]) : null;
+        return QualitySweep(quick ? 10 : 100, args.Contains("--cliff-passes"), cancellation.Token, recipe);
+    }
     catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
     {
         Console.Error.WriteLine("Quality sweep cancelled.");
         return 130;
+    }
+    catch (Exception exception) when (exception is ArgumentException or IOException or InvalidDataException or System.Text.Json.JsonException)
+    {
+        Console.Error.WriteLine(exception.Message);
+        return 1;
     }
 }
 
@@ -210,19 +221,22 @@ static BenchmarkSample Measure(WorldGenerationOptions options, CancellationToken
         allocated, result.MaxDegreeOfParallelism, result.Timings, fingerprint, result.Gameplay?.Quality, result.Hydrology);
 }
 
-static int QualitySweep(int seedCount, bool cliffPasses, CancellationToken cancellationToken)
+static int QualitySweep(int seedCount, bool cliffPasses, CancellationToken cancellationToken, WorldRecipe? recipe)
 {
     const int minimumAcceptancePercent = 95;
     const int minimumLandmarks = 3;
-    var profile = new GameplayProfile();
+    var profile = recipe is null ? new GameplayProfile() : recipe.Options.Gameplay ??
+        throw new InvalidDataException("The quality sweep requires a recipe with gameplay enabled.");
     float requiredRouteClearance = Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth) / 2f;
     float requiredArenaClearance = profile.ArenaRadius + profile.PlayerRadius;
     bool passed = true;
     var terraces = cliffPasses ? new CliffTerraces { OpenPasses = true } : null;
-    Console.WriteLine($"Gameplay layout v{GameplayWorld.LayoutVersion}; terraces and passes {(cliffPasses ? "on" : "off")}; " +
-        $"default profile at 512x320; seeds 0..{seedCount - 1}.");
+    var sweepOptions = recipe?.Options;
+    Console.WriteLine(recipe is null
+        ? $"Gameplay layout v{GameplayWorld.LayoutVersion}; terraces and passes {(cliffPasses ? "on" : "off")}; default profile at 512x320; seeds 0..{seedCount - 1}."
+        : $"{recipe.LayoutArchetype} layout v{recipe.GameplayLayoutVersion}; {sweepOptions!.Width}x{sweepOptions.Height}; seeds 0..{seedCount - 1}.");
     Console.WriteLine("Rejected seeds are reported, never silently replaced. Connected share is measured over walkable land.");
-    foreach (ContinentShape shape in Enum.GetValues<ContinentShape>())
+    foreach (ContinentShape shape in sweepOptions is null ? Enum.GetValues<ContinentShape>() : [sweepOptions.Shape])
     {
         var accepted = new List<GameplayQualityReport>();
         var failures = new List<(int Seed, string Reason)>();
@@ -231,10 +245,10 @@ static int QualitySweep(int seedCount, bool cliffPasses, CancellationToken cance
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var result = WorldGenerator.GenerateDetailed(new WorldGenerationOptions
-                {
-                    Seed = seed, Shape = shape, Gameplay = profile, Terraces = terraces,
-                }, cancellationToken: cancellationToken);
+                var result = recipe is null
+                    ? WorldGenerator.GenerateDetailed(new() { Seed = seed, Shape = shape, Gameplay = profile, Terraces = terraces },
+                        cancellationToken: cancellationToken)
+                    : (recipe with { Options = sweepOptions! with { Seed = seed }, OriginalSource = null }).Generate(cancellationToken);
                 accepted.Add(result.Gameplay!.Quality);
             }
             catch (GameplayGenerationException exception)
