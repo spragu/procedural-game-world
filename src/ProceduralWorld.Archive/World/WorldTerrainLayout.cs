@@ -3,4 +3,5 @@ namespace ProceduralWorld.Core.World;
 public enum WorldTerrainLayout : byte
 {
     TwinPeaks = 1,
+    SpineRange = 2,
 }

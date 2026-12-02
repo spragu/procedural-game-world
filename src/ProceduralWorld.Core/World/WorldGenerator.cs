@@ -40,7 +40,8 @@ public static class WorldGenerator
 
     internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
-        { TerrainLayout: not null } => 11,
+        { TerrainLayout: WorldTerrainLayout.SpineRange } => 12,
+        { TerrainLayout: WorldTerrainLayout.TwinPeaks } => 11,
         { DangerSources: not null } => 10,
         { Terraces.OpenPasses: true } => 9,
         { Terraces: not null } => 8,
