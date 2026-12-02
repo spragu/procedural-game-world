@@ -918,10 +918,13 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   - Changes output. Review [4.4].
   - Seed 5 produced two land areas above 0.8 danger with a separating sample below 0.65. The schema 2
     archive round-tripped the point and polyline. A sole centered radial source reproduced the original terrain.
-- [ ] **P5-4 Roads without a single centre.** `DestinationScore` and `RoadNetworkPlanner.Polar` both assume
+- [x] **P5-4 Roads without a single centre.** (`1a8aaeb`) `DestinationScore` and `RoadNetworkPlanner.Polar` both assume
   one centre. Connect landings to the nearest source through junctions.
   - Done when: a two-source world passes route and clearance validation.
   - After P5-3. Changes output. Review [4.4].
+  - A two-source continent sent its four landings through junctions to their nearest source. Both
+    destinations received approaches, every road step cleared the required radius, and the archive
+    retained both destination nodes. The quick sweep accepted all 30 legacy worlds.
 - [ ] **P5-5 Layout archetypes.** One at a time, each selectable in a recipe:
   - [ ] Twin peaks
   - [ ] Spine range with passes (needs P5-2)
