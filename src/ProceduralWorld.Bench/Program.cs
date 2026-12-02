@@ -29,6 +29,7 @@ if (args.Contains("--help"))
     Console.WriteLine("--export [path]: export a generated world to a .pworld archive file (default: world.pworld).");
     Console.WriteLine("--schema 1|2: select the archive schema when exporting (default: 1).");
     Console.WriteLine("  --recipe <file>: generate from a reviewed recipe instead of individual world options.");
+    Console.WriteLine("  --epoch-draft <file>: write proposed landings and required bosses for the exported registry map.");
     Console.WriteLine("  Export options: --seed <int>, --world-size <WxH in world units> --tile-size <units>, --size <WxH tiles>, --shape <Shape>, --chunk <int>, --height-scale <float>, --no-gameplay, --no-hydro.");
     return 0;
 }
@@ -72,7 +73,7 @@ if (isExport)
         Console.Error.WriteLine("Export cancelled.");
         return 130;
     }
-    catch (ArgumentException exception)
+    catch (Exception exception) when (exception is ArgumentException or IOException or InvalidDataException or System.Text.Json.JsonException)
     {
         Console.Error.WriteLine(exception.Message);
         return 1;
@@ -309,6 +310,17 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
     if (exportIndex >= 0 && exportIndex + 1 < args.Length && !args[exportIndex + 1].StartsWith("--", StringComparison.Ordinal))
         exportPath = args[exportIndex + 1];
 
+    int epochIndex = Array.IndexOf(args, "--epoch-draft");
+    string? epochPath = null;
+    if (epochIndex >= 0)
+    {
+        if (epochIndex + 1 >= args.Length || args[epochIndex + 1].StartsWith("--", StringComparison.Ordinal))
+            throw new ArgumentException("Use --epoch-draft <file> to name the generated draft.");
+        epochPath = args[epochIndex + 1];
+        if (Path.GetFullPath(epochPath).Equals(Path.GetFullPath(exportPath), StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The epoch draft and world archive must use distinct files.");
+    }
+
     int schema = WorldArchiveManifest.LegacySchemaVersion;
     int schemaIndex = Array.IndexOf(args, "--schema");
     if (schemaIndex >= 0 && (schemaIndex + 1 >= args.Length || !int.TryParse(args[schemaIndex + 1], out schema) ||
@@ -430,6 +442,12 @@ static int ExportWorld(string[] args, CancellationToken cancellationToken)
     Console.WriteLine($"Fingerprint: {package.Manifest.Fingerprint}");
     Console.WriteLine($"ContentHash: {package.Manifest.ContentHash}");
     Console.WriteLine($"Chunks: {package.Manifest.Chunks.Count} ({package.Manifest.Dimensions.ChunksX}x{package.Manifest.Dimensions.ChunksY})");
+    if (epochPath is not null)
+    {
+        var draft = WorldEpochDraft.ReadArchive(exportPath, cancellationToken);
+        draft.Write(epochPath);
+        Console.WriteLine($"Epoch draft written with {draft.Landings.Count} landings and {draft.Bosses.Count} required bosses.");
+    }
     return 0;
 }
 
