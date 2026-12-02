@@ -42,12 +42,32 @@ public sealed class GameplayQualityTests
         {
             float number => number + 0.01f,
             int count => (object)(count + 1),
+            null when propertyName == nameof(GameplayProfile.ContentDensity) => new GameplayContentDensity(),
             _ => throw new InvalidOperationException(propertyName),
         });
         var options = new WorldGenerationOptions { Width = 16, Height = 16, Gameplay = profile };
         var tiles = new WorldTile[256];
         Assert.NotEqual(WorldFingerprint.Compute(new WorldMap(options, tiles)),
             WorldFingerprint.Compute(new WorldMap(options with { Gameplay = changed }, tiles)));
+    }
+
+    [Fact]
+    public void DensityAreasContributeToWorldIdentityAndRejectInvalidValues()
+    {
+        var density = new GameplayContentDensity();
+        var profile = new GameplayProfile { ContentDensity = density };
+        var options = new WorldGenerationOptions { Width = 16, Height = 16, Gameplay = profile };
+        var tiles = new WorldTile[256];
+        string fingerprint = WorldFingerprint.Compute(new WorldMap(options, tiles));
+        foreach (var field in typeof(GameplayContentDensity).GetProperties().Where(field => field.PropertyType == typeof(double)))
+        {
+            var changed = density with { };
+            field.SetValue(changed, (double)field.GetValue(density)! + 1);
+            Assert.NotEqual(fingerprint,
+                WorldFingerprint.Compute(new WorldMap(options with { Gameplay = profile with { ContentDensity = changed } }, tiles)));
+            field.SetValue(changed, double.NaN);
+            Assert.Throws<ArgumentOutOfRangeException>(() => (profile with { ContentDensity = changed }).Validate());
+        }
     }
 
     [MultiCoreFact]

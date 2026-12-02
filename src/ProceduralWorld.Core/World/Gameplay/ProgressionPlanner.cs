@@ -31,6 +31,21 @@ internal static class ProgressionPlanner
         }
         if (landmarks.Count != 2)
             throw new GameplayGenerationException("No separated frontier and heartland landmarks fit along the interior approach. Try another seed or a smaller physical extent.");
+        if (profile.ContentDensity is { } density)
+        {
+            double worldArea = (double)traversal.Scale.Width * traversal.Scale.Height;
+            int totalLandmarks = GameplayContentDensity.Count(worldArea, density.AreaPerLandmark, 3, 8);
+            for (int index = 0; index < totalLandmarks - 3; index++)
+            {
+                float target = (index + 1f) / (totalLandmarks - 2);
+                var stage = target < .5f ? ProgressionStage.Frontier : ProgressionStage.Heartland;
+                var pattern = stage == ProgressionStage.Frontier ? LandmarkPattern.Gatehouse : LandmarkPattern.Terraces;
+                string name = stage == ProgressionStage.Frontier ? $"Frontier Outpost {index + 1}" : $"Heartland Court {index + 1}";
+                AddMilestone(stage, pattern, name, target, Math.Max(.06f, target - .12f), Math.Min(.94f, target + .12f),
+                    profile.ArenaRadius * .48f);
+            }
+            landmarks.Sort(static (left, right) => left.RouteDistance.CompareTo(right.RouteDistance));
+        }
         landmarks.Add(endgame with
         {
             Name = "Meridian Heart",

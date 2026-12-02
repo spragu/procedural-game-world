@@ -79,6 +79,13 @@ public static class WorldFingerprint
                 writer.Write(gameplay.SitesPerRegion);
                 writer.Write(gameplay.MinimumSiteSpacing);
                 writer.Write(gameplay.CoastalLandingCount);
+                if (gameplay.ContentDensity is { } density)
+                {
+                    writer.Write(density.AreaPerRegion);
+                    writer.Write(density.PlayableAreaPerSite);
+                    writer.Write(density.AreaPerLandmark);
+                    writer.Write(density.AreaPerLanding);
+                }
             }
         }
 

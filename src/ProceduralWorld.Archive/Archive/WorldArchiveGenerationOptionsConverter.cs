@@ -122,7 +122,10 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (gameplay.ValueKind == JsonValueKind.Null)
             return null;
 
-        var fields = ReadFields(gameplay, "gameplay", 12);
+        var fields = ReadFields(gameplay, "gameplay", 13);
+        bool hasDensity = fields.TryGetValue("contentDensity", out var contentDensity);
+        if (fields.Count == 13 && !hasDensity)
+            throw new InvalidDataException("Archive option 'gameplay' contains an unknown field.");
         return new GameplayProfile
         {
             WorldExtent = Field(fields, "worldExtent").GetSingle(),
@@ -137,6 +140,19 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             SitesPerRegion = Field(fields, "sitesPerRegion").GetInt32(),
             MinimumSiteSpacing = Field(fields, "minimumSiteSpacing").GetSingle(),
             CoastalLandingCount = Field(fields, "coastalLandingCount").GetInt32(),
+            ContentDensity = hasDensity ? ReadDensity(contentDensity) : null,
+        };
+    }
+
+    private static GameplayContentDensity ReadDensity(JsonElement density)
+    {
+        var fields = ReadFields(density, "contentDensity", 4);
+        return new GameplayContentDensity
+        {
+            AreaPerRegion = Field(fields, "areaPerRegion").GetDouble(),
+            PlayableAreaPerSite = Field(fields, "playableAreaPerSite").GetDouble(),
+            AreaPerLandmark = Field(fields, "areaPerLandmark").GetDouble(),
+            AreaPerLanding = Field(fields, "areaPerLanding").GetDouble(),
         };
     }
 
@@ -160,6 +176,15 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         writer.WriteNumber("sitesPerRegion", profile.SitesPerRegion);
         writer.WriteNumber("minimumSiteSpacing", profile.MinimumSiteSpacing);
         writer.WriteNumber("coastalLandingCount", profile.CoastalLandingCount);
+        if (profile.ContentDensity is { } density)
+        {
+            writer.WriteStartObject("contentDensity");
+            writer.WriteNumber("areaPerRegion", density.AreaPerRegion);
+            writer.WriteNumber("playableAreaPerSite", density.PlayableAreaPerSite);
+            writer.WriteNumber("areaPerLandmark", density.AreaPerLandmark);
+            writer.WriteNumber("areaPerLanding", density.AreaPerLanding);
+            writer.WriteEndObject();
+        }
         writer.WriteEndObject();
     }
 

@@ -26,6 +26,15 @@ internal static partial class GameplayPlanner
     public static GameplayWorld Build(WorldMap terrain, WorldTile[] tiles, GameplayProfile profile,
         CancellationToken cancellationToken, Action<string, int, Action>? time = null, IReadOnlyList<ScatterRule>? obstacleRules = null)
     {
+        if (profile.ContentDensity is { } density)
+        {
+            double worldArea = (double)terrain.Scale.Width * terrain.Scale.Height;
+            profile = profile with
+            {
+                RegionCount = GameplayContentDensity.Count(worldArea, density.AreaPerRegion, 1, GameplayProfile.MaximumRegionCount),
+                CoastalLandingCount = GameplayContentDensity.Count(worldArea, density.AreaPerLanding, 4, 8),
+            };
+        }
         uint worldSeed = unchecked((uint)terrain.Options.Seed);
         var crossings = Run(Crossings, new GameplayInput(terrain, tiles, profile));
         var progression = Run(Progression, crossings);

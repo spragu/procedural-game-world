@@ -29,7 +29,8 @@ internal static class SitePlanner
         var profile = traversal.Profile;
         cancellationToken.ThrowIfCancellationRequested();
         if (reservations.Length != terrain.TileCount) throw new ArgumentException("Reservation dimensions do not match the terrain.", nameof(reservations));
-        if (profile.SitesPerRegion == 0) return [];
+        var density = profile.ContentDensity;
+        if (density is null && profile.SitesPerRegion == 0) return [];
 
         var candidates = new List<int>[regions.Regions.Count + 1];
         for (int region = 0; region < candidates.Length; region++) candidates[region] = [];
@@ -40,16 +41,27 @@ internal static class SitePlanner
         }
 
         var sites = new List<WorldSite>();
+        double areaPerTile = (double)traversal.Scale.TileSize * traversal.Scale.TileSize;
+        double allocatedSites = 0;
         foreach (var region in regions.Regions)
         {
-            for (int slot = 0; slot < profile.SitesPerRegion; slot++)
+            int target = profile.SitesPerRegion;
+            if (density is not null)
+            {
+                int previousBudget = GameplayContentDensity.Count(allocatedSites, 1, 0, int.MaxValue);
+                allocatedSites += Math.Min(6, region.TileCount * areaPerTile / density.PlayableAreaPerSite);
+                target = GameplayContentDensity.Count(allocatedSites, 1, 0, int.MaxValue) - previousBudget;
+            }
+            int end = sites.Count + target;
+            int attempts = density is null ? target : 6;
+            for (int slot = 0; slot < attempts && sites.Count < end; slot++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var kind = (WorldSiteKind)(slot % 3);
                 var recipe = SiteCatalog.Get(region.Theme, kind);
                 var random = new SplitMix64(unchecked(seed ^ ((ulong)region.Id << 32) ^
                     (ulong)(slot + 1) * 0x9E3779B97F4A7C15UL));
-                if (random.NextUInt() % (uint)recipe.RarityDenominator != 0) continue;
+                if (random.NextUInt() % (uint)recipe.RarityDenominator != 0 && density is null) continue;
                 float radius = Math.Max(profile.PlayerRadius * (kind == WorldSiteKind.PublicEvent ? 6f : 4f), profile.ArenaRadius * recipe.RadiusScale);
                 var ranked = new List<(int Index, uint Priority)>();
                 foreach (int candidate in candidates[region.Id]) ranked.Add((candidate, random.NextUInt()));

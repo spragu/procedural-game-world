@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ProceduralWorld.Core.World.Gameplay;
 
 public sealed record GameplayProfile
@@ -16,6 +18,8 @@ public sealed record GameplayProfile
     public int SitesPerRegion { get; init; } = 3;
     public float MinimumSiteSpacing { get; init; } = 48f;
     public int CoastalLandingCount { get; init; } = 4;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GameplayContentDensity? ContentDensity { get; init; }
 
     public WorldScale GetScale(WorldMap map)
     {
@@ -58,6 +62,7 @@ public sealed record GameplayProfile
             throw new ArgumentOutOfRangeException(nameof(SitesPerRegion));
         if (CoastalLandingCount != 0 && CoastalLandingCount is < 3 or > 8)
             throw new ArgumentOutOfRangeException(nameof(CoastalLandingCount));
+        ContentDensity?.Validate();
     }
 
     private static void Positive(float value, string parameterName)
