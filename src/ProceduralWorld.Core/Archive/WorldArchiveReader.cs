@@ -74,10 +74,13 @@ public static class WorldArchiveReader
         if (manifest.SchemaVersion > WorldArchiveManifest.CurrentSchemaVersion)
             throw new NotSupportedException($"Archive schema version {manifest.SchemaVersion} is newer than supported version {WorldArchiveManifest.CurrentSchemaVersion}.");
 
-        int gameplayTileSize = GetGameplayTileSize(manifest.Layers);
-        ValidateLayout(manifest, entries, gameplayTileSize, cancellationToken);
+        var layers = manifest.Layers ?? throw new InvalidDataException("Archive manifest is missing terrain layout data.");
+        int gameplayTileSize = GetGameplayTileSize(layers);
+        var dims = ValidateDimensions(manifest.Dimensions);
+        var terrainLayout = WorldArchivePlaneLayout.Terrain(dims, layers.TerrainPlanes);
+        var gameplayLayout = WorldArchivePlaneLayout.Gameplay(dims, layers.GameplayPlanes, gameplayTileSize);
+        ValidateLayout(manifest, entries, dims, gameplayTileSize, terrainLayout, gameplayLayout, cancellationToken);
         var biomeIndices = manifest.Catalogues?.ReadBiomeIndices();
-        var dims = manifest.Dimensions;
         var traversalRules = entries.TryGetValue(TerrainTraversalRules.ArchiveEntryName, out var traversalEntry)
             ? TerrainTraversalRules.Read(ReadEntryBytes(traversalEntry)) : TerrainTraversalRules.Legacy;
         var catalogueSnapshot = entries.TryGetValue(WorldArchiveCatalogueSnapshot.EntryName, out var catalogueEntry)
@@ -93,17 +96,18 @@ public static class WorldArchiveReader
 
         int expectedTileCount = dims.Width * dims.Height;
         var mapTiles = new WorldTile[expectedTileCount];
-        ushort[]? clearanceArray = manifest.Layers.HasGameplay ? new ushort[expectedTileCount] : null;
-        int[]? areaArray = manifest.Layers.HasGameplay ? new int[expectedTileCount] : null;
-        ushort[]? regionArray = manifest.Layers.HasGameplay ? new ushort[expectedTileCount] : null;
-        GameplayReservation[]? reservationArray = manifest.Layers.HasGameplay ? new GameplayReservation[expectedTileCount] : null;
+        ushort[]? clearanceArray = layers.HasGameplay ? new ushort[expectedTileCount] : null;
+        int[]? areaArray = layers.HasGameplay ? new int[expectedTileCount] : null;
+        ushort[]? regionArray = layers.HasGameplay ? new ushort[expectedTileCount] : null;
+        GameplayReservation[]? reservationArray = layers.HasGameplay ? new GameplayReservation[expectedTileCount] : null;
 
         var loadedChunks = new Dictionary<(int X, int Y), WorldArchiveChunk>(manifest.Chunks.Count);
 
         foreach (var chunkInfo in manifest.Chunks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var chunk = ReadChunkInternal(zip, chunkInfo, gameplayTileSize, options.ValidateChecksums, biomeIndices, contentHash);
+            var chunk = ReadChunkInternal(zip, chunkInfo, gameplayTileSize, options.ValidateChecksums, biomeIndices,
+                terrainLayout, gameplayLayout, contentHash);
             loadedChunks[(chunk.IndexX, chunk.IndexY)] = chunk;
 
             // Copy chunk into global world arrays
@@ -222,7 +226,8 @@ public static class WorldArchiveReader
     }
 
     private static void ValidateLayout(WorldArchiveManifest manifest,
-        Dictionary<string, ZipArchiveEntry> entries, int gameplayTileSize, CancellationToken cancellationToken)
+        Dictionary<string, ZipArchiveEntry> entries, WorldArchiveDimensions dims, int gameplayTileSize,
+        WorldArchivePlaneLayout? terrainLayout, WorldArchivePlaneLayout? gameplayLayout, CancellationToken cancellationToken)
     {
         if (manifest.SchemaVersion <= 0 || manifest.Options is null || manifest.Chunks is null ||
             manifest.Layers is not { HasTerrain: true })
@@ -230,7 +235,6 @@ public static class WorldArchiveReader
         if (manifest.Layers.HasGameplay && manifest.Options.Gameplay is null)
             throw new InvalidDataException("Archive gameplay layers require a gameplay profile.");
 
-        var dims = ValidateDimensions(manifest.Dimensions);
         if (manifest.Options.Width != dims.Width || manifest.Options.Height != dims.Height)
             throw new InvalidDataException("Archive options and terrain dimensions differ.");
         if (manifest.Chunks.Count != dims.ChunksX * dims.ChunksY)
@@ -251,9 +255,9 @@ public static class WorldArchiveReader
             occupied[index] = true;
 
             int tileCount = chunk.Width * chunk.Height;
-            CheckPayload(chunk.TerrainEntry, chunk.TerrainBytes, tileCount * WorldTile.CanonicalSize);
+            CheckPayload(chunk.TerrainEntry, chunk.TerrainBytes, terrainLayout?.ByteCount(chunk) ?? tileCount * WorldTile.CanonicalSize);
             if (manifest.Layers.HasGameplay)
-                CheckPayload(chunk.GameplayEntry, chunk.GameplayBytes, tileCount * gameplayTileSize);
+                CheckPayload(chunk.GameplayEntry, chunk.GameplayBytes, gameplayLayout?.ByteCount(chunk) ?? tileCount * gameplayTileSize);
             else if (chunk.GameplayEntry is not null)
                 throw new InvalidDataException("Archive contains an undeclared gameplay chunk.");
         }
@@ -367,14 +371,17 @@ public static class WorldArchiveReader
         if (chunkInfo.GameplayEntry is not null)
             ValidateSafeZipEntryPath(chunkInfo.GameplayEntry);
 
-        return ReadChunkInternal(archive, chunkInfo, GetGameplayTileSize(manifest.Layers), validateChecksum,
-            manifest.Catalogues?.ReadBiomeIndices());
+        int gameplayTileSize = GetGameplayTileSize(manifest.Layers);
+        return ReadChunkInternal(archive, chunkInfo, gameplayTileSize, validateChecksum, manifest.Catalogues?.ReadBiomeIndices(),
+            WorldArchivePlaneLayout.Terrain(dims, manifest.Layers?.TerrainPlanes),
+            WorldArchivePlaneLayout.Gameplay(dims, manifest.Layers?.GameplayPlanes, gameplayTileSize));
     }
 
     private static int GetGameplayTileSize(WorldArchiveLayers? layers)
     {
         int reservationBytes = layers?.GameplayReservationBytes ?? 1;
-        if (reservationBytes is < 1 or > 2 || layers is { HasGameplay: false, GameplayReservationBytes: not null })
+        if (reservationBytes is < 1 or > 2 || layers is { HasGameplay: false } &&
+            (layers.GameplayReservationBytes is not null || layers.GameplayPlanes is not null))
             throw new InvalidDataException("Archive has an invalid gameplay reservation width.");
         return GameplayChunkData.ReservationOffset + reservationBytes;
     }
@@ -385,19 +392,22 @@ public static class WorldArchiveReader
         int gameplayTileSize,
         bool validateChecksum,
         BiomeId?[]? biomeIndices,
+        WorldArchivePlaneLayout? terrainLayout,
+        WorldArchivePlaneLayout? gameplayLayout,
         IncrementalHash? contentHash = null)
     {
         var terrainEntry = zip.GetEntry(info.TerrainEntry)
             ?? throw new InvalidDataException($"Missing chunk entry: '{info.TerrainEntry}'.");
 
         int tileCount = info.Width * info.Height;
-        int expectedTerrainBytes = tileCount * WorldTile.CanonicalSize;
+        int expectedTerrainBytes = terrainLayout?.ByteCount(info) ?? tileCount * WorldTile.CanonicalSize;
         if (info.TerrainBytes != expectedTerrainBytes || terrainEntry.Length != expectedTerrainBytes)
             throw new InvalidDataException($"Chunk '{info.TerrainEntry}' uncompressed length ({terrainEntry.Length}) does not match expected ({expectedTerrainBytes}).");
 
         byte[] terrainBytes = ReadEntryBytes(terrainEntry);
 
         CheckChunkHash(info.TerrainEntry, terrainBytes, info.TerrainSha256, validateChecksum, contentHash);
+        if (terrainLayout is not null) terrainBytes = terrainLayout.Decode(terrainBytes, info);
 
         var tiles = new WorldTile[tileCount];
         int offset = 0;
@@ -417,7 +427,7 @@ public static class WorldArchiveReader
             var gpEntry = zip.GetEntry(info.GameplayEntry)
                 ?? throw new InvalidDataException($"Missing gameplay chunk entry: '{info.GameplayEntry}'.");
 
-            int expectedGpBytes = tileCount * gameplayTileSize;
+            int expectedGpBytes = gameplayLayout?.ByteCount(info) ?? tileCount * gameplayTileSize;
             if (info.GameplayBytes != expectedGpBytes || gpEntry.Length != expectedGpBytes)
                 throw new InvalidDataException($"Gameplay chunk '{info.GameplayEntry}' length ({gpEntry.Length}) does not match expected ({expectedGpBytes}).");
 
@@ -425,6 +435,7 @@ public static class WorldArchiveReader
 
             CheckChunkHash(info.GameplayEntry, gpBytes, info.GameplaySha256,
                 validateChecksum && info.GameplaySha256 is not null, contentHash);
+            if (gameplayLayout is not null) gpBytes = gameplayLayout.Decode(gpBytes, info);
 
             var clearance = new ushort[tileCount];
             var area = new int[tileCount];

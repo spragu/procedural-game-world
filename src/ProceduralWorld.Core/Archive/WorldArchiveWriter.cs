@@ -117,6 +117,15 @@ public static class WorldArchiveWriter
             },
             Options = map.Options,
         };
+        int gameplayTileSize = GameplayChunkData.CompactTileSize + (wideReservations ? 1 : 0);
+        if (options.UsePlanarLayers)
+        {
+            manifest.Layers.TerrainPlanes = WorldArchivePlaneLayout.DescribeTerrain(manifest.Dimensions);
+            if (gameplay is not null)
+                manifest.Layers.GameplayPlanes = WorldArchivePlaneLayout.DescribeGameplay(manifest.Dimensions, gameplayTileSize);
+        }
+        var terrainLayout = WorldArchivePlaneLayout.Terrain(manifest.Dimensions, manifest.Layers.TerrainPlanes);
+        var gameplayLayout = WorldArchivePlaneLayout.Gameplay(manifest.Dimensions, manifest.Layers.GameplayPlanes, gameplayTileSize);
 
         using var zip = new ZipArchive(outputStream, ZipArchiveMode.Create, leaveOpen: true);
         using var hashAggregator = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -135,10 +144,20 @@ public static class WorldArchiveWriter
                 int tileY = cy * chunkSize;
                 int chunkW = Math.Min(chunkSize, width - tileX);
                 int chunkH = Math.Min(chunkSize, height - tileY);
+                var chunk = new WorldArchiveChunkInfo
+                {
+                    IndexX = cx,
+                    IndexY = cy,
+                    TileX = tileX,
+                    TileY = tileY,
+                    Width = chunkW,
+                    Height = chunkH,
+                };
 
                 // 1. Terrain chunk
                 string terrainEntryPath = $"chunks/{cx:D4}_{cy:D4}/terrain.bin";
                 byte[] terrainBytes = EncodeTerrainChunk(map, tileX, tileY, chunkW, chunkH, biomeIndices);
+                if (terrainLayout is not null) terrainBytes = terrainLayout.Encode(terrainBytes, chunk);
                 string terrainSha = ComputeSha256(terrainBytes);
                 hashAggregator.AppendData(Encoding.UTF8.GetBytes(terrainSha));
 
@@ -157,6 +176,7 @@ public static class WorldArchiveWriter
                 {
                     gameplayEntryPath = $"chunks/{cx:D4}_{cy:D4}/gameplay.bin";
                     byte[] gameplayBytes = EncodeGameplayChunk(gameplay, tileX, tileY, chunkW, chunkH, width, wideReservations);
+                    if (gameplayLayout is not null) gameplayBytes = gameplayLayout.Encode(gameplayBytes, chunk);
                     gameplayBytesLength = gameplayBytes.Length;
                     gameplaySha = ComputeSha256(gameplayBytes);
                     hashAggregator.AppendData(Encoding.UTF8.GetBytes(gameplaySha));
@@ -168,21 +188,13 @@ public static class WorldArchiveWriter
                     }
                 }
 
-                manifest.Chunks.Add(new WorldArchiveChunkInfo
-                {
-                    IndexX = cx,
-                    IndexY = cy,
-                    TileX = tileX,
-                    TileY = tileY,
-                    Width = chunkW,
-                    Height = chunkH,
-                    TerrainEntry = terrainEntryPath,
-                    TerrainBytes = terrainBytes.Length,
-                    TerrainSha256 = terrainSha,
-                    GameplayEntry = gameplayEntryPath,
-                    GameplayBytes = gameplayBytesLength,
-                    GameplaySha256 = gameplaySha,
-                });
+                chunk.TerrainEntry = terrainEntryPath;
+                chunk.TerrainBytes = terrainBytes.Length;
+                chunk.TerrainSha256 = terrainSha;
+                chunk.GameplayEntry = gameplayEntryPath;
+                chunk.GameplayBytes = gameplayBytesLength;
+                chunk.GameplaySha256 = gameplaySha;
+                manifest.Chunks.Add(chunk);
 
                 completedChunks++;
                 progress?.Report(new WorldArchiveExportProgress("chunks", completedChunks, totalChunks));

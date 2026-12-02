@@ -57,6 +57,10 @@ public sealed class WorldArchiveLayers
     public bool HasHydrology { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? GameplayReservationBytes { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WorldArchivePlane>? TerrainPlanes { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WorldArchivePlane>? GameplayPlanes { get; set; }
 }
 
 public sealed class WorldArchiveChunkInfo

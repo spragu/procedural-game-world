@@ -20,8 +20,10 @@ public sealed class WorldArchiveTests
         Converters = { new JsonStringEnumConverter() },
     };
 
-    [Fact]
-    public void FullWorldRoundTripPreservesAllFieldsAndMetadataAndMatchesFingerprint()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FullWorldRoundTripPreservesAllFieldsAndMetadataAndMatchesFingerprint(bool planar)
     {
         var options = new WorldGenerationOptions
         {
@@ -43,6 +45,7 @@ public sealed class WorldArchiveTests
         {
             ChunkSize = 128,
             HeightScale = 40f,
+            UsePlanarLayers = planar,
         });
 
         memoryStream.Position = 0;
@@ -60,6 +63,8 @@ public sealed class WorldArchiveTests
         Assert.True(package.Manifest.Layers.HasTerrain);
         Assert.True(package.Manifest.Layers.HasGameplay);
         Assert.True(package.Manifest.Layers.HasHydrology);
+        Assert.Equal(planar, package.Manifest.Layers.TerrainPlanes is { Count: 8 });
+        Assert.Equal(planar, package.Manifest.Layers.GameplayPlanes is { Count: 4 });
         Assert.Null(package.Manifest.Layers.GameplayReservationBytes);
         Assert.All(package.Manifest.Chunks, chunk => Assert.Equal(9L * chunk.Width * chunk.Height, chunk.GameplayBytes));
         string[] passNames = ["mask", "elevation", "sea level", "slope+shore", "temperature",
@@ -162,8 +167,10 @@ public sealed class WorldArchiveTests
         Assert.Contains(message, failure.Message);
     }
 
-    [Fact]
-    public void WideReservationFlagsRoundTripInBothArchiveReaders()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WideReservationFlagsRoundTripInBothArchiveReaders(bool planar)
     {
         var original = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });
         var gameplay = original.Gameplay!;
@@ -178,7 +185,7 @@ public sealed class WorldArchiveTests
             original.MaxDegreeOfParallelism, withKeepOut, original.Hydrology, original.GenerationPasses?.ToList());
 
         using var archive = new MemoryStream();
-        WorldArchiveWriter.Write(world, archive, new WorldArchiveExportOptions { ChunkSize = 128 });
+        WorldArchiveWriter.Write(world, archive, new WorldArchiveExportOptions { ChunkSize = 128, UsePlanarLayers = planar });
         archive.Position = 0;
         var package = WorldArchiveReader.Read(archive);
 
@@ -328,6 +335,51 @@ public sealed class WorldArchiveTests
             entries[1]!["index"] = entries[0]!["index"]!.GetValue<int>();
         });
         archive.Position = 0;
+        Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive));
+    }
+
+    [Fact]
+    public void ReaderSkipsAnOptionalPlaneWithADifferentResolution()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Width = 16, Height = 16 });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive, new WorldArchiveExportOptions { ChunkSize = 16, IncludeHydrology = false, UsePlanarLayers = true });
+        string digest;
+        int length;
+        const string terrainPath = "chunks/0000_0000/terrain.bin";
+        archive.Position = 0;
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry(terrainPath)!;
+            const int extraBytes = 8 * 4;
+            var data = new byte[entry.Length + extraBytes];
+            data.AsSpan(0, extraBytes).Fill(0x6A);
+            using (var stream = entry.Open()) stream.ReadExactly(data.AsSpan(extraBytes));
+            entry.Delete();
+            using (var stream = zip.CreateEntry(terrainPath).Open()) stream.Write(data);
+            digest = Convert.ToHexString(SHA256.HashData(data));
+            length = data.Length;
+        }
+        EditJsonEntry(archive, "manifest.json", manifest =>
+        {
+            manifest["layers"]!["terrainPlanes"]!.AsArray().Insert(0, new JsonObject
+            {
+                ["name"] = "weather",
+                ["type"] = "uint8",
+                ["width"] = 8,
+                ["height"] = 4,
+                ["encoding"] = "raw",
+                ["required"] = false,
+            });
+            manifest["chunks"]![0]!["terrainBytes"] = length;
+            manifest["chunks"]![0]!["terrainSha256"] = digest;
+            manifest["contentHash"] = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(digest)));
+        });
+        var decoded = WorldArchiveReader.Read(archive);
+        Assert.True(decoded.VerifyIntegrity(out var error), error);
+        Assert.Equal(world.Map.Tiles.ToArray(), decoded.Map.Tiles.ToArray());
+
+        EditJsonEntry(archive, "manifest.json", manifest => manifest["layers"]!["terrainPlanes"]![0]!["required"] = true);
         Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive));
     }
 

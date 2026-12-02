@@ -363,6 +363,11 @@ The fixed outworld, schema 1 exporter and reader, and atlas archive workflow are
   footprints, collision and height classes, tags, variants and rotations. The manifest's
   `catalogueSha256` covers that entry, and the snapshot binds the archived traversal table by digest.
   Readers use the archive's obstacle definitions even when local definitions differ.
+- The planar encoder packs each chunk's named terrain and gameplay fields as planes. Descriptors
+  declare sample type, whole-world resolution, encoding and whether a reader must understand the
+  field. Unknown optional fields with supported framing can be skipped. Delta planes predict from
+  the left sample or from above at the start of a row, and use byte lanes for multi-byte values.
+  The lossless profile retains the exact original slope and shore values.
 - Use `dotnet run --project src/ProceduralWorld.Tool -c Release -- repack source.pworld output.pworld metadata/traversal.json catalogue/traversal.json` to attach the table. The command writes a new archive and copies all untouched entry contents byte for byte.
 - Added native CLI command: `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export [path]`.
 - Implemented and verified comprehensive tests in `WorldArchiveTests`:
