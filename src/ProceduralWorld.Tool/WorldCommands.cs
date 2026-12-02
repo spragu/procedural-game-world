@@ -123,7 +123,7 @@ internal static class WorldCommands
                     throw new ArgumentException($"Duplicate option {arg}.");
                 continue;
             }
-            bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--phase" or "--dungeon" or "--seed-streams";
+            bool known = arg is "--recipe" or "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape" or "--phase" or "--dungeon" or "--seed-streams" or "--wind";
             known |= export && arg is "--schema" or "--chunk" or "--height-scale" or "--epoch-draft" or "--index" or "--parcels";
             if (!known || index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException($"Unknown option or missing value: {arg}.");
@@ -222,6 +222,21 @@ internal static class WorldCommands
                     "legacy" => SeedStreamVersion.LegacyOffsets,
                     "named" => SeedStreamVersion.NamedV1,
                     _ => throw new ArgumentException("--seed-streams requires legacy or named."),
+                },
+            };
+            if (recipe is not null) recipe = recipe.WithOptions(options);
+        }
+        if (values.TryGetValue("--wind", out string? wind))
+        {
+            options = options with
+            {
+                PrevailingWind = wind switch
+                {
+                    "west-to-east" => WindDirection.WestToEast,
+                    "east-to-west" => WindDirection.EastToWest,
+                    "north-to-south" => WindDirection.NorthToSouth,
+                    "south-to-north" => WindDirection.SouthToNorth,
+                    _ => throw new ArgumentException("--wind requires west-to-east, east-to-west, north-to-south or south-to-north."),
                 },
             };
             if (recipe is not null) recipe = recipe.WithOptions(options);

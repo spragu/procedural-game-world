@@ -25,11 +25,12 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
 
     private static WorldGenerationOptions ReadOptions(JsonElement element)
     {
-        var root = ReadFields(element, "options", 25);
+        var root = ReadFields(element, "options", 26);
         bool hasTerraces = root.TryGetValue("terraces", out var terraces);
         bool hasSources = root.TryGetValue("dangerSources", out var sources);
         bool hasLayout = root.TryGetValue("terrainLayout", out var layout);
         bool hasSimulation = root.TryGetValue("useCoarseSimulation", out var simulation);
+        bool hasWind = root.TryGetValue("prevailingWind", out var wind);
         bool hasSeedStreams = root.TryGetValue("seedStreams", out var seedStreams);
         bool hasWaterFeatures = root.TryGetValue("useFordsAndWaterfalls", out var waterFeatures);
         int width = Field(root, "width").GetInt32();
@@ -37,6 +38,13 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         var result = new WorldGenerationOptions
         {
             Seed = Field(root, "seed").GetInt32(),
+            PrevailingWind = !hasWind ? WindDirection.WestToEast : wind.GetString() switch
+            {
+                "EastToWest" => WindDirection.EastToWest,
+                "NorthToSouth" => WindDirection.NorthToSouth,
+                "SouthToNorth" => WindDirection.SouthToNorth,
+                _ => throw new InvalidDataException("Unknown prevailing wind direction."),
+            },
             SeedStreams = !hasSeedStreams ? SeedStreamVersion.LegacyOffsets : seedStreams.GetString() == "NamedV1"
                 ? SeedStreamVersion.NamedV1 : throw new InvalidDataException("Unknown seed stream version."),
             Width = width,
@@ -79,7 +87,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         };
 
         if (root.Count != 19 + (hasTerraces ? 1 : 0) + (hasSources ? 1 : 0) + (hasLayout ? 1 : 0)
-            + (hasSimulation ? 1 : 0) + (hasWaterFeatures ? 1 : 0) + (hasSeedStreams ? 1 : 0))
+            + (hasSimulation ? 1 : 0) + (hasWaterFeatures ? 1 : 0) + (hasSeedStreams ? 1 : 0) + (hasWind ? 1 : 0))
             throw new InvalidDataException("Archive options contain an unknown field.");
         if (result.Width != width || result.Height != height)
             throw new InvalidDataException("Archive option dimensions disagree with the physical size.");
@@ -142,6 +150,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (value.UseCoarseSimulation) writer.WriteBoolean("useCoarseSimulation", true);
         if (value.UseFordsAndWaterfalls) writer.WriteBoolean("useFordsAndWaterfalls", true);
         if (value.SeedStreams != SeedStreamVersion.LegacyOffsets) writer.WriteString("seedStreams", value.SeedStreams.ToString());
+        if (value.PrevailingWind != WindDirection.WestToEast) writer.WriteString("prevailingWind", value.PrevailingWind.ToString());
         writer.WriteEndObject();
     }
 

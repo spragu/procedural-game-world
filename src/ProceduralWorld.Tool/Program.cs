@@ -24,6 +24,7 @@ const string usage = """
                    --world-size <WxH units> --tile-size <units>, --no-gameplay, --no-hydro
     --phase <0–8> selects the blight phase for a generated or exported world.
     --name-geography names regions, headwaters and peaks.
+    --wind west-to-east|east-to-west|north-to-south|south-to-north sets prevailing wind.
     --seed-streams legacy|named selects the version of per-field seeds.
     --timings prints generation passes and gameplay construction stages.
     --dungeon rooms|cave generates a compact, enclosed instance.

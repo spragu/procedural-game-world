@@ -40,6 +40,7 @@ public static class WorldGenerator
 
     internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
+        { PrevailingWind: not WindDirection.WestToEast } => 19,
         { SeedStreams: SeedStreamVersion.NamedV1 } => 18,
         { UseFordsAndWaterfalls: true } => 17,
         { UseCoarseSimulation: true } => 16,
@@ -120,7 +121,7 @@ public static class WorldGenerator
         RunLandmassPasses(options, fields, (name, version, pass, _) => Time(name, version, pass));
         Time("slope+shore", 1, () => BuildSlopeAndShore(options, fields));
         Time("temperature", 1, () => BuildTemperature(options, fields));
-        Time("moisture", 2, () => BuildMoisture(options, fields));
+        Time("moisture", options.PrevailingWind == WindDirection.WestToEast ? 2 : 3, () => BuildMoisture(options, fields));
 
         WorldHydrology? hydrology = null;
         Time("hydrology", 2, () => hydrology = BuildHydrology(options, fields));
@@ -658,22 +659,24 @@ public static class WorldGenerator
         var temperature = f.Temperature;
         var work = f.Scratch;
 
-        // The prevailing-wind term carries state left-to-right, but each row is
-        // fully independent of every other, so rows still parallelise cleanly.
-        f.ForEachRow(y =>
+        // Independent lines carry humidity along the wind, recharging over water
+        // and losing moisture on windward slopes.
+        bool vertical = o.PrevailingWind is WindDirection.NorthToSouth or WindDirection.SouthToNorth;
+        bool reversed = o.PrevailingWind is WindDirection.EastToWest or WindDirection.SouthToNorth;
+        int length = vertical ? h : w;
+        int stride = vertical ? w : 1;
+        RowPartitioner.For(vertical ? w : h, f.MaxDegreeOfParallelism, line =>
         {
-            float v = y * invH;
-            int row = y * w;
-
-            // Prevailing wind blows west to east. Carry humidity across the row,
-            // gaining it over water and dumping it on windward mountain faces.
+            int start = vertical ? line : line * w;
+            int along = reversed ? length - 1 : 0;
             float carry = 0.85f;
-            float prevElev = elevation[row];
+            float prevElev = elevation[start + along * stride];
 
-            for (int x = 0; x < w; x++)
+            for (int offset = 0; offset < length; offset++, along += reversed ? -1 : 1)
             {
-                int i = row + x;
-                float u = x * invW;
+                int i = start + along * stride;
+                float u = (vertical ? line : along) * invW;
+                float v = (vertical ? along : line) * invH;
                 float elev = elevation[i];
 
                 if (elev < sea)
@@ -705,7 +708,7 @@ public static class WorldGenerator
 
                 work[i] = Math.Clamp(m + o.MoistureBias * 0.5f, 0f, 1f);
             }
-        });
+        }, f.CancellationToken);
 
         int smoothingStride = Math.Max(1, (int)MathF.Round(mapRelative));
         float smoothingBlend = 0.55f * Math.Min(1f, mapRelative * mapRelative);

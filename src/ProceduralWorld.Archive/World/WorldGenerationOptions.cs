@@ -20,6 +20,8 @@ public enum ContinentShape
 
 public enum SeedStreamVersion { LegacyOffsets, NamedV1 }
 
+public enum WindDirection { WestToEast, EastToWest, NorthToSouth, SouthToNorth }
+
 /// <summary>World width, height, and square tile size in world units.</summary>
 public readonly record struct WorldSize(float Width, float Height, float TileSize)
 {
@@ -68,6 +70,9 @@ public sealed record WorldGenerationOptions
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public SeedStreamVersion SeedStreams { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public WindDirection PrevailingWind { get; init; }
 
     /// <summary>Legacy raster width, or the derived raster width when physical size is set.</summary>
     public int Width { get => Size?.RasterWidth() ?? _width; init => _width = value; }
@@ -157,6 +162,8 @@ public sealed record WorldGenerationOptions
 
     public void Validate()
     {
+        if (PrevailingWind is < WindDirection.WestToEast or > WindDirection.SouthToNorth)
+            throw new ArgumentOutOfRangeException(nameof(PrevailingWind));
         if (SeedStreams is not (SeedStreamVersion.LegacyOffsets or SeedStreamVersion.NamedV1)) throw new ArgumentOutOfRangeException(nameof(SeedStreams));
         Terraces?.Validate();
         if (DangerSources is { } sources) DangerSource.Validate(sources);

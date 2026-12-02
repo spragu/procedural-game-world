@@ -40,6 +40,11 @@ public static class WorldFingerprint
                 writer.Write("seed streams");
                 writer.Write((int)options.SeedStreams);
             }
+            if (options.PrevailingWind != WindDirection.WestToEast)
+            {
+                writer.Write("prevailing wind");
+                writer.Write((int)options.PrevailingWind);
+            }
             writer.Write(options.Width);
             writer.Write(options.Height);
             writer.Write((int)options.Shape);

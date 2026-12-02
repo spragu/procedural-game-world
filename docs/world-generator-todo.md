@@ -1205,8 +1205,11 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Results: `--seed-streams named` derives each field seed from SHA-256 of the little-endian
     world seed and the field name. Seed 1337 exported identical bytes twice, and seed 1338
     produced a distinct archive. The explicit `legacy` mode reproduced pinned Windward.
-- [ ] **B-13 Wind direction as an option.** It is fixed west to east and scanned row by row. Changes output.
+- [x] **B-13 Wind direction as an option.** It is fixed west to east and scanned row by row. Changes output.
   Review [7.3].
+  - Results: `--wind` accepts four cardinal directions. All four seed-1337 exports verified.
+    North-to-south changed moisture in all 12 chunks and kept elevation exact with hydrology
+    disabled. West-to-east remains the default scan.
 - [ ] **B-14 Both: presentation layer.** Only if finer visual boundaries than the gameplay tile are wanted: a
   surface-id layer at four samples per gameplay tile, fed to the client's blend baker, while collision,
   streaming and memory stay at gameplay resolution. After P3-16. Review [3.6] item 5.
