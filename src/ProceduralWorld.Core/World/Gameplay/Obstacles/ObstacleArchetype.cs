@@ -38,4 +38,7 @@ internal sealed record ObstacleArchetype(
     ObstacleHeight Height,
     IReadOnlyList<string> Tags,
     int Variants,
-    ObstacleRotation Rotation);
+    ObstacleRotation Rotation)
+{
+    internal string? TerrainEffectId { get; init; }
+}

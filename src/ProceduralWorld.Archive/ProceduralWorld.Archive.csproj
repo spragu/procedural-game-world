@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>2.5.0</Version>
+    <Version>2.6.0</Version>
     <Description>Portable reader and data model for Procedural World archives.</Description>
     <RepositoryUrl>https://github.com/spragu/procedural-game-world</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

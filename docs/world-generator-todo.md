@@ -1037,10 +1037,14 @@ Cheaper generation for large worlds, and tiles that do more than block or slow.
   - A signed-in test client walked onto lava and saw health drop from 100 to 88 after the first pulse.
     Leaving the tile stopped damage, and sustained exposure caused death. Backend tests verified the
     terrain source survives durable death finalization and rejected mixed terrain/projectile evidence.
-- [ ] **P6-5 Hazard archetypes.** Hazards as a collision class in the catalogue, placed by scatter rules and
+- [x] **P6-5 Hazard archetypes.** Hazards as a collision class in the catalogue, placed by scatter rules and
   written to the archive.
   - Done when: a generated hazard patch has its effect in the game.
   - After P6-4. Changes output. Review [4.8], [5.2].
+  - Results: an opt-in Windward export included 393 walkable lava patches. Both game loaders resolved
+    the same archived footprint to lava. A signed-in player walking onto it fell from 100 to 88 health
+    on the first pulse. Leaving cleared exposure, and sustained contact caused an authoritative death.
+    The full generator suite passed 555/555. Game implementation: `dc9a2444`.
 
 ## Phase 7: Tooling
 

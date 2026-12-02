@@ -1,0 +1,7 @@
+biomes: [Volcanic, AshWaste, Blightlands]
+danger: { min: 0.48 }
+layers:
+  - archetypes: { lava-vent: 1 }
+    spacing: 25
+    patch: { wavelength: 52, coverage: 0.72 }
+    slope: { max: 0.024 }

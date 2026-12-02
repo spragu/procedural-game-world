@@ -19,14 +19,18 @@ internal static class ObstacleCatalogue
     private static readonly Lazy<IReadOnlyDictionary<string, ObstacleArchetype>> ConcealmentEmbedded = new(() =>
         new ReadOnlyDictionary<string, ObstacleArchetype>(ReadEmbedded("ConcealmentObstacles", Parse)
             .ToDictionary(archetype => archetype.Id, StringComparer.Ordinal)));
+    private static readonly Lazy<IReadOnlyDictionary<string, ObstacleArchetype>> HazardEmbedded = new(() =>
+        new ReadOnlyDictionary<string, ObstacleArchetype>(ReadEmbedded("HazardObstacles", Parse)
+            .ToDictionary(archetype => archetype.Id, StringComparer.Ordinal)));
 
     internal static IReadOnlyDictionary<string, ObstacleArchetype> BuiltIn => Embedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Authored => AuthoredEmbedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Low => LowEmbedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Concealment => ConcealmentEmbedded.Value;
+    internal static IReadOnlyDictionary<string, ObstacleArchetype> Hazards => HazardEmbedded.Value;
 
     internal static ObstacleArchetype? Find(string id) => BuiltIn.GetValueOrDefault(id) ?? Authored.GetValueOrDefault(id) ?? Low.GetValueOrDefault(id)
-        ?? Concealment.GetValueOrDefault(id);
+        ?? Concealment.GetValueOrDefault(id) ?? Hazards.GetValueOrDefault(id);
 
     internal static ObstacleArchetype LoadFile(string path)
     {
@@ -36,7 +40,7 @@ internal static class ObstacleCatalogue
 
     private static ObstacleArchetype Parse(Stream stream, string fileName)
     {
-        var values = Mapping(Read(stream, fileName), fileName, "footprint", "collision", "height", "tags", "variants", "rotation");
+        var values = Mapping(Read(stream, fileName), fileName, "footprint", "collision", "height", "tags", "variants", "rotation", "terrainEffect");
         string id = IdFromFile(fileName);
 
         var footprint = ReadFootprint(Require(values, "footprint", fileName), fileName);
@@ -72,7 +76,10 @@ internal static class ObstacleCatalogue
             _ => throw Invalid(fileName, "Unknown rotation rule."),
         };
 
-        return new(id, footprint, collision, height, Array.AsReadOnly(tags), variants, rotation);
+        string? effect = values.TryGetValue("terrainEffect", out var effectNode) ? Scalar(effectNode, "terrainEffect", fileName) : null;
+        if (collision == ObstacleCollision.Hazard ? effect is null || !IsStableId(effect) : effect is not null)
+            throw Invalid(fileName, "Hazards require a stable terrain effect ID.");
+        return new(id, footprint, collision, height, Array.AsReadOnly(tags), variants, rotation) { TerrainEffectId = effect };
 
         string Field(string name) => Scalar(Require(values, name, fileName), name, fileName);
     }

@@ -13,7 +13,11 @@ public sealed record WorldArchiveObstacleDefinition(
     IReadOnlyList<string> Tags,
     int Variants,
     string Rotation,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorldArchiveStructureFootprint? Structure);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorldArchiveStructureFootprint? Structure)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TerrainEffectId { get; init; }
+}
 
 public sealed record WorldArchiveStructureFootprint(
     float CellSize,
@@ -41,6 +45,7 @@ public sealed record WorldArchiveCatalogueSnapshot(
                 obstacle.Shape is not ("circle" or "rectangle") || !Positive(obstacle.Width) || !Positive(obstacle.Depth) ||
                 obstacle.Shape == "circle" && obstacle.Width != obstacle.Depth ||
                 obstacle.Collision is not ("solid" or "low" or "concealment" or "hazard" or "cosmetic") ||
+                obstacle.TerrainEffectId is { } effect && (obstacle.Collision != "hazard" || !WorldArchiveCatalogues.IsStableId(effect)) ||
                 obstacle.Height is not ("ground" or "low" or "tall") || obstacle.Variants <= 0 ||
                 obstacle.Rotation is not ("fixed" or "quarter-turns" or "free") || obstacle.Tags is null ||
                 obstacle.Tags.Any(tag => !WorldArchiveCatalogues.IsStableId(tag)) ||

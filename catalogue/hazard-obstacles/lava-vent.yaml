@@ -1,0 +1,7 @@
+footprint: { shape: circle, radius: 1.9 }
+collision: hazard
+terrainEffect: lava
+height: ground
+tags: [lava, ground]
+variants: 1
+rotation: fixed

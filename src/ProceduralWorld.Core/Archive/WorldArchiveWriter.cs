@@ -66,6 +66,8 @@ public static class WorldArchiveWriter
         options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
         bool schemaTwo = options.SchemaVersion == WorldArchiveManifest.CurrentSchemaVersion;
+        if (!schemaTwo && result.Map.Options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) == true)
+            throw new NotSupportedException("Terrain effect footprints require archive schema 2.");
 
         var map = result.Map;
         var gameplay = options.IncludeGameplay ? result.Gameplay : null;

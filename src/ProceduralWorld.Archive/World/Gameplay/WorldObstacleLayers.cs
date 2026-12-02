@@ -6,4 +6,5 @@ public enum WorldObstacleLayers : byte
     None = 0,
     Low = 1,
     Concealment = 2,
+    Hazards = 4,
 }

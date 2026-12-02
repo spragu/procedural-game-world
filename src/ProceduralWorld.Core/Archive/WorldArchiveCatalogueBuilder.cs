@@ -29,6 +29,8 @@ internal static class WorldArchiveCatalogueBuilder
             archetypes = archetypes.Concat(ObstacleCatalogue.Low.Values);
         if (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) == true)
             archetypes = archetypes.Concat(ObstacleCatalogue.Concealment.Values);
+        if (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) == true)
+            archetypes = archetypes.Concat(ObstacleCatalogue.Hazards.Values);
         return archetypes;
     }
 
@@ -40,5 +42,6 @@ internal static class WorldArchiveCatalogueBuilder
         new(archetype.Id, archetype.Footprint.Shape.ToString().ToLowerInvariant(), archetype.Footprint.Width,
             archetype.Footprint.Depth, archetype.Collision.ToString().ToLowerInvariant(), archetype.Height.ToString().ToLowerInvariant(),
             archetype.Tags, archetype.Variants, archetype.Rotation == ObstacleRotation.QuarterTurns
-                ? "quarter-turns" : archetype.Rotation.ToString().ToLowerInvariant(), structure);
+                ? "quarter-turns" : archetype.Rotation.ToString().ToLowerInvariant(), structure)
+        { TerrainEffectId = archetype.TerrainEffectId };
 }

@@ -256,7 +256,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
     private static WorldObstacleLayers ReadObstacleLayers(string? text)
     {
         if (!Enum.TryParse<WorldObstacleLayers>(text, out var layers) || layers == WorldObstacleLayers.None ||
-            (layers & ~(WorldObstacleLayers.Low | WorldObstacleLayers.Concealment)) != 0 || layers.ToString() != text)
+            (layers & ~(WorldObstacleLayers.Low | WorldObstacleLayers.Concealment | WorldObstacleLayers.Hazards)) != 0 || layers.ToString() != text)
             throw new InvalidDataException("Invalid obstacle layers.");
         return layers;
     }

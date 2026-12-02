@@ -20,7 +20,7 @@ public sealed record WorldRecipe
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
     [Flags]
-    private enum CatalogueFeatures { None = 0, RegionThemes = 1, Sites = 2, Arenas = 4, LowObstacles = 8, Concealment = 16 }
+    private enum CatalogueFeatures { None = 0, RegionThemes = 1, Sites = 2, Arenas = 4, LowObstacles = 8, Concealment = 16, Hazards = 32 }
 
     private static readonly ConcurrentDictionary<CatalogueFeatures, IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new();
 
@@ -81,6 +81,7 @@ public sealed record WorldRecipe
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) ? 22
         : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) ? 21
         : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) ? 20
         : options.Gameplay.ArenaCoverTemplate is not null ? 19
@@ -115,6 +116,7 @@ public sealed record WorldRecipe
         if (options.Gameplay?.ArenaCoverTemplate is not null) features |= CatalogueFeatures.Arenas;
         if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) == true) features |= CatalogueFeatures.LowObstacles;
         if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) == true) features |= CatalogueFeatures.Concealment;
+        if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) == true) features |= CatalogueFeatures.Hazards;
         return EmbeddedCatalogues.GetOrAdd(features, ReadCatalogueVersions);
     }
 
@@ -146,6 +148,11 @@ public sealed record WorldRecipe
         {
             Record("concealmentObstacles", core, "ProceduralWorld.Core.Catalogue.ConcealmentObstacles.");
             Record("concealmentScatter", core, "ProceduralWorld.Core.Catalogue.ConcealmentScatter.");
+        }
+        if (features.HasFlag(CatalogueFeatures.Hazards))
+        {
+            Record("hazardObstacles", core, "ProceduralWorld.Core.Catalogue.HazardObstacles.");
+            Record("hazardScatter", core, "ProceduralWorld.Core.Catalogue.HazardScatter.");
         }
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(versions);
 
