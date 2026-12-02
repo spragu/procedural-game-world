@@ -685,12 +685,15 @@ without it.
     4,194,304 tiles, four landings and object data from an 8,538,681-byte archive that expands to
     89,325,946 bytes. The six backend registry tests passed, including oversized and malformed archive checks.
   - Review [10.1], [10.2]. Decision 13.
-- [ ] **R-2 Game: allow geometry version 3 in an epoch.** The registry's parcel rule (`RequireGeometry`,
+- [x] **R-2 Game: allow geometry version 3 in an epoch.** (game `67e638b8`) The registry's parcel rule (`RequireGeometry`,
   geometry version 1) needs every plot to be one connected piece, and it rejected all ten generated
   continents tried because rivers and inlets split the plots. The fixed-outworld preparation
   (`FixedOutworldGeometry.Build`, version 3) accepted every one. Today an epoch must name version 1.
   - Done when: an epoch that names version 3 validates for ten 512 x 512 continents and one 2048 x 2048
     world, all at 2 units per tile.
+  - Checked: ten 512 x 512 continents (seeds 0–9) and the 2048 x 2048 continent built and validated
+    geometry 3. Each tile was assigned, with 136–145 connected parcels on the small maps and 1,865
+    on the large map at the original 1,125-tile target. Six registry and six fixed-outworld geometry tests passed.
   - Review [10.1], [10.2]. Decision 13.
 - [ ] **R-3 Decide the parcel size.** On the decided world, a target of 977 tiles (Elderglen's parcel size in
   world units) gives about 2,090 parcels some 62 units across. The registry's default of 1125 tiles gives
