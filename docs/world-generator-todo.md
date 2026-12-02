@@ -1230,11 +1230,15 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     named streams, cardinal winds, both dungeon layouts and runtime parcels. CI now runs
     the same corpus on native Windows x64, Linux x64 and Linux ARM64 runners. Both original
     Windows golden archive checks passed after switching their script to the standalone tool.
-- [ ] **B-17 Game: load the archive activity index.** Carry regions, sites, encounters and template placements
+- [x] **B-17 Game: load the archive activity index.** Carry regions, sites, encounters and template placements
   through `PworldArchiveReader.ReadPlanar` for fixed worlds and registry epochs. Reject invalid references
   and sockets during activation. After P5-10.
   - Done when: both load paths resolve the exported court by its encounter ID and validate the three
     sockets at the archive's tile size. The pinned legacy world still loads.
+  - Results: fixed and registry readers resolved `landmark:2` to offset walls and Rotating Arcs,
+    with three walkable sockets and six entrances at two units per tile. Both rejected a
+    rehashed fixture with an unknown region and one with a bad socket. The pinned legacy
+    fixture still loads. Game change `5300c1b1`.
 - [ ] **B-18 Game: run an authored encounter.** Map archive families and patterns to pinned GameData.
   Activate each encounter on approach, use its threat budget and spawn sockets, and reserve its
   footprint from ambient spawn cells. After B-17.
