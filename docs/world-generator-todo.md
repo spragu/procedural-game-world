@@ -911,11 +911,13 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   - The 300-seed sweep with `--cliff-passes` matched the baseline at 100/100 islands, 100/100 continents
     and 97/100 archipelagos. The same three archipelago seeds failed the circuit check. A split-wall test
     confirmed that a pass joins both sides at route clearance and keeps the remaining cliff edges blocked.
-- [ ] **P5-3 Danger sources.** `BuildDanger` is centre proximity raised to a power, plus noise and altitude.
+- [x] **P5-3 Danger sources.** (`91b8461`) `BuildDanger` is centre proximity raised to a power, plus noise and altitude.
   Replace the centre with a small set of danger sources: points or polylines with falloff. One source at the
   centre is today's radial layout.
   - Done when: a world with two sources generates with two high-danger areas.
   - Changes output. Review [4.4].
+  - Seed 5 produced two land areas above 0.8 danger with a separating sample below 0.65. The schema 2
+    archive round-tripped the point and polyline. A sole centered radial source reproduced the original terrain.
 - [ ] **P5-4 Roads without a single centre.** `DestinationScore` and `RoadNetworkPlanner.Polar` both assume
   one centre. Connect landings to the nearest source through junctions.
   - Done when: a two-source world passes route and clearance validation.
