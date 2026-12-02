@@ -115,7 +115,7 @@ public static class WorldGenerator
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
         Time("classify", 4, () => Classify(options, fields, tiles));
 
-        int layoutVersion = WorldRecipe.LayoutVersion(options.Gameplay) ?? GameplayWorld.LayoutVersion;
+        int layoutVersion = WorldRecipe.LayoutVersion(options) ?? GameplayWorld.LayoutVersion;
         var map = new WorldMap(options, tiles, generatorVersion: VersionFor(options), gameplayLayoutVersion: layoutVersion);
         if (!openPasses && options.Terraces is { } terraceOptions)
             Time("cliff terraces", 1, () => TerraceTerrain.Apply(map, tiles, terraceOptions, cancellationToken));

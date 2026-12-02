@@ -13,6 +13,7 @@ internal static partial class GameplayPlanner
         float routeRadius = RouteRadius(profile);
         float planningRadius = routeRadius + Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth);
         var connections = ConnectivityMap.Build(traversal, routeRadius, cancellationToken);
+        var dangerLayout = DangerSourceLayout.From(terrain);
         var entries = ChooseEntries();
         var searchWorkspace = new RouteSearchWorkspace(terrain.TileCount);
         TilePosition entry = default;
@@ -143,7 +144,9 @@ internal static partial class GameplayPlanner
                     }
                     if (destinationScore == float.MaxValue) continue;
                     // A landing deep inside a coastal inlet leaves little inward travel to the court.
-                    float inwardShortfall = Math.Max(0f, CenterDistance(terrain, scale, destinationPosition) / 0.65f - CenterDistance(terrain, scale, position));
+                    float inwardShortfall = dangerLayout is null
+                        ? Math.Max(0f, CenterDistance(terrain, scale, destinationPosition) / 0.65f - CenterDistance(terrain, scale, position))
+                        : Math.Max(0f, profile.MinimumLandmarkDistance * 2f - Distance(position, destinationPosition));
                     float score = tile.ShoreDistance * scale.TileSize + tile.Danger * profile.WorldExtent + 2f * inwardShortfall;
                     if (destinationScore > bestDestination ||
                         (destinationScore == bestDestination && score >= bestScore)) continue;
@@ -180,8 +183,12 @@ internal static partial class GameplayPlanner
             return selected;
         }
 
-        float DestinationScore(TilePosition position) =>
-            CenterDistance(terrain, scale, position) + (1f - terrain[position.X, position.Y].Danger) * profile.WorldExtent * 0.5f;
+        float DestinationScore(TilePosition position)
+        {
+            float targetDistance = dangerLayout is null ? CenterDistance(terrain, scale, position)
+                : MathF.Sqrt(dangerLayout.Nearest(position).DistanceSquared) * profile.WorldExtent;
+            return targetDistance + (1f - terrain[position.X, position.Y].Danger) * profile.WorldExtent * 0.5f;
+        }
 
         HashSet<int> ExcludePrimary(WorldRoute route, TilePosition center)
         {

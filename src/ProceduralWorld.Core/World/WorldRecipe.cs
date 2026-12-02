@@ -37,7 +37,7 @@ public sealed record WorldRecipe
         return new WorldRecipe
         {
             Version = CurrentVersion, Id = id, Options = options, LayoutArchetype = CenteredExpedition,
-            GeneratorVersion = WorldGenerator.VersionFor(options), GameplayLayoutVersion = LayoutVersion(options.Gameplay),
+            GeneratorVersion = WorldGenerator.VersionFor(options), GameplayLayoutVersion = LayoutVersion(options),
             CatalogueVersions = EmbeddedCatalogues.Value,
         };
     }
@@ -63,7 +63,7 @@ public sealed record WorldRecipe
     {
         Validate();
         if (LayoutArchetype != CenteredExpedition || GeneratorVersion != WorldGenerator.VersionFor(Options)
-            || GameplayLayoutVersion != LayoutVersion(Options.Gameplay))
+            || GameplayLayoutVersion != LayoutVersion(Options))
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded generator and layout version.");
         var catalogues = EmbeddedCatalogues.Value;
         if (catalogues.Count != CatalogueVersions.Count ||
@@ -74,8 +74,9 @@ public sealed record WorldRecipe
         return WorldGenerator.GenerateDetailed(Options, cancellationToken: cancellationToken);
     }
 
-    internal static int? LayoutVersion(GameplayProfile? profile) => profile is null ? null
-        : profile.ContentDensity is null ? GameplayWorld.LayoutVersion : GameplayContentDensity.LayoutVersion;
+    internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : DangerSourceLayout.HasSpatialSources(options) ? 15
+        : options.Gameplay.ContentDensity is null ? GameplayWorld.LayoutVersion : GameplayContentDensity.LayoutVersion;
 
     private void Validate()
     {

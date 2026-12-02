@@ -30,6 +30,8 @@ internal static class RoadNetworkConstruction
                     throw new GameplayGenerationException("Constructed regional road failed clearance validation.");
         if (reservations is null) return network;
         float endDanger = terrain[core.Center.X, core.Center.Y].Danger;
+        var coreDanger = network.Nodes.Where(node => node.Kind == RoadNodeKind.Core)
+            .ToDictionary(node => node.Id, node => terrain[node.Position.X, node.Position.Y].Danger);
         var junctionDanger = network.Nodes.Where(node => node.Kind == RoadNodeKind.RegionalJunction)
             .ToDictionary(node => node.Id, node => Math.Min(endDanger * 0.7f,
                 Math.Clamp(terrain[node.Position.X, node.Position.Y].Danger, 0.25f, 0.5f) * terrain.Options.DifficultyStrength));
@@ -37,7 +39,7 @@ internal static class RoadNetworkConstruction
         {
             float startDanger = road.Kind == RoadKind.CoastalApproach
                 ? Math.Min(profile.MaximumStarterDanger, junctionDanger[road.ToNodeId]) : junctionDanger[road.FromNodeId];
-            float destinationDanger = road.Kind == RoadKind.InwardApproach ? endDanger : junctionDanger[road.ToNodeId];
+            float destinationDanger = road.Kind == RoadKind.InwardApproach ? coreDanger[road.ToNodeId] : junctionDanger[road.ToNodeId];
             float distance = 0f;
             for (int pathIndex = 0; pathIndex < road.Route.Tiles.Count; pathIndex++)
             {

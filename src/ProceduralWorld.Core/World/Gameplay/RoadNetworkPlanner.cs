@@ -24,6 +24,10 @@ internal static class RoadNetworkPlanner
         int coreArea = connectivity.AreaAt(core.Center.X, core.Center.Y);
         if (coreArea == 0 || connectivity.AreaAt(entry.X, entry.Y) != coreArea)
             throw new GameplayGenerationException("The road network requires a connected coastal entry and core.");
+        var dangerLayout = DangerSourceLayout.From(terrain);
+        var loopCenter = dangerLayout?.LoopCenter() ?? core.Center;
+        var primaryCore = new WorldRoadNode(0, core.Name, RoadNodeKind.Core, core.Center);
+        var sourceNodes = dangerLayout is null ? [primaryCore] : FindSourceNodes(dangerLayout);
         double axisX = terrain.Width / 2.0;
         double axisY = terrain.Height / 2.0;
         double orientation = Polar(entry).Angle;
@@ -65,7 +69,7 @@ internal static class RoadNetworkPlanner
                 junctions[slot] = choices[0];
             }
             if (!fits) continue;
-            var nodes = new List<WorldRoadNode> { new(0, core.Name, RoadNodeKind.Core, core.Center) };
+            var nodes = new List<WorldRoadNode>(sourceNodes.OrderBy(node => node.Id));
             var roads = new List<WorldRoad>();
             var loopTiles = new List<TilePosition>();
             var used = new HashSet<int>();
@@ -95,15 +99,19 @@ internal static class RoadNetworkPlanner
                 nodes.Add(new(slot + 1, $"Regional junction {slot + 1}", RoadNodeKind.RegionalJunction, start.Position));
             }
             if (!fits) continue;
-            if (!IsSimpleLoop(loopTiles, core.Center)) { invalidLoops++; continue; }
+            if (!IsSimpleLoop(loopTiles, loopCenter)) { invalidLoops++; continue; }
             var landings = new List<WorldLanding>();
             for (int slot = 0; slot < landingCount; slot++)
             {
                 var junction = junctions[slot];
                 double angle = orientation + sector * slot;
-                var inward = RoutePlanner.FindWithWorkspace(traversal, junction.Position, core.Center, routeRadius, workspace,
-                    cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
-                if (inward is null) { fits = false; break; }
+                WorldRoute? inward = null;
+                if (dangerLayout is null)
+                {
+                    inward = RoutePlanner.FindWithWorkspace(traversal, junction.Position, core.Center, routeRadius, workspace,
+                        cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
+                    if (inward is null) { fits = false; break; }
+                }
                 var coastCandidates = slot == 0 ? new[] { Polar(entry) } : candidates
                     .Where(candidate => AngleDistance(candidate.Angle, angle) <= sector * (allowUpstreamDetours ? 0.62 : 0.46) &&
                         candidate.Radius > junction.Radius &&
@@ -117,9 +125,19 @@ internal static class RoadNetworkPlanner
                     .Take(allowUpstreamDetours ? 48 : 24).ToArray();
                 WorldRoute? coastal = null;
                 Candidate landingCandidate = default;
+                int destinationId = 0;
+                var inwardRoutes = dangerLayout is null ? null : new Dictionary<int, WorldRoute?>();
                 foreach (var candidate in coastCandidates)
                 {
                     if (landingAllowed?.Invoke(candidate.Position) == false) continue;
+                    var destination = sourceNodes[dangerLayout?.Nearest(candidate.Position).Index ?? 0];
+                    if (inwardRoutes is not null && !inwardRoutes.TryGetValue(destination.Id, out inward))
+                    {
+                        inward = RoutePlanner.FindWithWorkspace(traversal, junction.Position, destination.Position, routeRadius, workspace,
+                            cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
+                        inwardRoutes.Add(destination.Id, inward);
+                    }
+                    if (inward is null) continue;
                     coastal = RoutePlanner.FindConstrained(traversal, candidate.Position, junction.Position, routeRadius, workspace,
                         position => Distance(position, core.Center) > core.Radius + profile.MinimumRouteWidth,
                         cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
@@ -132,15 +150,16 @@ internal static class RoadNetworkPlanner
                         continue;
                     }
                     landingCandidate = candidate;
+                    destinationId = destination.Id;
                     break;
                 }
-                if (coastal is null) { missingCoasts++; fits = false; break; }
+                if (coastal is null || inward is null) { missingCoasts++; fits = false; break; }
                 int landingId = landingCount + slot + 1;
                 string name = $"Coastal landing {slot + 1}";
                 nodes.Add(new(landingId, name, RoadNodeKind.Landing, landingCandidate.Position));
                 roads.Add(new(roads.Count + 1, landingId, slot + 1, RoadKind.CoastalApproach,
                     coastal with { Name = $"Coastal approach {slot + 1}" }));
-                roads.Add(new(roads.Count + 1, slot + 1, 0, RoadKind.InwardApproach,
+                roads.Add(new(roads.Count + 1, slot + 1, destinationId, RoadKind.InwardApproach,
                     inward with { Name = $"Interior approach {slot + 1}" }));
                 landings.Add(new(slot + 1, landingId, name, landingCandidate.Position, safeRadius,
                     coastal.TravelSeconds + inward.TravelSeconds));
@@ -158,9 +177,38 @@ internal static class RoadNetworkPlanner
 
         Candidate Polar(TilePosition position)
         {
-            double deltaX = (position.X - core.Center.X) / axisX;
-            double deltaY = (position.Y - core.Center.Y) / axisY;
+            double deltaX = (position.X - loopCenter.X) / axisX;
+            double deltaY = (position.Y - loopCenter.Y) / axisY;
             return new(position, Math.Atan2(deltaY, deltaX), Math.Sqrt(deltaX * deltaX + deltaY * deltaY));
+        }
+
+        WorldRoadNode[] FindSourceNodes(DangerSourceLayout layout)
+        {
+            int primary = layout.Nearest(core.Center).Index;
+            var result = new WorldRoadNode[layout.Sources.Count];
+            result[primary] = primaryCore;
+            var occupied = new HashSet<TilePosition> { core.Center };
+            for (int source = 0; source < result.Length; source++)
+            {
+                if (source == primary) continue;
+                float nearest = float.MaxValue;
+                TilePosition? target = null;
+                foreach (int index in CandidateGrid.Indices(terrain.Width, terrain.Height, 65536, cancellationToken))
+                {
+                    if (connectivity.Labels[index] != coreArea) continue;
+                    var position = new TilePosition(index % terrain.Width, index / terrain.Width);
+                    if (!naturalTraversal.CanOccupy(position.X, position.Y, routeRadius) || occupied.Contains(position)) continue;
+                    if (layout.Nearest(position).Index != source) continue;
+                    float distance = layout.DistanceSquared(position, source);
+                    if (distance >= nearest) continue;
+                    (target, nearest) = (position, distance);
+                }
+                if (target is not { } resolved)
+                    throw new GameplayGenerationException($"Danger source {source + 1} has no reachable road destination.");
+                occupied.Add(resolved);
+                result[source] = new(2 * landingCount + 2 + source, $"Danger source {source + 1}", RoadNodeKind.Core, resolved);
+            }
+            return result;
         }
 
         float Distance(TilePosition first, TilePosition second) =>
