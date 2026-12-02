@@ -930,7 +930,8 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
     0.950 and 0.944 near the two sources, with a local median of 0.719 between them. Schema 2 verified.
   - [x] Spine range with passes (`30673a0`, needs P5-2). The 100-seed recipe sweep passed all worlds.
     Seed 5 retained 500 blocked cliff edges and passed route and arena clearance after export.
-  - [ ] Caldera with an island endgame
+  - [x] Caldera with an island endgame (`578e6d5`). All 100 worlds passed. Every endgame court was within
+    31 world units of the island centre. The exported test world retained the lake and both cleared routes.
   - [ ] Island chain with one tier per island
   - [ ] Frontier with a one-sided gradient
   - Done when: each ticked archetype passes the quality sweep.
