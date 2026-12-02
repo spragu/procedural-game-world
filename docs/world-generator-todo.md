@@ -957,7 +957,7 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
     boundary or within one tile of a river or cliff rose from 4.93% (1,044/21,178) to 10.07%
     (2,159/21,435). Mean region danger covered Safe through Severe, ranging from 0.078 to 0.841,
     with seven Severe regions. The recipe and schema 2 archive verified.
-- [ ] **P5-8 Site and landmark templates as data.** Twelve site recipes and three landmark patterns are
+- [x] **P5-8 Site and landmark templates as data.** (`8ca7176`, `11340f2`) Twelve site recipes and three landmark patterns are
   `switch` statements that paint floor tiles (`WorldSite.cs`, `SiteTemplate.cs`, `LandmarkTemplate.cs`). Make
   them tile templates in the catalogue, with obstacle cells, entrances and spawn sockets, rotated and
   mirrored on placement. Move encounter families to data too.
@@ -965,7 +965,9 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   - After P2-10. Changes output. Review [4.6], [7.2].
   - [x] Move the existing recipes, floor patterns and encounter families into the catalogue (`8ca7176`).
     41 focused checks passed and the Windward Reach export matched the pinned archive byte for byte.
-  - [ ] Stamp authored tile patterns with transforms, entrances, spawn sockets and walls.
+  - [x] Stamp authored tile patterns with transforms, entrances, spawn sockets and walls (`11340f2`).
+    The Twin Peaks export had six stamped sites, twelve walls and five combinations of rotation and
+    mirroring. All six site encounters used sockets and entrances from the exported templates.
 - [ ] **P5-9 Arena cover templates.** A court with an authored cover pattern (ring of pillars, cross walls,
   offset blocks) that the encounter's bullet patterns are designed against, with spawn sockets in place of
   the fixed three-by-three lattice. Arena cover comes from templates, not from scatter.
