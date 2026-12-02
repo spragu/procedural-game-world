@@ -976,12 +976,26 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   - The `offset-walls` court passed the P2-8 traversal and obstacle checks. Its schema 2 export retained
     two solid walls, all three authored spawn sockets, six clear entrances and the Rotating Arcs pattern.
     Measured centre clearance with cover was 9 world units.
-- [ ] **P5-10 Game: a consumer for sites and encounters.** The game reads none of the generator's sites,
+- [x] **P5-10 Game: a consumer for sites and encounters.** The game reads none of the generator's sites,
   encounters or regions. It builds its own spawn cells, and its landmark and site stamping is commented out.
   Cover reaches the game through the collision plane; spawn sockets and arena encounters need a deliberate
   hand-off.
   - Done when: the hand-off is designed and its tasks are added here.
   - After P5-9. Review [2], [4.6].
+  - `PworldArchiveReader.ReadPlanar` already reads the shared gameplay metadata for entry and landing
+    positions. It can build an immutable activity index for each `TileWorld` from the existing region
+    labels, site records, encounter records and template placements. Resolve tile positions to world
+    coordinates using the manifest's tile size and the same tile-centre convention as archive props.
+    Validate references, playable sockets, entrance clearance and encounter definitions on world load.
+  - `SpawnDirector` can leave ordinary spawn cells active outside encounter footprints and use the
+    authored sockets inside. Game content maps the archive family and pattern to an approved enemy
+    roster and attack definition. The server owns activation, active enemy count, completion and reset.
+    Identify an encounter by the loaded map instance and the archived encounter ID, and use the pinned
+    epoch's gameplay content. Old maps without activities keep using their existing spawn cells.
+  - Walls already use object chunks and the collision plane. Send discovered sites and arena cues on
+    the same map scope as archive props. Use the exported Twin Peaks court with two walls, three
+    sockets and Rotating Arcs as the hand-off fixture. Implementation and acceptance checks are in
+    B-17 through B-19.
 
 ## Phase 6: Scale and semantics
 
@@ -1098,6 +1112,20 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   Elderglen-sized world. After P3-16. Review [6.3].
 - [ ] **B-16 Wider determinism checks.** Linux is covered by P1-19. ARM64 and more seeds are untested. Review
   [11.2].
+- [ ] **B-17 Game: load the archive activity index.** Carry regions, sites, encounters and template placements
+  through `PworldArchiveReader.ReadPlanar` for fixed worlds and registry epochs. Reject invalid references
+  and sockets during activation. After P5-10.
+  - Done when: both load paths resolve the exported court by its encounter ID and validate the three
+    sockets at the archive's tile size. The pinned legacy world still loads.
+- [ ] **B-18 Game: run an authored encounter.** Map archive families and patterns to pinned GameData.
+  Activate each encounter on approach, use its threat budget and spawn sockets, and reserve its
+  footprint from ambient spawn cells. After B-17.
+  - Done when: two signed-in clients approaching one court activate one encounter, enemies emerge at
+    the exported sockets, and the Rotating Arcs attack interacts with exported wall collision.
+- [ ] **B-19 Game: discover sites and arena cues in Unity.** Send bounded map-scoped activity discovery
+  alongside props and load the matching wall presentation. After B-18.
+  - Done when: Unity displays a discovered site and its active arena. Transferring maps clears the old
+    activity cues.
 
 ## Open decisions and assumptions
 
