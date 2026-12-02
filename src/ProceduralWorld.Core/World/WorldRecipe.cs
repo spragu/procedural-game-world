@@ -129,6 +129,7 @@ public sealed record WorldRecipe
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : options.Gameplay.TerrainAwareRoads ? 23
         : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) ? 22
         : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) ? 21
         : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) ? 20

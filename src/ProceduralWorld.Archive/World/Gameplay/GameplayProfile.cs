@@ -30,6 +30,8 @@ public sealed record GameplayProfile
     public string? ArenaCoverTemplate { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public WorldObstacleLayers ExtraObstacles { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TerrainAwareRoads { get; init; }
 
     public WorldScale GetScale(WorldMap map)
     {

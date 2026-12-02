@@ -89,6 +89,7 @@ public static class WorldFingerprint
                     if (density.SiteDensityVariation is { } variation) writer.Write(variation);
                 }
                 if (gameplay.UseCatalogueThemes) writer.Write("catalogue region themes");
+                if (gameplay.TerrainAwareRoads) writer.Write("terrain-aware roads");
                 if (gameplay.FollowTerrainRegions) writer.Write("terrain region growth");
                 if (gameplay.UseAuthoredTemplates) writer.Write("authored gameplay templates");
                 if (gameplay.ArenaCoverTemplate is { } arena)

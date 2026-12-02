@@ -91,6 +91,8 @@ public static class RoutePlanner
         ushort[]? edgeLengths = maximumRiverSpan.HasValue ? workspace.RiverEdgeLengths : null;
         float riverSpan = maximumRiverSpan.GetValueOrDefault();
         float tileSize = traversal.Scale.TileSize;
+        bool terrainAware = traversal.Profile.TerrainAwareRoads;
+        float elevationScale = terrain.Options.Terraces?.ElevationScale ?? 40f;
         costs[startIndex] = 0;
         frontier.Enqueue((startIndex, 0), (Estimate(start), startIndex));
         int visited = 0;
@@ -155,6 +157,12 @@ public static class RoutePlanner
             WorldTile tile = terrain.Tiles[nextIndex];
             int constructionCost = tile.Biome == BiomeId.River ? 80 : 0;
             cost = movement + constructionCost + (int)(tile.Danger * 16f);
+            if (terrainAware)
+            {
+                float stepDistance = tileSize * (movement == 14 ? MathF.Sqrt(2f) : 1f);
+                float grade = Math.Abs(tile.Elevation - terrain[from.X, from.Y].Elevation) * elevationScale / stepDistance;
+                cost += (int)Math.Min(160f, grade * 64f) + GroundCost(tile.Biome);
+            }
             return true;
         }
 
@@ -188,9 +196,103 @@ public static class RoutePlanner
             }
             path.Add(start);
             path.Reverse();
+            if (terrainAware && path.Count > 2)
+            {
+                path = Smooth(path);
+                length = 0f;
+                slowTerrainCost = 0f;
+                for (int i = 1; i < path.Count; i++)
+                {
+                    var from = path[i - 1];
+                    var to = path[i];
+                    float step = from.X == to.X || from.Y == to.Y ? 1f : MathF.Sqrt(2f);
+                    length += step;
+                    float multiplier = traversal.Rules.Multiplier(terrain[to.X, to.Y].Biome);
+                    if (multiplier is > 0f and < 1f) slowTerrainCost += step * (1f / multiplier - 1f);
+                }
+            }
             length *= traversal.Scale.TileSize;
             float travelDistance = length + slowTerrainCost * traversal.Scale.TileSize;
             return new WorldRoute("Route", path.AsReadOnly(), length, travelDistance / traversal.Profile.MovementSpeed);
         }
+
+        List<TilePosition> Smooth(List<TilePosition> path)
+        {
+            const int lookahead = 24;
+            var smooth = new List<TilePosition>(path.Count) { path[0] };
+            var line = new List<TilePosition>(lookahead);
+            int[] windowCosts = new int[lookahead + 1];
+            for (int anchor = 0; anchor < path.Count - 1;)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int limit = Math.Min(path.Count - 1, anchor + lookahead);
+                windowCosts[0] = 0;
+                for (int end = anchor + 1; end <= limit; end++)
+                {
+                    // Keep a previously approved consecutive bank-to-bank crossing in its original shape.
+                    if (terrain[path[end].X, path[end].Y].Biome == BiomeId.River ||
+                        terrain[path[end - 1].X, path[end - 1].Y].Biome == BiomeId.River)
+                    {
+                        limit = end - 1;
+                        break;
+                    }
+                    var from = path[end - 1];
+                    var to = path[end];
+                    var step = new TilePosition(to.X - from.X, to.Y - from.Y);
+                    int movement = step.X != 0 && step.Y != 0 ? 14 : 10;
+                    TryStep(from, step, movement, out _, out _, out int cost);
+                    windowCosts[end - anchor] = windowCosts[end - anchor - 1] + cost;
+                }
+
+                int target = limit;
+                while (target > anchor + 1)
+                {
+                    int originalCost = windowCosts[target - anchor];
+                    if (TryLine(path[anchor], path[target], originalCost + originalCost / 50, line)) break;
+                    target--;
+                }
+                if (target > anchor + 1)
+                {
+                    smooth.AddRange(line);
+                    anchor = target;
+                }
+                else
+                {
+                    smooth.Add(path[++anchor]);
+                }
+            }
+            return smooth;
+        }
+
+        bool TryLine(TilePosition from, TilePosition to, int budget, List<TilePosition> line)
+        {
+            line.Clear();
+            int dx = Math.Abs(to.X - from.X), dy = -Math.Abs(to.Y - from.Y);
+            int stepX = Math.Sign(to.X - from.X), stepY = Math.Sign(to.Y - from.Y);
+            int error = dx + dy;
+            while (from != to)
+            {
+                int twice = 2 * error;
+                int x = 0, y = 0;
+                if (twice >= dy) { error += dy; x = stepX; }
+                if (twice <= dx) { error += dx; y = stepY; }
+                if (!TryStep(from, new TilePosition(x, y), x == 0 || y == 0 ? 10 : 14,
+                        out var next, out int index, out int cost) ||
+                    terrain.Tiles[index].Biome == BiomeId.River || (budget -= cost) < 0)
+                    return false;
+                line.Add(next);
+                from = next;
+            }
+            return true;
+        }
     }
+
+    private static int GroundCost(BiomeId biome) => biome switch
+    {
+        BiomeId.Marsh or BiomeId.SaltMarsh or BiomeId.Glacier => 28,
+        BiomeId.ShallowWater or BiomeId.CoralReef or BiomeId.Stream => 18,
+        BiomeId.RockyMountain or BiomeId.SnowPeak or BiomeId.Volcanic => 12,
+        BiomeId.Rainforest or BiomeId.BorealForest or BiomeId.TemperateForest or BiomeId.Badlands => 6,
+        _ => 0,
+    };
 }

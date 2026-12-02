@@ -219,13 +219,14 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (gameplay.ValueKind == JsonValueKind.Null)
             return null;
 
-        var fields = ReadFields(gameplay, "gameplay", 18);
+        var fields = ReadFields(gameplay, "gameplay", 19);
         bool hasDensity = fields.TryGetValue("contentDensity", out var contentDensity);
         bool hasThemes = fields.TryGetValue("useCatalogueThemes", out var themes);
         bool hasTerrainRegions = fields.TryGetValue("followTerrainRegions", out var terrainRegions);
         bool hasTemplates = fields.TryGetValue("useAuthoredTemplates", out var templates);
         bool hasArena = fields.TryGetValue("arenaCoverTemplate", out var arena);
         bool hasExtraObstacles = fields.TryGetValue("extraObstacles", out var extraObstacles);
+        bool hasTerrainAwareRoads = fields.TryGetValue("terrainAwareRoads", out var terrainAwareRoads);
         var result = new GameplayProfile
         {
             WorldExtent = Field(fields, "worldExtent").GetSingle(),
@@ -246,9 +247,10 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             UseAuthoredTemplates = hasTemplates && templates.GetBoolean(),
             ArenaCoverTemplate = hasArena ? arena.GetString() ?? throw new InvalidDataException("Arena cover template must be a string.") : null,
             ExtraObstacles = hasExtraObstacles ? ReadObstacleLayers(extraObstacles.GetString()) : WorldObstacleLayers.None,
+            TerrainAwareRoads = hasTerrainAwareRoads && terrainAwareRoads.GetBoolean(),
         };
         if (fields.Count != 12 + (hasDensity ? 1 : 0) + (hasThemes ? 1 : 0) + (hasTerrainRegions ? 1 : 0)
-            + (hasTemplates ? 1 : 0) + (hasArena ? 1 : 0) + (hasExtraObstacles ? 1 : 0))
+            + (hasTemplates ? 1 : 0) + (hasArena ? 1 : 0) + (hasExtraObstacles ? 1 : 0) + (hasTerrainAwareRoads ? 1 : 0))
             throw new InvalidDataException("Archive option 'gameplay' contains an unknown field.");
         return result;
     }
@@ -312,6 +314,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (profile.UseAuthoredTemplates) writer.WriteBoolean("useAuthoredTemplates", true);
         if (profile.ArenaCoverTemplate is { } arena) writer.WriteString("arenaCoverTemplate", arena);
         if (profile.ExtraObstacles != WorldObstacleLayers.None) writer.WriteString("extraObstacles", profile.ExtraObstacles.ToString());
+        if (profile.TerrainAwareRoads) writer.WriteBoolean("terrainAwareRoads", true);
         writer.WriteEndObject();
     }
 

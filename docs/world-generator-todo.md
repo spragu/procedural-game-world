@@ -1125,9 +1125,14 @@ phases need them.
 
 In the review, outside its suggested order. An item gets a "Done when" line when it is scheduled.
 
-- [ ] **B-1 Road cost and smoothing.** `RoutePlanner` is eight-direction A* whose cost is step length, danger
+- [x] **B-1 Road cost and smoothing.** `RoutePlanner` used eight-direction A* whose cost was step length, danger
   and a river penalty, so roads are long straight runs at multiples of 45 degrees. Add slope and biome cost,
   and smooth the result. Changes output. Review [4.7].
+  - Done when: a route avoids a steep or costly patch when it has a flat alternative, and smoothing
+    keeps legal steps, constraints and crossings.
+  - Results: `terrainAwareRoads` adds physical grade and biome costs followed by bounded raster
+    smoothing. Six focused tests passed. A full Windward export retained six landings and five units
+    of minimum route clearance. The original Windward recipe reproduced its pinned archive bytes.
 - [ ] **B-2 Road hierarchy.** Causeway, track and hidden path, instead of one width and surface for every
   road. Changes output. Review [4.7].
 - [ ] **B-3 Fords and waterfalls.** Let streams form fords, so not every crossing is a stone bridge. Add
