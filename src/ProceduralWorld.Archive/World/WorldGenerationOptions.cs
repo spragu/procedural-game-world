@@ -76,6 +76,8 @@ public sealed record WorldGenerationOptions
     public ContinentShape Shape { get; init; } = ContinentShape.Continent;
 
     public GameplayProfile? Gameplay { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CliffTerraces? Terraces { get; init; }
 
     /// <summary>
     /// Normalised distance from each map edge reserved as guaranteed open ocean.
@@ -140,6 +142,7 @@ public sealed record WorldGenerationOptions
 
     public void Validate()
     {
+        Terraces?.Validate();
         if (Width is < 16 or > 4096) throw new ArgumentOutOfRangeException(nameof(Width));
         if (Height is < 16 or > 4096) throw new ArgumentOutOfRangeException(nameof(Height));
         if (RiverCount < 0) throw new ArgumentOutOfRangeException(nameof(RiverCount));

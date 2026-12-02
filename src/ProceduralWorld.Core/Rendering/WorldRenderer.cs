@@ -382,7 +382,8 @@ public static class WorldRenderer
         }
         else if (options.View == MapView.Traversal)
         {
-            color = !traversal.CanOccupy(x, y) ? blocked : region == 0 ? new Rgb(223, 172, 102) : new Rgb(102, 181, 146);
+            color = !traversal.CanOccupy(x, y) ? (gameplay.Terrain.IsCliff(x, y) ? new Rgb(171, 116, 93) : blocked)
+                : region == 0 ? new Rgb(223, 172, 102) : new Rgb(102, 181, 146);
         }
         else if (options.View == MapView.Clearance)
         {

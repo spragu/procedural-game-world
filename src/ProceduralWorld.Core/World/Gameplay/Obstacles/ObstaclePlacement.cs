@@ -20,7 +20,7 @@ internal static class ObstaclePlacement
         var originalBlockers = TraversalPlanner.BuildClearanceSteps(terrain.Width, terrain.Height, index =>
         {
             var biome = Biomes.Get(terrain.Tiles[index].Biome);
-            return biome.IsWater || !traversal.Rules.CanWalk(biome.Id);
+            return biome.IsWater || NaturalBlocker(index);
         }, edgesBlock: true, cancellationToken);
         ushort[]? walkableWaterBlockers = null;
         var collision = new WorldTileCollision[terrain.TileCount];
@@ -38,7 +38,7 @@ internal static class ObstaclePlacement
             if (ViolatesSpacing(candidate) || !ObstacleFootprintRaster.Rasterize(candidate, terrain, scale, footprint)) continue;
             var blockers = candidate.OnWalkableWater
                 ? walkableWaterBlockers ??= TraversalPlanner.BuildClearanceSteps(terrain.Width, terrain.Height,
-                    index => !traversal.Rules.CanWalk(terrain.Tiles[index].Biome), edgesBlock: true, cancellationToken)
+                    NaturalBlocker, edgesBlock: true, cancellationToken)
                 : originalBlockers;
             if (FootprintIsBlocked(blockers)) continue;
 
@@ -54,6 +54,9 @@ internal static class ObstaclePlacement
         }
 
         return new(collision, obstacles.ToArray());
+
+        bool NaturalBlocker(int index) => !traversal.Rules.CanWalk(terrain.Tiles[index].Biome)
+            || terrain.Options.Terraces is not null && terrain.IsCliff(index % terrain.Width, index / terrain.Width);
 
         bool FootprintIsBlocked(ushort[] blockers)
         {

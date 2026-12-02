@@ -37,7 +37,7 @@ public sealed record WorldRecipe
         return new WorldRecipe
         {
             Version = CurrentVersion, Id = id, Options = options, LayoutArchetype = CenteredExpedition,
-            GeneratorVersion = WorldGenerator.AlgorithmVersion, GameplayLayoutVersion = LayoutVersion(options.Gameplay),
+            GeneratorVersion = WorldGenerator.VersionFor(options), GameplayLayoutVersion = LayoutVersion(options.Gameplay),
             CatalogueVersions = EmbeddedCatalogues.Value,
         };
     }
@@ -62,7 +62,7 @@ public sealed record WorldRecipe
     public WorldGenerationResult Generate(CancellationToken cancellationToken = default)
     {
         Validate();
-        if (LayoutArchetype != CenteredExpedition || GeneratorVersion != WorldGenerator.AlgorithmVersion
+        if (LayoutArchetype != CenteredExpedition || GeneratorVersion != WorldGenerator.VersionFor(Options)
             || GameplayLayoutVersion != LayoutVersion(Options.Gameplay))
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded generator and layout version.");
         var catalogues = EmbeddedCatalogues.Value;

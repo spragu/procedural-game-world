@@ -88,6 +88,13 @@ public static class WorldFingerprint
                     if (density.SiteDensityVariation is { } variation) writer.Write(variation);
                 }
             }
+            if (options.Terraces is { } terraces)
+            {
+                writer.Write("cliff terraces");
+                writer.Write(terraces.ElevationScale);
+                writer.Write(terraces.StepHeight);
+                writer.Write(terraces.BlockingGrade);
+            }
         }
 
         hash.AppendData(header.GetBuffer().AsSpan(0, (int)header.Length));

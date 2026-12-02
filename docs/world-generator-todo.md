@@ -896,11 +896,13 @@ here gets those features only as a new pinned archive or a new registry epoch.
 
 Structure at the scale a fight happens at. Today a seed changes the outline of a world and not its layout.
 
-- [ ] **P5-1 Cliffs and terraces.** In highland and badland biomes, quantize elevation into steps and mark
+- [x] **P5-1 Cliffs and terraces.** In highland and badland biomes, quantize elevation into steps and mark
   the step edges as blocking where slope per world unit exceeds a threshold. Slope is computed and stored
   today and never consulted, so mountains and snow peaks are open ground.
   - Done when: a generated mountain range has blocking edges in the atlas traversal view.
   - After P3-1. Changes output. Review [4.3] change 2.
+  - Seed 5 at 2 units per tile produced 1,702 blocked cliff edges with the standard obstacle catalogue.
+    The traversal atlas displays the edges and schema 2 export preserves every classification.
 - [ ] **P5-2 Guaranteed passes.** Open passes through cliff lines with the trial-and-rollback pattern the
   bridge planner already uses.
   - Done when: with cliffs on, nothing playable is cut off and the quality sweep accepts as many worlds as

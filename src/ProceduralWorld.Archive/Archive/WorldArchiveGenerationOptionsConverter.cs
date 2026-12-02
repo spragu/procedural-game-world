@@ -25,7 +25,10 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
 
     private static WorldGenerationOptions ReadOptions(JsonElement element)
     {
-        var root = ReadFields(element, "options", 19);
+        var root = ReadFields(element, "options", 20);
+        bool hasTerraces = root.TryGetValue("terraces", out var terraces);
+        if (root.Count == 20 && !hasTerraces)
+            throw new InvalidDataException("Archive options contain an unknown field.");
         int width = Field(root, "width").GetInt32();
         int height = Field(root, "height").GetInt32();
         var result = new WorldGenerationOptions
@@ -42,6 +45,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
                 _ => throw new InvalidDataException("Archive options contain an unknown continent shape."),
             },
             Gameplay = ReadGameplay(Field(root, "gameplay")),
+            Terraces = hasTerraces ? ReadTerraces(terraces) : null,
             OceanRim = Field(root, "oceanRim").GetSingle(),
             SeaLevel = Field(root, "seaLevel").GetSingle(),
             TerrainScale = Field(root, "terrainScale").GetSingle(),
@@ -104,7 +108,26 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         writer.WriteNumber("difficultyStrength", value.DifficultyStrength);
         writer.WriteNumber("difficultyCurve", value.DifficultyCurve);
         writer.WriteNumber("difficultyWarp", value.DifficultyWarp);
+        if (value.Terraces is { } terraces)
+        {
+            writer.WriteStartObject("terraces");
+            writer.WriteNumber("elevationScale", terraces.ElevationScale);
+            writer.WriteNumber("stepHeight", terraces.StepHeight);
+            writer.WriteNumber("blockingGrade", terraces.BlockingGrade);
+            writer.WriteEndObject();
+        }
         writer.WriteEndObject();
+    }
+
+    private static CliffTerraces ReadTerraces(JsonElement terraces)
+    {
+        var fields = ReadFields(terraces, "terraces", 3);
+        return new CliffTerraces
+        {
+            ElevationScale = Field(fields, "elevationScale").GetSingle(),
+            StepHeight = Field(fields, "stepHeight").GetSingle(),
+            BlockingGrade = Field(fields, "blockingGrade").GetSingle(),
+        };
     }
 
     private static WorldSize? ReadSize(JsonElement size)

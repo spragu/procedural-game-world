@@ -73,6 +73,7 @@ public static class TraversalPlanner
         bool IsBlocked(int index)
         {
             if (!collision.IsEmpty && (collision.Span[index] & WorldTileCollision.BlocksWalking) != 0) return true;
+            if (terrain.Options.Terraces is not null && terrain.IsCliff(index % terrain.Width, index / terrain.Width)) return true;
             var biome = terrain.Tiles[index].Biome;
             if (foundationsOnly) return !TerrainTraversalRules.Current.AllowsSiteOrLanding(biome);
             return !TerrainTraversalRules.Current.CanWalk(biome) && !(bridgeRivers && biome == BiomeId.River);

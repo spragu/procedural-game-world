@@ -219,6 +219,18 @@ public sealed class WorldMap
 
     public bool InBounds(int x, int y) => (uint)x < (uint)Width && (uint)y < (uint)Height;
 
+    /// <summary>A terrace edge whose downward grade exceeds the world's walking limit.</summary>
+    public bool IsCliff(int x, int y)
+    {
+        if (Options.Terraces is not { } terraces || !InBounds(x, y)) return false;
+        var tile = this[x, y];
+        if (!CliffTerraces.IsTerraceBiome(tile.Biome)) return false;
+        float bottom = MathF.Min(MathF.Min(Clamped(x - 1, y).Elevation, Clamped(x + 1, y).Elevation),
+            MathF.Min(Clamped(x, y - 1).Elevation, Clamped(x, y + 1).Elevation));
+        float drop = (tile.Elevation - bottom) * terraces.ElevationScale;
+        return drop / Scale.TileSize >= terraces.BlockingGrade;
+    }
+
     /// <summary>Reads a tile, clamping the coordinates into range. Handy for neighbour taps.</summary>
     public WorldTile Clamped(int x, int y) =>
         _tiles[Math.Clamp(y, 0, Height - 1) * Width + Math.Clamp(x, 0, Width - 1)];

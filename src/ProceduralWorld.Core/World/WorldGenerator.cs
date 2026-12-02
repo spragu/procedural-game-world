@@ -38,6 +38,8 @@ public static class WorldGenerator
 {
     public const int AlgorithmVersion = WorldFormatVersions.Generator;
 
+    internal static int VersionFor(WorldGenerationOptions options) => options.Terraces is null ? AlgorithmVersion : 8;
+
     /// <summary>
     /// Per-pass wall-clock timings from the most recent <see cref="Generate"/> call.
     /// Concurrent callers should use <see cref="GenerateDetailed"/> for per-call timings.
@@ -75,7 +77,7 @@ public static class WorldGenerator
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var fields = new Fields(w, h, execution.MaxDegreeOfParallelism, cancellationToken);
 
-        int passCount = 9 + (options.Gameplay is null ? 0 : GameplayPlanner.PassCount);
+        int passCount = 9 + (options.Gameplay is null ? 0 : GameplayPlanner.PassCount) + (options.Terraces is null ? 0 : 1);
         var timings = new List<GenerationPassTiming>(passCount);
         var generationPasses = new List<GenerationPassVersion>(passCount);
 
@@ -107,7 +109,9 @@ public static class WorldGenerator
         Time("classify", 4, () => Classify(options, fields, tiles));
 
         int layoutVersion = WorldRecipe.LayoutVersion(options.Gameplay) ?? GameplayWorld.LayoutVersion;
-        var map = new WorldMap(options, tiles, gameplayLayoutVersion: layoutVersion);
+        var map = new WorldMap(options, tiles, generatorVersion: VersionFor(options), gameplayLayoutVersion: layoutVersion);
+        if (options.Terraces is { } terraceOptions)
+            Time("cliff terraces", 1, () => TerraceTerrain.Apply(map, tiles, terraceOptions, cancellationToken));
         GameplayWorld? gameplay = null;
         if (options.Gameplay is { } profile)
             gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken, Time, execution.ObstacleRules);

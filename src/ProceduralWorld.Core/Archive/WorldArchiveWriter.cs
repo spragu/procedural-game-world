@@ -107,7 +107,7 @@ public static class WorldArchiveWriter
                 WorldWidth = scale.Width,
                 WorldHeight = scale.Height,
                 TileSize = scale.TileSize,
-                HeightScale = options.HeightScale,
+                HeightScale = map.Options.Terraces?.ElevationScale ?? options.HeightScale,
                 SeaLevel = map.Options.SeaLevel,
                 ChunkSize = chunkSize,
                 ChunksX = chunksX,
