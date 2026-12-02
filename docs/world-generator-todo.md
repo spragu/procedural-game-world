@@ -793,10 +793,15 @@ here gets those features only as a new pinned archive or a new registry epoch.
     keys sites and landmarks by tile coordinate. The 4096-unit schema 2 archive verified with unique site,
     landmark and encounter IDs. All 61 targeted planner and profile tests passed.
   - Review [7.3].
-- [ ] **P4-5 Recipe files.** One file holds everything that defines a world: options, profile, layout
+- [x] **P4-5 Recipe files.** (`21686e0`) One file holds everything that defines a world: options, profile, layout
   archetype, catalogue versions, override layer. It is the unit to review, version and regenerate from.
   - Done when: a world generated from a recipe file equals the same world generated from code, and
     Elderglen's recipe exists as a file.
+  - Checked: the 4096-unit candidate produced byte-identical archives from the file and from its code
+    options, with SHA-256 `B3BE0E91A2F10FC8410D138EF00F8F43661C141BBE2ED27D87AB805FBF8C13E2`.
+    The historical Elderglen recipe records the original archive, exact generator revision and layout 6.
+    That revision reproduced its terrain fingerprint `525BC044E84526D508E7E6CCCEE239C72C5D153A329350D844EFF5553DD91D7B`.
+  - Export a current recipe with `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export world.pworld --recipe recipes/elderglen-continent-4096.json --schema 2`.
   - After P1-4. Review [8].
 - [ ] **P4-6 Curator.** Generate many seeds for a recipe, score each on measurable properties (biome
   coverage, route length, chokepoint count, cover density by tier, landing balance, crossing spacing) and
