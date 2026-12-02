@@ -881,9 +881,15 @@ here gets those features only as a new pinned archive or a new registry epoch.
     179 of 180 poses and receiving 4,493 terrain tiles, 4,492 parcel assignments and 11 props.
     Unity captures are in `artifacts/phase4/playtest/`.
   - After P4-11. Review [3.6] item 3, [3.7].
-- [ ] **P4-13 Game: release through the registry.** Publish the world and its companion with epoch terms:
+- [x] **P4-13 Game: release through the registry.** (game `0b30e7bc`) Publish the world and its companion with epoch terms:
   landings, required bosses, spawn and castle profiles.
   - Done when: both worlds are enabled in the registry and land can be owned on the new one.
+  - The disposable USEast NonLadder registry activated both named worlds in release 1. A signed-in
+    client entered Ironwater Coast (518 parcels) and Windward Reach (534 parcels) from the hub.
+    Three paid misses preceded a reserved guardian challenge. The game test applied a fixture hit during
+    the live guardian fight, returned the player to the hub and verified persisted ownership of parcel 43
+    in Windward Reach epoch `e3c86c75e0b34ab8a056f319afda3d65`.
+    The protected package and publication are in `artifacts/phase4/registry-release-4/`.
   - After P4-12 and R-8. Review [10.2]. Decision 13.
 
 ## Phase 5: Structure
