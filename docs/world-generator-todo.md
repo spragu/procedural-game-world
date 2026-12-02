@@ -590,14 +590,18 @@ What the two projects agree on: movement rules, sight limits, the archive format
   traversal table, so the game never depends on generator code or enum order.
   - Done when: an archive can be interpreted with no catalogue files present.
   - Checked: an archive-only archetype retained its own footprint and tags through read and re-export.
-    The reader rejected a replaced traversal table. Windows and Linux matched all golden digests,
+    The reader rejected a replaced traversal table. Windows, Linux and published WebAssembly matched the snapshot digest,
     including the catalogue snapshot. 527/527 core, 15/15 canvas and 30/30 quick quality checks passed.
   - After P3-1 and P3-14. Review [5.6], [6.5]. Decision 8.
-- [ ] **P3-16 Named planar layers.** Layers as named planes with a declared type, resolution and encoding, so
+- [x] **P3-16 Named planar layers.** (`383fabe`) Layers as named planes with a declared type, resolution and encoding, so
   layers can differ in resolution and optional ones can be skipped. Store each value as the difference from
   its left neighbour. Slope and shore distance can be recomputed from elevation and need not be stored.
   - Done when: an Elderglen-sized archive is about 7.7 MB or less, down from 20.0 MB, with every field
     recoverable.
+  - Checked: original Elderglen went from 20,047,424 to 7,524,239 bytes. The canonical terrain fingerprint and
+    all four gameplay fields on 4,194,304 tiles matched. The lossless profile retains the exact slope and shore
+    samples. Full and streamed readers round-tripped both reservation widths, and an optional lower-resolution
+    plane was skipped. The core suite passed 529/529 before the extra wide-planar case, then archive tests passed 30/30.
   - Review [6.3], [6.5].
 - [ ] **P3-17 Options written field by field.** Every field is required. Today options are a serialized C#
   record, and a property missing from an old manifest takes the current default on read.
