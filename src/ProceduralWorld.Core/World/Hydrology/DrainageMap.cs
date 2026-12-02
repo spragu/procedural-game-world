@@ -37,7 +37,7 @@ internal sealed class DrainageMap
         var spill = (float[])elevation.Clone();
         var order = new int[count];
         var area = new int[count];
-        var frontier = new PriorityQueue<int, (float Height, int Index)>();
+        var frontier = new WatershedFrontier();
         var depression = new Queue<int>();
         int processed = 0;
 
@@ -59,7 +59,7 @@ internal sealed class DrainageMap
                     for (int nextY = Math.Max(0, row - 1); nextY <= Math.Min(height - 1, row + 1) && !shoreline; nextY++)
                         for (int nextX = Math.Max(0, column - 1); nextX <= Math.Min(width - 1, column + 1); nextX++)
                             if (!ocean[nextY * width + nextX]) { shoreline = true; break; }
-                    if (shoreline) frontier.Enqueue(index, (seaLevel, index));
+                    if (shoreline) frontier.Enqueue(index, seaLevel);
                 }
             }
         }
@@ -103,7 +103,7 @@ internal sealed class DrainageMap
                         spill[next] = spill[current];
                         depression.Enqueue(next);
                     }
-                    else frontier.Enqueue(next, (spill[next], next));
+                    else frontier.Enqueue(next, spill[next]);
                 }
             }
         }
@@ -144,7 +144,7 @@ internal sealed class DrainageMap
             if (!float.IsFinite(elevation[index]))
                 throw new ArgumentException("Elevation must be finite.", nameof(elevation));
             receivers[index] = -1;
-            frontier.Enqueue(index, (spill[index], index));
+            frontier.Enqueue(index, spill[index]);
         }
     }
 }

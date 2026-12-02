@@ -1193,8 +1193,11 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     inside the corridor. If refinement fails, the full fine search can still find a legal route.
     Windward's network planning took 0.47 s, down from 2.34 s in the instrumented baseline.
     The archive verified with six landings and 18 regional roads.
-- [ ] **B-11 Bucket queue in the watershed pass.** Replace the general priority queue with a bucket queue
+- [x] **B-11 Bucket queue in the watershed pass.** Replace the general priority queue with a bucket queue
   over quantized elevation. Hydrology takes 2.4 s at 2048 x 2048. Review [7.4].
+  - Results: radix buckets use the exact sortable integer representation of elevation and the
+    existing tile index tie-break. Windward hydrology took 1.21 s versus 1.64 s in the measured
+    baseline, and the exported archive matched the pinned bytes.
 - [ ] **B-12 Seed streams by name.** Fields use `Seed + 11`, `Seed + 12` and so on, so world 1338's first
   warp field is world 1337's second, and the quality corpus's consecutive seeds are not independent. Derive
   each stream by hashing the seed with the stream's name. It arrives as a new stream version with the offset
