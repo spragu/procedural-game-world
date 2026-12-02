@@ -377,6 +377,12 @@ The fixed outworld, schema 1 exporter and reader, and atlas archive workflow are
 - `ProceduralWorld.Archive` targets .NET Standard 2.1. Its `WorldArchiveDataReader` verifies the file
   and exposes decoded tiles, gameplay metadata, traversal, collision, and catalogue data to clients.
   The generator builds its traversal and region objects from those decoded records.
+- Chunks with placed objects can declare an `objects.bin` with a count and SHA-256. Each 28-byte
+  little-endian record stores a 64-bit stable ID, 16-bit archive archetype index, binary32 X, Z, rotation
+  and scale, and a 16-bit variant. The ID comes from the stable archetype name and coordinates, so
+  sorting or renumbering catalogue entries preserves it. A full read rasterizes the archived footprints
+  and checks that their walking, bullet and sight masks match the collision plane. Object entries require
+  the shared reader with object support. Archives without object entries remain supported.
 - Use `dotnet run --project src/ProceduralWorld.Tool -c Release -- repack source.pworld output.pworld metadata/traversal.json catalogue/traversal.json` to attach the table. The command writes a new archive and copies all untouched entry contents byte for byte.
 - Added native CLI command: `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export [path]`.
 - Implemented and verified comprehensive tests in `WorldArchiveTests`:

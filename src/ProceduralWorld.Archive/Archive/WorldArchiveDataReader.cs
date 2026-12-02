@@ -146,6 +146,9 @@ public static class WorldArchiveDataReader
         var traversalRules = ReadTraversalRules(entries.GetValueOrDefault(TerrainTraversalRules.ArchiveEntryName));
         var catalogueSnapshot = entries.TryGetValue(WorldArchiveCatalogueSnapshot.EntryName, out var catalogueEntry)
             ? ReadCatalogueSnapshot(manifest, catalogueEntry, traversalRules) : null;
+        var objectDefinitions = manifest.Chunks.Any(chunk => chunk.Objects is not null)
+            ? catalogueSnapshot!.IndexObstacles(manifest.Catalogues!)
+            : null;
 
         var scale = new WorldScale(dims.TileSize, dims.Width * dims.TileSize, dims.Height * dims.TileSize);
         if (manifest.FingerprintFormatVersion == WorldFingerprint.PhysicalScaleFormatVersion &&
@@ -162,7 +165,7 @@ public static class WorldArchiveDataReader
         {
             cancellationToken.ThrowIfCancellationRequested();
             var chunk = ReadChunkInternal(zip, chunkInfo, gameplayTileSize, options.ValidateChecksums, biomeIndices,
-                terrainLayout, gameplayLayout, contentHash);
+                terrainLayout, gameplayLayout, dims, objectDefinitions, contentHash);
             loadedChunks[(chunk.IndexX, chunk.IndexY)] = chunk;
 
             for (int row = 0; row < chunk.Height; row++)
@@ -205,8 +208,11 @@ public static class WorldArchiveDataReader
              gameplayDto.Sites is null || gameplayDto.Encounters is null || gameplayDto.Quality is null))
             throw new InvalidDataException("Archive gameplay metadata contains missing records.");
 
-        return new WorldArchiveData(manifest, map, gameplayDto, hydrology, loadedChunks, traversalRules,
-            catalogueSnapshot, ReadCollisionPlane(manifest, entries, expectedTileCount, cancellationToken));
+        var collision = ReadCollisionPlane(manifest, entries, expectedTileCount, cancellationToken);
+        if (objectDefinitions is not null)
+            WorldArchiveObjects.RequireMatchingCollision(map, collision,
+                loadedChunks.Values.SelectMany(chunk => chunk.Objects), objectDefinitions, cancellationToken);
+        return new WorldArchiveData(manifest, map, gameplayDto, hydrology, loadedChunks, traversalRules, catalogueSnapshot, collision);
     }
 
     public static TerrainTraversalRules ReadTraversalRules(ZipArchiveEntry? entry)
@@ -297,6 +303,14 @@ public static class WorldArchiveDataReader
                 CheckPayload(chunk.GameplayEntry, chunk.GameplayBytes, gameplayLayout?.ByteCount(chunk) ?? tileCount * gameplayTileSize);
             else if (chunk.GameplayEntry is not null)
                 throw new InvalidDataException("Archive contains an undeclared gameplay chunk.");
+            if (chunk.Objects is { } objects)
+            {
+                if (!schemaTwo || manifest.CollisionSha256 is null || objects.Count < 1 || objects.Count > tileCount ||
+                    string.IsNullOrWhiteSpace(objects.Sha256))
+                    throw new InvalidDataException("Archive object records require bounded schema 2 chunks and a collision plane.");
+                int objectBytes = objects.Count * WorldArchiveObjects.RecordSize;
+                CheckPayload(objects.Path, objectBytes, objectBytes);
+            }
         }
 
         if (manifest.Layers.HasGameplay) CheckMetadata("metadata/gameplay.json");
@@ -411,9 +425,22 @@ public static class WorldArchiveDataReader
             ValidateSafeZipEntryPath(chunkInfo.GameplayEntry);
 
         int gameplayTileSize = GetGameplayTileSize(manifest.Layers);
-        return ReadChunkInternal(archive, chunkInfo, gameplayTileSize, validateChecksum, manifest.Catalogues?.ReadBiomeIndices(),
+        var biomeIndices = manifest.Catalogues?.ReadBiomeIndices();
+        Dictionary<ushort, WorldArchiveObstacleDefinition>? objectDefinitions = null;
+        if (chunkInfo.Objects is not null)
+        {
+            if (manifest.SchemaVersion != WorldArchiveManifest.CurrentSchemaVersion || manifest.CollisionSha256 is null)
+                throw new InvalidDataException("Archive object records require schema 2 and a collision plane.");
+            var entry = archive.GetEntry(WorldArchiveCatalogueSnapshot.EntryName)
+                ?? throw new InvalidDataException("Archive object records require a catalogue snapshot.");
+            if (entry.Length is < 1 or > WorldArchiveCatalogueSnapshot.MaximumArchiveBytes)
+                throw new InvalidDataException("Archive catalogue snapshot size is out of bounds.");
+            var traversal = ReadTraversalRules(archive.GetEntry(TerrainTraversalRules.ArchiveEntryName));
+            objectDefinitions = ReadCatalogueSnapshot(manifest, entry, traversal).IndexObstacles(manifest.Catalogues!);
+        }
+        return ReadChunkInternal(archive, chunkInfo, gameplayTileSize, validateChecksum, biomeIndices,
             WorldArchivePlaneLayout.Terrain(dims, manifest.Layers?.TerrainPlanes),
-            WorldArchivePlaneLayout.Gameplay(dims, manifest.Layers?.GameplayPlanes, gameplayTileSize));
+            WorldArchivePlaneLayout.Gameplay(dims, manifest.Layers?.GameplayPlanes, gameplayTileSize), dims, objectDefinitions);
     }
 
     private static int GetGameplayTileSize(WorldArchiveLayers? layers)
@@ -433,6 +460,8 @@ public static class WorldArchiveDataReader
         BiomeId?[]? biomeIndices,
         WorldArchivePlaneLayout? terrainLayout,
         WorldArchivePlaneLayout? gameplayLayout,
+        WorldArchiveDimensions dims,
+        IReadOnlyDictionary<ushort, WorldArchiveObstacleDefinition>? objectDefinitions,
         IncrementalHash? contentHash = null)
     {
         var terrainEntry = zip.GetEntry(info.TerrainEntry)
@@ -497,6 +526,19 @@ public static class WorldArchiveDataReader
             gameplayData = new GameplayChunkData(clearance, area, region, reservations);
         }
 
+        WorldArchiveObject[]? objects = null;
+        if (info.Objects is { } descriptor)
+        {
+            ValidateSafeZipEntryPath(descriptor.Path);
+            var entry = zip.GetEntry(descriptor.Path);
+            if (entry is null || descriptor.Count < 1 || descriptor.Count > tileCount ||
+                entry.Length != descriptor.Count * WorldArchiveObjects.RecordSize || objectDefinitions is null)
+                throw new InvalidDataException("Archive object entry is missing or has an invalid length.");
+            byte[] bytes = ReadEntryBytes(entry);
+            CheckChunkHash(descriptor.Path, bytes, descriptor.Sha256, validateChecksum: true, contentHash: null);
+            objects = WorldArchiveObjects.Decode(bytes, info, dims, objectDefinitions);
+        }
+
         return new WorldArchiveChunk(
             info.IndexX,
             info.IndexY,
@@ -505,7 +547,8 @@ public static class WorldArchiveDataReader
             info.Width,
             info.Height,
             tiles,
-            gameplayData);
+            gameplayData,
+            objects);
     }
 
     private static void CheckChunkHash(string path, byte[] bytes, string? expected,

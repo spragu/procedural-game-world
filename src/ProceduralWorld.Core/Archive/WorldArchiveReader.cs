@@ -48,12 +48,13 @@ public static class WorldArchiveReader
             var traversal = new TraversalMap(map, profile, scale, clearance, data.TraversalRules);
             var connectivity = new ConnectivityMap(traversal, areas, metadata.ConnectedAreas);
             var regionMap = new RegionMap(traversal, connectivity, metadata.PlayableAreaId, regions, metadata.Regions);
+            var obstacles = RestoreObstacles(data);
 
             gameplayWorld = new GameplayWorld(regionMap, metadata.Entry, metadata.Landmark, metadata.Routes.ToArray(),
                 metadata.Crossings, reservations,
                 metadata.Quality with { CrossingSpacing = CrossingSpacingReport.Measure(map, scale.TileSize, cancellationToken) },
                 metadata.Landmarks.ToArray(), metadata.Sites.ToArray(), metadata.Encounters.ToArray(),
-                metadata.RoadNetwork, data.CollisionArray);
+                metadata.RoadNetwork, data.CollisionArray, obstacles);
         }
 
         return new WorldArchivePackage(data.Manifest, map, gameplayWorld, data.Hydrology, data.Chunks)
@@ -61,5 +62,19 @@ public static class WorldArchiveReader
             TraversalRules = data.TraversalRules,
             CatalogueSnapshot = data.CatalogueSnapshot,
         };
+    }
+
+    private static WorldObstacle[]? RestoreObstacles(WorldArchiveData data)
+    {
+        var records = data.Chunks.Values.SelectMany(chunk => chunk.Objects).ToArray();
+        if (records.Length == 0) return null;
+
+        var definitions = data.CatalogueSnapshot!.IndexObstacles(data.Manifest.Catalogues!);
+        return records.Select(item =>
+        {
+            var definition = definitions[item.ArchetypeIndex];
+            return new WorldObstacle(definition.Id, item.WorldX, item.WorldZ, item.Scale, item.Variant,
+                item.RotationDegrees, WorldArchiveObjects.CollisionFor(definition));
+        }).ToArray();
     }
 }

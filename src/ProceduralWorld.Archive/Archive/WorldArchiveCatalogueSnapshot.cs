@@ -61,4 +61,10 @@ public sealed record WorldArchiveCatalogueSnapshot(
 
     internal static string? TraversalDigest(TerrainTraversalRules traversal) =>
         traversal.ArchiveJson.IsEmpty ? null : WorldArchiveHash.Sha256(traversal.ArchiveJson);
+
+    internal Dictionary<ushort, WorldArchiveObstacleDefinition> IndexObstacles(WorldArchiveCatalogues catalogues)
+    {
+        var byId = Obstacles.ToDictionary(definition => definition.Id, StringComparer.Ordinal);
+        return catalogues.ObstacleArchetypes.ToDictionary(entry => checked((ushort)entry.Index), entry => byId[entry.Id]);
+    }
 }

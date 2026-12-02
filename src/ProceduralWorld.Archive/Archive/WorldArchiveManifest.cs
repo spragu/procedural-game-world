@@ -80,4 +80,7 @@ public sealed class WorldArchiveChunkInfo
     public string? GameplayEntry { get; set; }
     public long? GameplayBytes { get; set; }
     public string? GameplaySha256 { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorldArchiveObjectEntry? Objects { get; set; }
 }

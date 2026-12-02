@@ -14,6 +14,7 @@ public sealed class WorldArchiveChunk
 
     public WorldTile[] Tiles { get; }
     public GameplayChunkData? Gameplay { get; }
+    public IReadOnlyList<WorldArchiveObject> Objects { get; }
 
     public WorldArchiveChunk(
         int indexX,
@@ -23,7 +24,8 @@ public sealed class WorldArchiveChunk
         int width,
         int height,
         WorldTile[] tiles,
-        GameplayChunkData? gameplay = null)
+        GameplayChunkData? gameplay = null,
+        IReadOnlyList<WorldArchiveObject>? objects = null)
     {
         IndexX = indexX;
         IndexY = indexY;
@@ -33,6 +35,7 @@ public sealed class WorldArchiveChunk
         Height = height;
         Tiles = tiles;
         Gameplay = gameplay;
+        Objects = objects ?? Array.Empty<WorldArchiveObject>();
     }
 
     public WorldTile GetTile(int localX, int localY)

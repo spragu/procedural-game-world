@@ -107,6 +107,23 @@ public sealed class WorldArchiveTests
         Assert.NotNull(package.Manifest.CollisionSha256);
         Assert.Contains(origGp.Collision.ToArray(), value => value != WorldTileCollision.None);
         Assert.Equal(origGp.Collision.ToArray(), restGp.Collision.ToArray());
+        if (schema == 2)
+        {
+            ulong StableId(WorldObstacle item) => WorldArchiveObjects.ComputeId(item.ArchetypeId, item.WorldX, item.WorldY);
+            Assert.NotEmpty(origGp.Obstacles);
+            Assert.Equal(origGp.Obstacles.OrderBy(StableId), restGp.Obstacles.OrderBy(StableId));
+            var occupied = package.Manifest.Chunks.First(chunk => chunk.Objects is not null);
+            var stored = package.GetChunk(occupied.IndexX, occupied.IndexY)!;
+            Assert.Equal(occupied.Objects!.Count, stored.Objects.Count);
+            memoryStream.Position = 0;
+            using var zip = new ZipArchive(memoryStream, ZipArchiveMode.Read, leaveOpen: true);
+            var streamed = WorldArchiveReader.ReadChunk(zip, package.Manifest, occupied.IndexX, occupied.IndexY);
+            Assert.Equal(stored.Objects, streamed.Objects);
+        }
+        else
+        {
+            Assert.All(package.Chunks.Values, chunk => Assert.Empty(chunk.Objects));
+        }
 
         Assert.Equal(origGp.Entry, restGp.Entry);
         Assert.Equal(origGp.Landmarks.Count, restGp.Landmarks.Count);
@@ -621,7 +638,9 @@ public sealed class WorldArchiveTests
         stream1.Position = 0;
         using var zip = new ZipArchive(stream1, ZipArchiveMode.Read, leaveOpen: true);
         var expectedNames = package1.Manifest.Chunks
-            .SelectMany(chunk => new[] { chunk.TerrainEntry, chunk.GameplayEntry! })
+            .SelectMany(chunk => chunk.Objects is { } objects
+                ? new[] { chunk.TerrainEntry, chunk.GameplayEntry!, objects.Path }
+                : new[] { chunk.TerrainEntry, chunk.GameplayEntry! })
             .Concat(["metadata/gameplay.json", "metadata/hydrology.json", WorldArchiveManifest.CollisionEntryName,
                 TerrainTraversalRules.ArchiveEntryName, WorldArchiveCatalogueSnapshot.EntryName, "manifest.json"]);
         Assert.Equal(expectedNames, zip.Entries.Select(entry => entry.FullName));
@@ -660,6 +679,50 @@ public sealed class WorldArchiveTests
         var error = Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive,
             new WorldArchiveReadOptions { ValidateChecksums = false }));
         Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public void ObjectFootprintsMustAgreeWithCollisionEvenWithUpdatedArchiveHashes()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions { Gameplay = new GameplayProfile() });
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(world, archive, new() { SchemaVersion = 2 });
+        archive.Position = 0;
+        var package = WorldArchiveReader.Read(archive);
+        Assert.Contains(package.Chunks.Values, chunk => chunk.Objects.Count > 0);
+
+        using var payload = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var chunk in package.Manifest.Chunks)
+        {
+            payload.AppendData(Encoding.UTF8.GetBytes(chunk.TerrainSha256));
+            payload.AppendData(Encoding.UTF8.GetBytes(chunk.GameplaySha256!));
+        }
+
+        archive.Position = 0;
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            foreach (string path in new[] { "metadata/gameplay.json", "metadata/hydrology.json" })
+            {
+                using var entry = zip.GetEntry(path)!.Open();
+                using var bytes = new MemoryStream();
+                entry.CopyTo(bytes);
+                payload.AppendData(bytes.ToArray());
+            }
+            using var collision = zip.GetEntry(WorldArchiveManifest.CollisionEntryName)!.Open();
+            var masks = new byte[collision.Length];
+            collision.ReadExactly(masks);
+            masks[0] ^= (byte)WorldTileCollision.BlocksWalking;
+            collision.Position = 0;
+            collision.Write(masks);
+            package.Manifest.CollisionSha256 = Convert.ToHexString(SHA256.HashData(masks));
+        }
+        EditJsonEntry(archive, "manifest.json", root =>
+        {
+            root["collisionSha256"] = package.Manifest.CollisionSha256;
+            root["contentHash"] = WorldArchiveManifestContract.ComputeSchemaTwoHash(package.Manifest, payload.GetHashAndReset());
+        });
+        var error = Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(archive));
+        Assert.Contains("Archive object footprints disagree with the collision plane", error.Message);
     }
 
     [Fact]

@@ -638,9 +638,13 @@ What the two projects agree on: movement rules, sight limits, the archive format
 
 ### Objects and art
 
-- [ ] **P3-21 Object records.** A sparse optional entry indexed by chunk: stable id, archetype index,
+- [x] **P3-21 Object records.** A sparse optional entry indexed by chunk: stable id, archetype index,
   position, rotation, variant.
   - Done when: records round-trip and agree with the collision plane.
+  - Checked: full and streamed reads preserved object records and reconstructed every obstacle. A test
+    changed collision and rebuilt both archive hashes; the reader rejected the mismatch. The golden
+    world stores 129 records in ten sparse entries using 3,533 compressed bytes. Schema 1 digests held,
+    schema 2 ZIP bytes matched Windows and Linux, and 537/537 core tests passed.
   - After P2-12 and P3-15. Review [5.6].
 - [ ] **P3-22 Game: art per archetype.** Send object records for discovered chunks and map archetype id to a
   prop on the client, with a generic boulder for unknown ids. An unknown id must still block.

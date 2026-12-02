@@ -84,6 +84,10 @@ public static class WorldArchiveWriter
         var snapshot = result.ArchiveCatalogueSnapshot;
         if (snapshot is null && (schemaTwo || result.ArchiveCatalogues is null && !result.TraversalRules.ArchiveJson.IsEmpty))
             snapshot = WorldArchiveCatalogueBuilder.BuildSnapshot(result.TraversalRules);
+        snapshot?.Validate(catalogues, result.TraversalRules);
+        var objectChunks = schemaTwo && gameplay is { Obstacles.Count: > 0 }
+            ? WorldArchiveObjectBuilder.GroupByChunk(map, gameplay, snapshot!, catalogues, chunkSize, cancellationToken)
+            : null;
 
         var manifest = new WorldArchiveManifest
         {
@@ -196,6 +200,14 @@ public static class WorldArchiveWriter
                 chunk.GameplayEntry = gameplayEntryPath;
                 chunk.GameplayBytes = gameplayBytesLength;
                 chunk.GameplaySha256 = gameplaySha;
+                if (objectChunks is not null && objectChunks.TryGetValue((cx, cy), out var objects))
+                {
+                    byte[] bytes = WorldArchiveObjects.Encode(objects);
+                    string path = $"chunks/{cx:D4}_{cy:D4}/objects.bin";
+                    chunk.Objects = new WorldArchiveObjectEntry(path, objects.Count, ComputeSha256(bytes));
+                    using var objectStream = CreateEntry(path).Open();
+                    objectStream.Write(bytes);
+                }
                 manifest.Chunks.Add(chunk);
 
                 completedChunks++;
@@ -264,7 +276,6 @@ public static class WorldArchiveWriter
         if (snapshot is not null)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            snapshot.Validate(catalogues, result.TraversalRules);
             byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, JsonOptions);
             if (bytes.Length > WorldArchiveCatalogueSnapshot.MaximumArchiveBytes)
                 throw new InvalidDataException("Archive catalogue snapshot is too large.");
