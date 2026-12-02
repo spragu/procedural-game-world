@@ -603,9 +603,11 @@ What the two projects agree on: movement rules, sight limits, the archive format
     samples. Full and streamed readers round-tripped both reservation widths, and an optional lower-resolution
     plane was skipped. The core suite passed 529/529 before the extra wide-planar case, then archive tests passed 30/30.
   - Review [6.3], [6.5].
-- [ ] **P3-17 Options written field by field.** Every field is required. Today options are a serialized C#
+- [x] **P3-17 Options written field by field.** Every field is required. Today options are a serialized C#
   record, and a property missing from an old manifest takes the current default on read.
   - Done when: a version 2 manifest with a missing option fails to read.
+  - Checked: removing each option in turn, including the nested physical size and gameplay fields or the entire
+    options object, failed through the archive reader. All 31 archive tests passed.
   - Review [6.4], [6.5].
 - [ ] **P3-18 Version 2 writer and reader, with version 1 kept.** Version 2 keeps the guarantees of phase 1:
   deterministic bytes, a content hash verified on read, the fingerprint format recorded. The version 1 reader

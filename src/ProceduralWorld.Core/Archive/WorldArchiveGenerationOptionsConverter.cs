@@ -1,0 +1,186 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ProceduralWorld.Core.World;
+using ProceduralWorld.Core.World.Gameplay;
+
+namespace ProceduralWorld.Core.Archive;
+
+/// <summary>The fixed schema 2 contract for recorded generator options.</summary>
+internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<WorldGenerationOptions>
+{
+    public override bool HandleNull => true;
+
+    public override WorldGenerationOptions Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        using var document = JsonDocument.ParseValue(ref reader);
+        try
+        {
+            return ReadOptions(document.RootElement);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidDataException("Archive option has an invalid JSON value type.", exception);
+        }
+    }
+
+    private static WorldGenerationOptions ReadOptions(JsonElement element)
+    {
+        var root = ReadFields(element, "options", 19);
+        int width = Field(root, "width").GetInt32();
+        int height = Field(root, "height").GetInt32();
+        var result = new WorldGenerationOptions
+        {
+            Seed = Field(root, "seed").GetInt32(),
+            Width = width,
+            Height = height,
+            Size = ReadSize(Field(root, "size")),
+            Shape = Field(root, "shape").GetString() switch
+            {
+                "Island" => ContinentShape.Island,
+                "Continent" => ContinentShape.Continent,
+                "Archipelago" => ContinentShape.Archipelago,
+                _ => throw new InvalidDataException("Archive options contain an unknown continent shape."),
+            },
+            Gameplay = ReadGameplay(Field(root, "gameplay")),
+            OceanRim = Field(root, "oceanRim").GetSingle(),
+            SeaLevel = Field(root, "seaLevel").GetSingle(),
+            TerrainScale = Field(root, "terrainScale").GetSingle(),
+            CoastWarp = Field(root, "coastWarp").GetSingle(),
+            MountainStrength = Field(root, "mountainStrength").GetSingle(),
+            LatitudeStrength = Field(root, "latitudeStrength").GetSingle(),
+            TemperatureBias = Field(root, "temperatureBias").GetSingle(),
+            MoistureBias = Field(root, "moistureBias").GetSingle(),
+            RiverCount = Field(root, "riverCount").GetInt32(),
+            TransitionSoftness = Field(root, "transitionSoftness").GetSingle(),
+            DifficultyStrength = Field(root, "difficultyStrength").GetSingle(),
+            DifficultyCurve = Field(root, "difficultyCurve").GetSingle(),
+            DifficultyWarp = Field(root, "difficultyWarp").GetSingle(),
+        };
+
+        if (result.Width != width || result.Height != height)
+            throw new InvalidDataException("Archive option dimensions disagree with the physical size.");
+
+        return result;
+    }
+
+    public override void Write(Utf8JsonWriter writer, WorldGenerationOptions value, JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        writer.WriteNumber("seed", value.Seed);
+        writer.WriteNumber("width", value.Width);
+        writer.WriteNumber("height", value.Height);
+        writer.WritePropertyName("size");
+        if (value.Size is { } size)
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("width", size.Width);
+            writer.WriteNumber("height", size.Height);
+            writer.WriteNumber("tileSize", size.TileSize);
+            writer.WriteEndObject();
+        }
+        else
+        {
+            writer.WriteNullValue();
+        }
+        writer.WriteString("shape", value.Shape switch
+        {
+            ContinentShape.Island => "Island",
+            ContinentShape.Continent => "Continent",
+            ContinentShape.Archipelago => "Archipelago",
+            _ => throw new InvalidDataException("Archive options contain an unknown continent shape."),
+        });
+        writer.WritePropertyName("gameplay");
+        WriteGameplay(writer, value.Gameplay);
+        writer.WriteNumber("oceanRim", value.OceanRim);
+        writer.WriteNumber("seaLevel", value.SeaLevel);
+        writer.WriteNumber("terrainScale", value.TerrainScale);
+        writer.WriteNumber("coastWarp", value.CoastWarp);
+        writer.WriteNumber("mountainStrength", value.MountainStrength);
+        writer.WriteNumber("latitudeStrength", value.LatitudeStrength);
+        writer.WriteNumber("temperatureBias", value.TemperatureBias);
+        writer.WriteNumber("moistureBias", value.MoistureBias);
+        writer.WriteNumber("riverCount", value.RiverCount);
+        writer.WriteNumber("transitionSoftness", value.TransitionSoftness);
+        writer.WriteNumber("difficultyStrength", value.DifficultyStrength);
+        writer.WriteNumber("difficultyCurve", value.DifficultyCurve);
+        writer.WriteNumber("difficultyWarp", value.DifficultyWarp);
+        writer.WriteEndObject();
+    }
+
+    private static WorldSize? ReadSize(JsonElement size)
+    {
+        if (size.ValueKind == JsonValueKind.Null)
+            return null;
+
+        var fields = ReadFields(size, "size", 3);
+        return new WorldSize(Field(fields, "width").GetSingle(), Field(fields, "height").GetSingle(),
+            Field(fields, "tileSize").GetSingle());
+    }
+
+    private static GameplayProfile? ReadGameplay(JsonElement gameplay)
+    {
+        if (gameplay.ValueKind == JsonValueKind.Null)
+            return null;
+
+        var fields = ReadFields(gameplay, "gameplay", 12);
+        return new GameplayProfile
+        {
+            WorldExtent = Field(fields, "worldExtent").GetSingle(),
+            PlayerRadius = Field(fields, "playerRadius").GetSingle(),
+            MovementSpeed = Field(fields, "movementSpeed").GetSingle(),
+            MinimumRouteWidth = Field(fields, "minimumRouteWidth").GetSingle(),
+            ArenaRadius = Field(fields, "arenaRadius").GetSingle(),
+            ArenaExitWidth = Field(fields, "arenaExitWidth").GetSingle(),
+            MinimumLandmarkDistance = Field(fields, "minimumLandmarkDistance").GetSingle(),
+            MaximumStarterDanger = Field(fields, "maximumStarterDanger").GetSingle(),
+            RegionCount = Field(fields, "regionCount").GetInt32(),
+            SitesPerRegion = Field(fields, "sitesPerRegion").GetInt32(),
+            MinimumSiteSpacing = Field(fields, "minimumSiteSpacing").GetSingle(),
+            CoastalLandingCount = Field(fields, "coastalLandingCount").GetInt32(),
+        };
+    }
+
+    private static void WriteGameplay(Utf8JsonWriter writer, GameplayProfile? profile)
+    {
+        if (profile is null)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+        writer.WriteStartObject();
+        writer.WriteNumber("worldExtent", profile.WorldExtent);
+        writer.WriteNumber("playerRadius", profile.PlayerRadius);
+        writer.WriteNumber("movementSpeed", profile.MovementSpeed);
+        writer.WriteNumber("minimumRouteWidth", profile.MinimumRouteWidth);
+        writer.WriteNumber("arenaRadius", profile.ArenaRadius);
+        writer.WriteNumber("arenaExitWidth", profile.ArenaExitWidth);
+        writer.WriteNumber("minimumLandmarkDistance", profile.MinimumLandmarkDistance);
+        writer.WriteNumber("maximumStarterDanger", profile.MaximumStarterDanger);
+        writer.WriteNumber("regionCount", profile.RegionCount);
+        writer.WriteNumber("sitesPerRegion", profile.SitesPerRegion);
+        writer.WriteNumber("minimumSiteSpacing", profile.MinimumSiteSpacing);
+        writer.WriteNumber("coastalLandingCount", profile.CoastalLandingCount);
+        writer.WriteEndObject();
+    }
+
+    private static Dictionary<string, JsonElement> ReadFields(JsonElement element, string name, int maximumFields)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"Archive option '{name}' must be an object.");
+
+        var fields = new Dictionary<string, JsonElement>(maximumFields, StringComparer.Ordinal);
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!fields.TryAdd(property.Name, property.Value))
+                throw new InvalidDataException($"Archive option '{property.Name}' is duplicated in '{name}'.");
+            if (fields.Count > maximumFields)
+                throw new InvalidDataException($"Archive option '{name}' contains extra fields.");
+        }
+        return fields;
+    }
+
+    private static JsonElement Field(Dictionary<string, JsonElement> fields, string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value
+            : throw new InvalidDataException($"Archive option '{name}' is required.");
+}

@@ -706,6 +706,55 @@ public sealed class WorldArchiveTests
     }
 
     [Fact]
+    public void VersionTwoManifestRejectsMissingOptionsAtEveryLevel()
+    {
+        var options = new WorldGenerationOptions
+        {
+            Size = new WorldSize(256, 128, 2),
+            Gameplay = new GameplayProfile { RegionCount = 8 },
+        };
+        var codec = new JsonSerializerOptions { Converters = { new WorldArchiveGenerationOptionsConverter() } };
+        var explicitOptions = JsonSerializer.SerializeToNode(options, codec)!.AsObject();
+        var restored = explicitOptions.Deserialize<WorldGenerationOptions>(codec)!;
+        Assert.Equal(explicitOptions.ToJsonString(), JsonSerializer.Serialize(restored, codec));
+        Assert.Equal(options.Gameplay, restored.Gameplay);
+        Assert.Equal(options.Size, restored.Size);
+
+        using var archive = new MemoryStream();
+        WorldArchiveWriter.Write(WorldGenerator.GenerateDetailed(options with { Gameplay = null }), archive);
+        byte[] original = archive.ToArray();
+
+        CheckMissing(null, "options");
+        foreach (string name in explicitOptions.Select(field => field.Key))
+            CheckMissing("options", name);
+        foreach (string parent in new[] { "size", "gameplay" })
+        {
+            foreach (string name in explicitOptions[parent]!.AsObject().Select(field => field.Key))
+                CheckMissing(parent, name);
+        }
+
+        void CheckMissing(string? parent, string name)
+        {
+            using var modified = new MemoryStream();
+            modified.Write(original);
+            EditJsonEntry(modified, "manifest.json", manifest =>
+            {
+                manifest["schemaVersion"] = 2;
+                manifest["options"] = explicitOptions.DeepClone();
+                var target = parent switch
+                {
+                    null => manifest,
+                    "options" => manifest["options"]!.AsObject(),
+                    _ => manifest["options"]![parent]!.AsObject(),
+                };
+                Assert.True(target.Remove(name));
+            });
+            var error = Assert.Throws<InvalidDataException>(() => WorldArchiveReader.Read(modified));
+            Assert.Contains($"'{name}' is required", error.Message);
+        }
+    }
+
+    [Fact]
     public void ReaderRejectsNewerSchemaVersion()
     {
         var options = new WorldGenerationOptions { Width = 64, Height = 64, Gameplay = null };

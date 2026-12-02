@@ -22,6 +22,46 @@ public static class WorldArchiveReader
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new JsonStringEnumConverter() },
     };
+    private static readonly JsonSerializerOptions StrictManifestJsonOptions = new(JsonOptions)
+    {
+        Converters = { new WorldArchiveGenerationOptionsConverter() },
+    };
+
+    private static WorldArchiveManifest ReadManifest(byte[] bytes)
+    {
+        var reader = new Utf8JsonReader(bytes);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            throw new InvalidDataException("Archive manifest must contain an object.");
+
+        int? schemaVersion = null;
+        bool hasOptions = false;
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            string name = reader.GetString()!;
+            if (!reader.Read())
+                throw new InvalidDataException($"Archive manifest property '{name}' has no value.");
+            if (name.Equals("schemaVersion", StringComparison.OrdinalIgnoreCase))
+            {
+                if (schemaVersion is not null || reader.TokenType != JsonTokenType.Number || !reader.TryGetInt32(out int version))
+                    throw new InvalidDataException("Archive manifest contains an invalid schema version.");
+                schemaVersion = version;
+            }
+            else if (name.Equals("options", StringComparison.OrdinalIgnoreCase))
+            {
+                if (hasOptions)
+                    throw new InvalidDataException("Archive manifest contains duplicate options.");
+                hasOptions = true;
+            }
+            reader.Skip();
+        }
+
+        if (schemaVersion == 2 && !hasOptions)
+            throw new InvalidDataException("Archive option 'options' is required.");
+
+        return JsonSerializer.Deserialize<WorldArchiveManifest>(bytes,
+            schemaVersion == 2 ? StrictManifestJsonOptions : JsonOptions)
+            ?? throw new InvalidDataException("Failed to deserialize 'manifest.json'.");
+    }
 
     public static WorldArchivePackage ReadFromFile(
         string filePath,
@@ -50,7 +90,7 @@ public static class WorldArchiveReader
         {
             return ReadArchive(inputStream, options, cancellationToken);
         }
-        catch (Exception exception) when (exception is JsonException or EndOfStreamException or OverflowException or ArgumentException)
+        catch (Exception exception) when (exception is JsonException or EndOfStreamException or OverflowException or ArgumentException or FormatException)
         {
             throw new InvalidDataException("World archive contains malformed data.", exception);
         }
@@ -68,8 +108,7 @@ public static class WorldArchiveReader
         if (manifestEntry.Length is < 1 or > MaximumManifestBytes)
             throw new InvalidDataException("World archive manifest size is out of bounds.");
 
-        var manifest = JsonSerializer.Deserialize<WorldArchiveManifest>(ReadEntryBytes(manifestEntry), JsonOptions)
-            ?? throw new InvalidDataException("Failed to deserialize 'manifest.json'.");
+        var manifest = ReadManifest(ReadEntryBytes(manifestEntry));
 
         if (manifest.SchemaVersion > WorldArchiveManifest.CurrentSchemaVersion)
             throw new NotSupportedException($"Archive schema version {manifest.SchemaVersion} is newer than supported version {WorldArchiveManifest.CurrentSchemaVersion}.");
