@@ -867,10 +867,19 @@ here gets those features only as a new pinned archive or a new registry epoch.
     NonLadder hub's northern terrace and loaded 534 prepared parcels. The fixed prototype uses the
     R-3 area terms and pins its geometry at `002a607cec5f90ac435073ba8fef2dba4f558f907dc5f7a2f3709f878dc6d064`.
   - After P4-9, P4-10 and R-3. Review [10.2].
-- [ ] **P4-12 Game: playtest it.** Look at tile scale on screen (30 to 37 by 21 tiles), cover, crossings,
+- [x] **P4-12 Game: playtest it.** Look at tile scale on screen (30 to 37 by 21 tiles), cover, crossings,
   site density and travel time: 3.9 to 9.8 minutes from a landing to the endgame at 10 to 4 units per second.
   If 2-unit cover and coastlines are too coarse, 1-unit tiles are the fallback.
   - Done when: the verdict is noted here, with any follow-up as new tasks.
+  - Keep 2-unit tiles. Game-camera captures covered approximately 37 by 21 tiles. The shore blended
+    cleanly across shallow water, sand and land. The bridge and nearby cover were distinct at that scale.
+    The game collision solver crossed the 42-unit sampled bridge, stopped at the adjacent bare river,
+    and cleared all 998 segments of the main route.
+  - The 2,312-unit approach takes 3.85 to 9.64 minutes at flat speeds of 10 to 4 units/s. With published
+    terrain speed multipliers, the same route takes 3.53 to 8.83 minutes. Windward Reach has 203 sites,
+    about one per 12 playable screens. The signed-in client walked 161 units in 35.93 seconds, confirming
+    179 of 180 poses and receiving 4,493 terrain tiles, 4,492 parcel assignments and 11 props.
+    Unity captures are in `artifacts/phase4/playtest/`.
   - After P4-11. Review [3.6] item 3, [3.7].
 - [ ] **P4-13 Game: release through the registry.** Publish the world and its companion with epoch terms:
   landings, required bosses, spawn and castle profiles.
