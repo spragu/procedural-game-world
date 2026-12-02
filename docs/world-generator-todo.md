@@ -1067,11 +1067,14 @@ phases need them.
     `BULLETHELL_WORLD_DIRECTORY`. The game integration runner passed default, named, short-flag and
     environment lookups from a temporary working directory using its bundled seed 1337 fixture.
     Game implementation: `072c0b52`.
-- [ ] **P7-3 World diff.** Compare two archives tile by tile and record by record, and render a heat map. The
+- [x] **P7-3 World diff.** Compare two archives tile by tile and record by record, and render a heat map. The
   game pins every world by hash, so any change means a new archive; this shows what the new one changes.
   - Done when: `diff` between Elderglen's pinned archive and the repackaged one of P3-3 reports one added
     entry and no tile change.
   - After P7-1. Review [8].
+  - Results: the original pinned Elderglen and its traversal repack had zero changed tiles, gameplay
+    records or objects. The sole added ZIP entry was `metadata/traversal.json`. A second diff with
+    different seeds and dimensions reported 4,096 changed tiles and 1,024 added tiles and rendered both.
 - [ ] **P7-4 Override layer.** A small authored file applied by its own pass: place or remove an obstacle,
   pin a site, paint a biome patch, mark a no-build zone. It is validated like generated content.
   - Done when: an override that cuts off land is rejected by P2-8.

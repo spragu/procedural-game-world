@@ -14,6 +14,7 @@ const string usage = """
     validate <world.pworld>                       Verify archive checksums and decoded content.
     inspect <world.pworld>                        Print the verified manifest as JSON.
     render <world.pworld> <output.bmp> [view]      Draw an overview (default view: Biome).
+    diff <before.pworld> <after.pworld> [--heatmap <output.bmp>]
     sweep [--recipe <file>] [--quick] [--cliff-passes]
     sweep --archive <world.pworld>                Measure archived river crossing spacing.
     curate <recipe.json> <directory> [seed,seed]  Rank candidate seeds and render a contact sheet.
@@ -59,6 +60,9 @@ try
             return 0;
         case ["render", var input, var image, ..] when args.Length <= 4:
             Render(input, image, args.Length == 4 ? args[3] : nameof(MapView.Biome), token);
+            return 0;
+        case ["diff", var before, var after, ..] when args.Length == 3 || args is [_, _, _, "--heatmap", _]:
+            ArchiveDiff.Run(before, after, args.Length == 5 ? args[4] : null, token);
             return 0;
         case ["sweep", "--archive", var input]:
             var archive = Open(input, token);
