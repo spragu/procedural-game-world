@@ -1001,11 +1001,16 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
 
 Cheaper generation for large worlds, and tiles that do more than block or slow.
 
-- [ ] **P6-1 Coarse simulation grid.** Run climate, hydrology and layout on a fixed physical grid of 4 to
+- [x] **P6-1 Coarse simulation grid.** (`987363b`) Run climate, hydrology and layout on a fixed physical grid of 4 to
   8 units per cell, and derive gameplay tiles from it. A 4096-unit world is then 512 to 1024 cells a side for
   the expensive passes, whatever the tile size.
   - Done when: the time of those passes depends on world size and not on tile size.
   - Changes output. Review [3.5], [7.4].
+  - `UseCoarseSimulation` derives the gameplay raster from four-unit cells. On the 4096-unit Windward
+    candidate, both tile sizes shared a 1024 × 1024 simulation, 100 regions, 206 sites, 3,074 props,
+    41 headwaters and the same 2,310.8-unit main route. For 2- and 1-unit gameplay tiles respectively,
+    hydrology took 510 and 502 ms, region growth 276 and 275 ms, and final projection 535 and 3,125 ms.
+    Schema 2 round-trips passed for the 2-unit Windward and terraced Spine Range fixtures.
 - [ ] **P6-2 Both: low obstacles.** Stumps, logs, fences, pits and rubble block walking and let bullets and
   sight through. The generator sets only the walking bit in the collision plane, and the game maps it to the
   walk-only blocking of P3-5.
