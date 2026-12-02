@@ -1,0 +1,7 @@
+footprint: { shape: circle, radius: 1.15 }
+collision: hazard
+height: ground
+tags: [salt-flats, hazard]
+variants: 1
+rotation: free
+terrainEffect: caustic-brine

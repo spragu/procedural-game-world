@@ -22,15 +22,19 @@ internal static class ObstacleCatalogue
     private static readonly Lazy<IReadOnlyDictionary<string, ObstacleArchetype>> HazardEmbedded = new(() =>
         new ReadOnlyDictionary<string, ObstacleArchetype>(ReadEmbedded("HazardObstacles", Parse)
             .ToDictionary(archetype => archetype.Id, StringComparer.Ordinal)));
+    private static readonly Lazy<IReadOnlyDictionary<string, ObstacleArchetype>> SignatureEmbedded = new(() =>
+        new ReadOnlyDictionary<string, ObstacleArchetype>(ReadEmbedded("SignatureObstacles", Parse)
+            .ToDictionary(archetype => archetype.Id, StringComparer.Ordinal)));
 
     internal static IReadOnlyDictionary<string, ObstacleArchetype> BuiltIn => Embedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Authored => AuthoredEmbedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Low => LowEmbedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Concealment => ConcealmentEmbedded.Value;
     internal static IReadOnlyDictionary<string, ObstacleArchetype> Hazards => HazardEmbedded.Value;
+    internal static IReadOnlyDictionary<string, ObstacleArchetype> Signature => SignatureEmbedded.Value;
 
     internal static ObstacleArchetype? Find(string id) => BuiltIn.GetValueOrDefault(id) ?? Authored.GetValueOrDefault(id) ?? Low.GetValueOrDefault(id)
-        ?? Concealment.GetValueOrDefault(id) ?? Hazards.GetValueOrDefault(id);
+        ?? Concealment.GetValueOrDefault(id) ?? Hazards.GetValueOrDefault(id) ?? Signature.GetValueOrDefault(id);
 
     internal static ObstacleArchetype LoadFile(string path)
     {

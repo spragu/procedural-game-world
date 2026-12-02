@@ -7,4 +7,5 @@ public enum WorldObstacleLayers : byte
     Low = 1,
     Concealment = 2,
     Hazards = 4,
+    SignatureBiomes = 8,
 }

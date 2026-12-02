@@ -1092,7 +1092,8 @@ phases need them.
     placements and the traversal table. Comparing both composed versions with their previous pins
     matched all 4,194,304 tiles, four spawns and the checkpoint map fingerprints. Traversal, crossing,
     visibility, baseline geometry and signed-in checkpoint tests passed. Two older derived archives
-    and two identical copies in tracked validation directories were removed. Game: `813dc5fe`.
+    and two identical copies in tracked validation directories were removed. Game commits
+    `813dc5fe` and `7376b1b7` also distinguish the sidecars from discoverable manifests.
 - [x] **P7-6 World index.** An index of built worlds with recipe, fingerprint, content hash, quality report
   and thumbnail.
   - Done when: exporting a world adds or updates its entry.
@@ -1152,8 +1153,14 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Results: opt-in Windward assigned climates to all 100 regions and archived 22 oases, 71 glades
     and 30 hot springs. The smallest enclave covered 102 tiles. The override runs before scatter,
     and preserves traversability, cliff classes, water and the road reservations.
-- [ ] **B-5 Signature biomes.** Salt flats, crystal fields, petrified forest and mushroom groves, each with
+- [x] **B-5 Signature biomes.** Salt flats, crystal fields, petrified forest and mushroom groves, each with
   its own obstacles and hazards. After P3-14. Changes output. Review [4.2] fix 4.
+  - Done when: one archive contains all four biomes and both game loaders resolve their distinct
+    solid objects and damaging, walkable hazard footprints.
+  - Results: Windward exported 79,863 signature-biome tiles, 628 solid props and 364 hazard patches.
+    Both loaders resolved every hazard tile to the expected effect with zero blocked footprint tiles.
+    The generator suite passed 567/567 before the additional overlap regression, which passed
+    separately. Game implementation `d7340de0`.
 - [ ] **B-6 Names.** For regions, rivers and peaks. Review [9.1].
 - [ ] **B-7 Dungeon and cave mode.** Rooms and corridors, or cellular caves, built with the same traversal,
   obstacle, encounter and archive code. The game server can call it in-process for fresh instances. After

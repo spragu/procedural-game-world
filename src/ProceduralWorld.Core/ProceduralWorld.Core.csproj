@@ -25,6 +25,8 @@
     <EmbeddedResource Include="../../catalogue/concealment-scatter/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.ConcealmentScatter.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../catalogue/hazard-obstacles/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.HazardObstacles.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../catalogue/hazard-scatter/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.HazardScatter.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../catalogue/signature-obstacles/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.SignatureObstacles.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../catalogue/signature-scatter/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.SignatureScatter.%(Filename)%(Extension)" />
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 

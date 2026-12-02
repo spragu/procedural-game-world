@@ -30,8 +30,10 @@ internal static class ObstaclePlacement
         var acceptedCells = new Dictionary<(string Rule, int Layer, int X, int Y), ObstacleCandidate>();
         float gap = MinimumGap(traversal);
         int gapCells = (int)MathF.Ceiling(gap / scale.TileSize);
+        bool protectHazards = traversal.Profile.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes);
 
         foreach (var candidate in candidates.OrderByDescending(value => value.Authored).ThenByDescending(value => value.Structure is not null)
+                     .ThenBy(value => protectHazards && value.Archetype.Collision == ObstacleCollision.Hazard)
                      .ThenByDescending(value => value.Archetype.Collision is ObstacleCollision.Low or ObstacleCollision.Concealment)
                      .ThenByDescending(FootprintArea).ThenBy(value => value.RuleId, StringComparer.Ordinal)
                      .ThenBy(value => value.LayerIndex).ThenBy(value => value.CellY).ThenBy(value => value.CellX))

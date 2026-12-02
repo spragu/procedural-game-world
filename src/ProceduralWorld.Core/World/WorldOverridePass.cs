@@ -17,7 +17,8 @@ internal static class WorldOverridePass
         var reservations = before.Reservations.ToArray();
         foreach (var patch in layer.PaintBiome)
         {
-            if (!Enum.IsDefined(patch.Biome))
+            if (!Enum.IsDefined(patch.Biome) || BiomeCatalogue.IsSignature(patch.Biome) &&
+                !before.Profile.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes))
                 throw new InvalidDataException("A biome override must use a catalogue biome.");
             foreach (int index in TilesIn(patch.Bounds, terrain, token))
                 tiles[index] = tiles[index].WithBiome(patch.Biome);
@@ -139,6 +140,7 @@ internal static class WorldOverridePass
                 !(before.Profile.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) && ObstacleCatalogue.Low.ContainsKey(definition.Id)) &&
                 !(before.Profile.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) && ObstacleCatalogue.Concealment.ContainsKey(definition.Id)) &&
                 !(before.Profile.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) && ObstacleCatalogue.Hazards.ContainsKey(definition.Id)) &&
+                !(before.Profile.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes) && ObstacleCatalogue.Signature.ContainsKey(definition.Id)) &&
                 !((before.Profile.UseAuthoredTemplates || before.Profile.ArenaCoverTemplate is not null) && ObstacleCatalogue.Authored.ContainsKey(definition.Id)))
                 throw new InvalidDataException($"The recipe does not pin the catalogue for '{item.ArchetypeId}'.");
             item = item with { Collision = ObstaclePlacement.FlagsFor(definition.Collision) };

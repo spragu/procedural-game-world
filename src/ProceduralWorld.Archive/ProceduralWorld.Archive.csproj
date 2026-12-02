@@ -4,7 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>2.7.0</Version>
+    <Version>2.8.0</Version>
     <Description>Portable reader and data model for Procedural World archives.</Description>
     <RepositoryUrl>https://github.com/spragu/procedural-game-world</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -16,5 +16,6 @@
     <EmbeddedResource Include="../../catalogue/gameplay-scale.json" LogicalName="ProceduralWorld.Core.GameplayScale.json" />
     <EmbeddedResource Include="../../catalogue/traversal.json" LogicalName="ProceduralWorld.Core.Catalogue.Traversal.json" />
     <EmbeddedResource Include="../../catalogue/biomes.json" LogicalName="ProceduralWorld.Core.Catalogue.Biomes.json" />
+    <EmbeddedResource Include="../../catalogue/signature-biomes.json" LogicalName="ProceduralWorld.Core.Catalogue.SignatureBiomes.json" />
   </ItemGroup>
 </Project>

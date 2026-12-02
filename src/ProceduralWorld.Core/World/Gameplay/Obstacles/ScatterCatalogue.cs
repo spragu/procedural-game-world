@@ -13,6 +13,8 @@ internal static class ScatterCatalogue
         Array.AsReadOnly(ReadEmbedded("ConcealmentScatter", Parse).ToArray()));
     private static readonly Lazy<IReadOnlyList<ScatterRule>> Hazards = new(() =>
         Array.AsReadOnly(ReadEmbedded("HazardScatter", Parse).ToArray()));
+    private static readonly Lazy<IReadOnlyList<ScatterRule>> Signature = new(() =>
+        Array.AsReadOnly(ReadEmbedded("SignatureScatter", Parse).ToArray()));
 
     internal static IReadOnlyList<ScatterRule> BuiltIn => Embedded.Value;
     internal static IReadOnlyList<ScatterRule> For(WorldObstacleLayers layers)
@@ -22,6 +24,7 @@ internal static class ScatterCatalogue
         if (layers.HasFlag(WorldObstacleLayers.Low)) rules.AddRange(Low.Value);
         if (layers.HasFlag(WorldObstacleLayers.Concealment)) rules.AddRange(Concealment.Value);
         if (layers.HasFlag(WorldObstacleLayers.Hazards)) rules.AddRange(Hazards.Value);
+        if (layers.HasFlag(WorldObstacleLayers.SignatureBiomes)) rules.AddRange(Signature.Value);
         return rules.AsReadOnly();
     }
 

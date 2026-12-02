@@ -1,0 +1,8 @@
+biomes: [PetrifiedForest]
+layers:
+  - archetypes: { stone-trunk: 1 }
+    spacing: 16
+    patch: { wavelength: 42, coverage: 0.90 }
+  - archetypes: { silica-drift: 1 }
+    spacing: 15
+    patch: { wavelength: 39, coverage: 0.90 }

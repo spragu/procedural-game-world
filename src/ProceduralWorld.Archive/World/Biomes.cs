@@ -40,6 +40,10 @@ public enum BiomeId : byte
     RuinCourt,
     MeridianInlay,
     Stream,
+    SaltFlats,
+    CrystalFields,
+    PetrifiedForest,
+    MushroomGrove,
 }
 
 /// <summary>
@@ -106,6 +110,10 @@ public static class Biomes
                 BiomeId.SaltMarsh => new(id, "Salt Marsh", "Brackish grasses flooded by the tide.", false, true, DangerTier.Low),
                 BiomeId.River => new(id, "River", "Freshwater carving its way to the sea.", true, false, DangerTier.Low),
                 BiomeId.Stream => new(id, "Shallow Stream", "A wadeable tributary over a shallow gravel bed.", true, true, DangerTier.Low),
+                BiomeId.SaltFlats => new(id, "Salt Flats", "A pale salt crust above pockets of brine.", false, true, DangerTier.Moderate),
+                BiomeId.CrystalFields => new(id, "Crystal Fields", "Mineral needles and shards of blue crystal.", false, true, DangerTier.High),
+                BiomeId.PetrifiedForest => new(id, "Petrified Forest", "Stone trunks standing above a floor of dust.", false, true, DangerTier.Moderate),
+                BiomeId.MushroomGrove => new(id, "Mushroom Grove", "Broad caps shelter a damp forest floor.", false, true, DangerTier.Moderate),
                 BiomeId.Lake => new(id, "Lake", "Still inland freshwater.", true, false, DangerTier.Low),
                 BiomeId.Marsh => new(id, "Marsh", "Waterlogged reeds and slow black water.", false, true, DangerTier.Moderate),
                 BiomeId.Grassland => new(id, "Grassland", "Rolling prairie of wind-combed grass.", false, true, DangerTier.Low),

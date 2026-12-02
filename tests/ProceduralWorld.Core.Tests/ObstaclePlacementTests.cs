@@ -7,6 +7,26 @@ namespace ProceduralWorld.Core.Tests;
 public sealed class ObstaclePlacementTests
 {
     [Fact]
+    public void SignatureHazardsLeaveTheSolidFootprintEmpty()
+    {
+        var terrain = TraversalTests.Terrain(64, 64, (_, _) => BiomeId.CrystalFields);
+        var profile = TraversalTests.SmallProfile with { WorldExtent = 64, ExtraObstacles = WorldObstacleLayers.SignatureBiomes };
+        var regions = RegionPlanner.Build(TraversalPlanner.Build(terrain, profile), new(10, 16));
+        var solid = ObstacleCatalogue.Signature["crystal-spire"];
+        var hazard = ObstacleCatalogue.Signature["static-vent"];
+        ObstacleCandidate[] placements =
+        [
+            new("crystal-fault", 1, 24, 24, hazard, 24.5f, 24.5f, 1, 0, 0, 1),
+            new("crystal-fault", 0, 24, 24, solid, 24.5f, 24.5f, 1, 0, 0, 1),
+            new("crystal-fault", 1, 42, 42, hazard, 42.5f, 42.5f, 1, 0, 0, 1),
+        ];
+        var result = ObstaclePlacement.Place(regions, new GameplayReservation[terrain.TileCount],
+            placements, [], CancellationToken.None);
+        Assert.Equal(new[] { solid.Id, hazard.Id }, result.Obstacles.Select(obstacle => obstacle.ArchetypeId));
+        Assert.Equal(WorldTileCollision.None, result.Collision[terrain.Index(42, 42)]);
+    }
+
+    [Fact]
     public void PlacesLargestFirstAndLeavesAGapFromEveryBlocker()
     {
         var terrain = TraversalTests.Terrain(64, 64, (x, y) => x == 8 ? BiomeId.Lake :

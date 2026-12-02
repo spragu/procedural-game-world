@@ -7,7 +7,8 @@ namespace ProceduralWorld.Core.Archive;
 internal static class WorldArchiveCatalogueBuilder
 {
     internal static WorldArchiveCatalogues BuildIndices(GameplayProfile? profile = null) => new(
-        BiomeCatalogue.Entries.Select(entry => new WorldArchiveCatalogueEntry(entry.Id, entry.LegacyIndex)).ToArray(),
+        (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes) == true ? BiomeCatalogue.Entries : BiomeCatalogue.BaseEntries)
+            .Select(entry => new WorldArchiveCatalogueEntry(entry.Id, entry.LegacyIndex)).ToArray(),
         Indexed(Archetypes(profile).Select(archetype => archetype.Id).Concat(StructureCatalogue.BuiltIn.Keys)),
         Indexed(Enum.GetNames<RegionTheme>()));
 
@@ -31,6 +32,8 @@ internal static class WorldArchiveCatalogueBuilder
             archetypes = archetypes.Concat(ObstacleCatalogue.Concealment.Values);
         if (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) == true)
             archetypes = archetypes.Concat(ObstacleCatalogue.Hazards.Values);
+        if (profile?.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes) == true)
+            archetypes = archetypes.Concat(ObstacleCatalogue.Signature.Values);
         return archetypes;
     }
 

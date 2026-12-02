@@ -21,7 +21,11 @@ public sealed record WorldRecipe
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
     [Flags]
-    private enum CatalogueFeatures { None = 0, RegionThemes = 1, Sites = 2, Arenas = 4, LowObstacles = 8, Concealment = 16, Hazards = 32 }
+    private enum CatalogueFeatures
+    {
+        None = 0, RegionThemes = 1, Sites = 2, Arenas = 4, LowObstacles = 8, Concealment = 16, Hazards = 32,
+        SignatureBiomes = 64,
+    }
 
     private static readonly ConcurrentDictionary<CatalogueFeatures, IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new();
 
@@ -129,6 +133,7 @@ public sealed record WorldRecipe
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : options.Gameplay.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes) ? 27
         : options.Gameplay.UseBiomeProvinces ? 26
         : options.UseFordsAndWaterfalls ? 25
         : options.Gameplay.UseRoadHierarchy ? 24
@@ -173,6 +178,7 @@ public sealed record WorldRecipe
         if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Low) == true) features |= CatalogueFeatures.LowObstacles;
         if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Concealment) == true) features |= CatalogueFeatures.Concealment;
         if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) == true) features |= CatalogueFeatures.Hazards;
+        if (options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes) == true) features |= CatalogueFeatures.SignatureBiomes;
         return EmbeddedCatalogues.GetOrAdd(features, ReadCatalogueVersions);
     }
 
@@ -209,6 +215,12 @@ public sealed record WorldRecipe
         {
             Record("hazardObstacles", core, "ProceduralWorld.Core.Catalogue.HazardObstacles.");
             Record("hazardScatter", core, "ProceduralWorld.Core.Catalogue.HazardScatter.");
+        }
+        if (features.HasFlag(CatalogueFeatures.SignatureBiomes))
+        {
+            Record("signatureBiomes", archive, BiomeCatalogue.SignatureResource);
+            Record("signatureObstacles", core, "ProceduralWorld.Core.Catalogue.SignatureObstacles.");
+            Record("signatureScatter", core, "ProceduralWorld.Core.Catalogue.SignatureScatter.");
         }
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(versions);
 

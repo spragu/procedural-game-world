@@ -1249,7 +1249,8 @@
         var exportOptions = new WorldArchiveExportOptions
         {
             SchemaVersion = _lastRecipe?.OverrideLayer is not null ||
-                result.Map.Options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) == true
+                (result.Map.Options.Gameplay?.ExtraObstacles &
+                    (WorldObstacleLayers.Hazards | WorldObstacleLayers.SignatureBiomes)) is { } layers && layers != WorldObstacleLayers.None
                 ? WorldArchiveManifest.CurrentSchemaVersion : _loadedArchiveSchema,
             ChunkSize = 128,
             HeightScale = 40f,

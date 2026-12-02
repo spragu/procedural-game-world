@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 1.4 }
+collision: solid
+height: tall
+tags: [salt-flats, square]
+variants: 2
+rotation: free

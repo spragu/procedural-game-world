@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 1.65 }
+collision: solid
+height: tall
+tags: [mushroom-grove, toadstool]
+variants: 2
+rotation: free

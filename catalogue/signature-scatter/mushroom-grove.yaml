@@ -1,0 +1,8 @@
+biomes: [MushroomGrove]
+layers:
+  - archetypes: { mushroom-cap: 1 }
+    spacing: 16
+    patch: { wavelength: 42, coverage: 0.90 }
+  - archetypes: { spore-patch: 1 }
+    spacing: 15
+    patch: { wavelength: 39, coverage: 0.90 }

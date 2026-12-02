@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 1.25 }
+collision: solid
+height: tall
+tags: [petrified-forest, trunk]
+variants: 2
+rotation: free

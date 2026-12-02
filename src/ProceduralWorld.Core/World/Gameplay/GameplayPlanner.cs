@@ -18,6 +18,8 @@ internal static partial class GameplayPlanner
         new("gameplay regions", 1, 0x524547494F4E5321UL, ValidateTerrain);
     private static readonly GameplayPass<ValidatedLayout, ValidatedLayout> Provinces =
         new("biome provinces", 1, 0x50524F56494E4345UL, ApplyProvinces);
+    private static readonly GameplayPass<ValidatedLayout, ValidatedLayout> SignatureBiomes =
+        new("signature biomes", 1, 0x53494742494F4D45UL, ApplySignatureBiomes);
     private static readonly GameplayPass<ValidatedLayout, PlannedActivities> SitesAndEncounters =
         new("gameplay sites and encounters", 1, SitePlanner.SeedSalt, PopulateSitesAndEncounters);
     private static readonly GameplayPass<(PlannedActivities Planned, IReadOnlyList<ScatterRule> Rules), ObstructedLayout> Obstacles =
@@ -47,6 +49,7 @@ internal static partial class GameplayPlanner
         if (terracedTerrain is not null) construction = Run(CliffPasses, (construction, terracedTerrain));
         var regions = Run(Regions, construction);
         if (profile.UseBiomeProvinces) regions = Run(Provinces, regions);
+        if (profile.ExtraObstacles.HasFlag(WorldObstacleLayers.SignatureBiomes)) regions = Run(SignatureBiomes, regions);
         var activities = Run(SitesAndEncounters, regions);
         var obstructed = Run(Obstacles, (activities, obstacleRules ?? ScatterCatalogue.For(profile.ExtraObstacles)));
         var final = Run(Finalize, obstructed);
@@ -73,6 +76,13 @@ internal static partial class GameplayPlanner
             Regions = BiomeProvincePlanner.Apply(layout.Regions, layout.Layout.Input.Tiles, layout.Reservations,
                 context.Seed, context.CancellationToken),
         };
+
+    private static ValidatedLayout ApplySignatureBiomes(ValidatedLayout layout, GameplayPassContext context)
+    {
+        SignatureBiomePlanner.Paint(layout.Regions, layout.Layout.Input.Tiles, layout.Reservations, context.Seed,
+            context.CancellationToken);
+        return layout;
+    }
 
     private static CrossingLayout PrepareCrossings(GameplayInput input, GameplayPassContext context)
     {

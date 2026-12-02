@@ -1,0 +1,8 @@
+biomes: [CrystalFields]
+layers:
+  - archetypes: { crystal-spire: 1 }
+    spacing: 16
+    patch: { wavelength: 42, coverage: 0.90 }
+  - archetypes: { static-vent: 1 }
+    spacing: 15
+    patch: { wavelength: 39, coverage: 0.90 }

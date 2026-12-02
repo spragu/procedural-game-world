@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 1.1 }
+collision: solid
+height: tall
+tags: [crystal-fields, spire]
+variants: 2
+rotation: free
