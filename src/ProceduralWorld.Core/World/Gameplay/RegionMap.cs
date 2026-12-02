@@ -143,9 +143,13 @@ public static class RegionPlanner
     }
 
     internal static RegionMap Project(TraversalMap traversal, TilePosition entry, ushort[] labels,
+        IReadOnlyList<WorldRegion> previous, CancellationToken cancellationToken) =>
+        Project(traversal, ConnectivityMap.Build(traversal, traversal.Profile.PlayerRadius, cancellationToken),
+            entry, labels, previous, cancellationToken);
+
+    internal static RegionMap Project(TraversalMap traversal, ConnectivityMap connectivity, TilePosition entry, ushort[] labels,
         IReadOnlyList<WorldRegion> previous, CancellationToken cancellationToken)
     {
-        var connectivity = ConnectivityMap.Build(traversal, traversal.Profile.PlayerRadius, cancellationToken);
         int playableArea = connectivity.AreaAt(entry.X, entry.Y);
         if (playableArea == 0) throw new GameplayGenerationException("The projected landing has insufficient clearance.");
         var terrain = traversal.Terrain;

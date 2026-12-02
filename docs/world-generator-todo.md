@@ -1075,10 +1075,14 @@ phases need them.
   - Results: the original pinned Elderglen and its traversal repack had zero changed tiles, gameplay
     records or objects. The sole added ZIP entry was `metadata/traversal.json`. A second diff with
     different seeds and dimensions reported 4,096 changed tiles and 1,024 added tiles and rendered both.
-- [ ] **P7-4 Override layer.** A small authored file applied by its own pass: place or remove an obstacle,
+- [x] **P7-4 Override layer.** A small authored file applied by its own pass: place or remove an obstacle,
   pin a site, paint a biome patch, mark a no-build zone. It is validated like generated content.
   - Done when: an override that cuts off land is rejected by P2-8.
   - After P2-8 and P4-5. Review [8].
+  - Results: a pinned JSON sidecar now drives the timed override pass. Focused tests covered all five
+    edit types and restored walkability and region membership after object removal. A Windward biome
+    override was rejected by P2-8 at tile (958, 195). A valid override round-tripped with exactly six
+    changed gameplay cells and no terrain changes.
 - [ ] **P7-5 Both: landmark pads as overrides.** The pads are a zip entry added by hand, and the game
   repository stores the 20 MB world twice because the second copy adds that 166-byte entry. Make the pads
   ordinary authored placements, kept in an override file beside one base archive.

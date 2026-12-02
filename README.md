@@ -167,7 +167,7 @@ dotnet run --project src/ProceduralWorld.Tool -c Release -- sweep
 ```
 
 `--gameplay` includes construction and gameplay rendering in timing/allocation
-measurements. The tool’s `sweep` command measures 100 seeds per shape at 512x320 without silently
+measurements. The tool's `sweep` command measures 100 seeds per shape at 512x320 without silently
 rerolling rejected layouts; add `--quick` for ten seeds per shape.
 
 The Windows .NET 10 sweep of seeds 0-99 accepted 100/100 continents,
@@ -243,6 +243,30 @@ recipe. See the [determinism measurements](docs/world-generator-review.md#61-det
 
 The [Unity export and visual production plan](docs/unity-world-export-plan.md)
 describes the shipped archive workflow and remaining visual milestones.
+
+### Authored overrides
+
+Set `overrideLayer` in a gameplay recipe to a JSON file relative to the recipe and
+set `overrideSha256` to the SHA-256 of the file. Export the result with `--schema 2`.
+The override pass applies rectangular biome paints, no-build reservations, obstacle
+removals, obstacle placements, and pinned sites in that order. Coordinates are
+zero-based gameplay tiles. Site radii are in world units. Obstacle removals identify
+one existing object by its archetype and anchor tile. Placements use the tile center
+and accept optional `scale`, `variant`, and `rotationDegrees`.
+
+```json
+{
+  "version": 1,
+  "paintBiome": [{ "bounds": { "x": 18, "y": 24, "width": 8, "height": 3 }, "biome": "grassland" }],
+  "noBuild": [{ "x": 35, "y": 42, "width": 4, "height": 4 }],
+  "placeObstacles": [{ "archetype": "roadside-milestone", "x": 50, "y": 82 }],
+  "pinSites": [{ "name": "East Lookout", "kind": "discovery", "x": 79, "y": 42, "radius": 6 }]
+}
+```
+
+The generation pass checks that routes, landings, approaches, and encounter spawns
+remain usable. It rejects edits that cut off previously reachable land. No-build
+cells are stored in the reservation plane and shaded blue in the Reservations view.
 
 ## Watersheds
 

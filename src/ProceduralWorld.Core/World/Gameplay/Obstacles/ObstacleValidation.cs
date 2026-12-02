@@ -4,11 +4,17 @@ internal static class ObstacleValidation
 {
     internal static void Validate(RegionMap before, GameplayWorld world, CancellationToken cancellationToken)
     {
-        var after = world.Traversal;
+        ValidateReachability(before, world.Regions.Connectivity, world.Traversal, world.Entry, cancellationToken);
+        ValidatePlacement(world, cancellationToken);
+    }
+
+    internal static void ValidateReachability(RegionMap before, ConnectivityMap connectivity, TraversalMap after,
+        TilePosition entry, CancellationToken cancellationToken)
+    {
         var profile = after.Profile;
         if (!ReferenceEquals(before.Traversal, after))
         {
-            ValidateReachability(before.Connectivity, world.Regions.Connectivity, after, world.Entry, profile.PlayerRadius, cancellationToken);
+            ValidateReachability(before.Connectivity, connectivity, after, entry, profile.PlayerRadius, cancellationToken);
             float oneStep = after.Scale.TileSize * 0.5f;
             ReadOnlySpan<float> validationRadii = [0.35f, 1f];
             foreach (float radius in validationRadii)
@@ -16,10 +22,15 @@ internal static class ObstacleValidation
                 if (radius == profile.PlayerRadius || radius <= oneStep && profile.PlayerRadius <= oneStep) continue;
                 var initial = ConnectivityMap.Build(before.Traversal, radius, cancellationToken);
                 var final = ConnectivityMap.Build(after, radius, cancellationToken);
-                ValidateReachability(initial, final, after, world.Entry, radius, cancellationToken);
+                ValidateReachability(initial, final, after, entry, radius, cancellationToken);
             }
         }
+    }
 
+    internal static void ValidatePlacement(GameplayWorld world, CancellationToken cancellationToken)
+    {
+        var after = world.Traversal;
+        var profile = after.Profile;
         foreach (var route in world.Routes)
             ValidateRoad(after, route, Math.Max(profile.MinimumRouteWidth, profile.ArenaExitWidth) / 2f, cancellationToken);
         if (world.RoadNetwork is { } network)

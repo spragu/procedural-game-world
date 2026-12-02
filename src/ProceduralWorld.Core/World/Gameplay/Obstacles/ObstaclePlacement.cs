@@ -115,7 +115,7 @@ internal static class ObstaclePlacement
         return footprint.Shape == ObstacleFootprintShape.Circle ? area * (MathF.PI * 0.25f) : area;
     }
 
-    private static WorldTileCollision FlagsFor(ObstacleCollision collision) => collision switch
+    internal static WorldTileCollision FlagsFor(ObstacleCollision collision) => collision switch
     {
         ObstacleCollision.Solid => WorldTileCollision.BlocksWalking | WorldTileCollision.BlocksBullets | WorldTileCollision.BlocksSight,
         ObstacleCollision.Low => WorldTileCollision.BlocksWalking,

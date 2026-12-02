@@ -66,6 +66,8 @@ public static class WorldArchiveWriter
         options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
         bool schemaTwo = options.SchemaVersion == WorldArchiveManifest.CurrentSchemaVersion;
+        if (!schemaTwo && result.GenerationPasses?.Any(pass => pass.Name == WorldOverrideLayer.PassName) == true)
+            throw new NotSupportedException("Authored overrides require archive schema 2.");
         if (!schemaTwo && result.Map.Options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) == true)
             throw new NotSupportedException("Terrain effect footprints require archive schema 2.");
 

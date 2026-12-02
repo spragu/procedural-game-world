@@ -179,11 +179,7 @@ internal static class CoarseWorldProjection
         foreach (var obstacle in obstacles)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var structure = StructureCatalogue.BuiltIn.GetValueOrDefault(obstacle.ArchetypeId);
-            var archetype = structure?.Archetype ?? ObstacleCatalogue.Find(obstacle.ArchetypeId)
-                ?? throw new InvalidDataException($"Unknown obstacle '{obstacle.ArchetypeId}' during projection.");
-            var candidate = new ObstacleCandidate(obstacle.ArchetypeId, 0, 0, 0, archetype, obstacle.WorldX, obstacle.WorldY,
-                obstacle.Scale, obstacle.Variant, obstacle.RotationDegrees, 0) { Structure = structure };
+            var candidate = ObstacleFootprintRaster.CandidateFor(obstacle);
             if (!ObstacleFootprintRaster.Rasterize(candidate, map, map.Scale, footprint))
                 throw new GameplayGenerationException($"Obstacle '{obstacle.ArchetypeId}' cannot be projected to gameplay tiles.");
             foreach (int tile in footprint) collision[tile] |= obstacle.Collision;

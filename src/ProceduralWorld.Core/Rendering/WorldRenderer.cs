@@ -393,7 +393,8 @@ public static class WorldRenderer
         }
         else if (options.View == MapView.Reservations)
         {
-            color = (reservation & GameplayReservation.NoSpawn) != 0 ? new Rgb(225, 125, 143) :
+            color = (reservation & GameplayReservation.NoBuild) != 0 ? new Rgb(145, 169, 231) :
+                (reservation & GameplayReservation.NoSpawn) != 0 ? new Rgb(225, 125, 143) :
                 gameplay.CanSpawnAt(x, y) ? new Rgb(110, 164, 132) : blocked;
         }
         else

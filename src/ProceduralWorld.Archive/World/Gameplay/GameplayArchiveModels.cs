@@ -15,6 +15,7 @@ public enum GameplayReservation : ushort
     OptionalSite = 64,
     NetworkRoad = 128,
     ObstacleKeepOut = 256,
+    NoBuild = 512,
 }
 
 public enum ProgressionStage : byte

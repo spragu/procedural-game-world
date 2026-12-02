@@ -138,6 +138,14 @@ internal static class SitePlanner
         var terrain = regions.Traversal.Terrain;
         if (tiles.Length != terrain.TileCount) throw new ArgumentException("Tile dimensions do not match the terrain.", nameof(tiles));
         var sites = Plan(regions, reservations, entry, seed, cancellationToken);
+        Paint(regions, tiles, reservations, sites, cancellationToken);
+        return sites;
+    }
+
+    internal static void Paint(RegionMap regions, WorldTile[] tiles, GameplayReservation[] reservations,
+        IReadOnlyList<WorldSite> sites, CancellationToken cancellationToken)
+    {
+        var terrain = regions.Traversal.Terrain;
         float tileSize = regions.Traversal.Scale.TileSize;
         float arrivalRadius = regions.Traversal.Profile.PlayerRadius * 2f;
         foreach (var site in sites)
@@ -164,8 +172,6 @@ internal static class SitePlanner
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return sites;
-
         bool IsArrival(int column, int row, TilePosition arrival)
         {
             float deltaX = (column - arrival.X) * tileSize;
