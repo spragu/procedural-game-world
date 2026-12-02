@@ -735,10 +735,14 @@ without it.
     select the two final maps in P4-9. This keeps the existing half-unit Elderglen archive on its separate
     fixed-outworld path. Start the registry rehearsal with the two named candidate seeds.
   - Review [10.1], [10.3].
-- [ ] **R-7 Game: check memory with the registry's worlds loaded.** A world of this size holds 192 MiB of
+- [x] **R-7 Game: check memory with the registry's worlds loaded.** A world of this size holds 192 MiB of
   tiles at 47.9 bytes per tile, and the registry wants two to four worlds per context.
   - Done when: server memory with the planned worlds loaded is noted here, and any reduction needed is a new
     task.
+  - Measured in a fresh Windows loopback server with both rehearsal candidates loaded and ticking:
+    1,100.8 MiB private memory, 1,119.7 MiB working set and 461.0 MiB live managed heap after collection.
+    The first tick took 7.85 seconds. This measures map and geometry startup for one two-world context.
+    R-8 measures the registry host with its hub and a connected client as well.
   - After R-1. Review [3.3], [10.2].
 - [ ] **R-8 Game: rehearse a publication.** Publish a generated 2048 x 2048 world through the backend's
   registry on the dev stack and load it on a server. The review called the readers and the parcel preparation
