@@ -1058,11 +1058,15 @@ phases need them.
   - Results: the tool reproduced the pinned Windward archive byte for byte, produced the six-landing
     epoch draft, verified and rendered the archive, and accepted 30/30 seeds in the quick sweep.
     The benchmark rejected the former export option and completed its two-seed quick run.
-- [ ] **P7-2 Game: stop finding the generator by absolute path.** `WorldLoader` searches
+- [x] **P7-2 Game: stop finding the generator by absolute path.** `WorldLoader` previously searched
   `C:\Users\spagu\dev\DevRPG\procedural-game-world\artifacts` and shells out to `dotnet run` on the benchmark
   project to export a seed.
   - Done when: the game holds no absolute path to this repository and does not call the benchmark.
   - After P7-1. Review [6.4], [8].
+  - Results: seed lookup loads prebuilt files from game-relative directories or
+    `BULLETHELL_WORLD_DIRECTORY`. The game integration runner passed default, named, short-flag and
+    environment lookups from a temporary working directory using its bundled seed 1337 fixture.
+    Game implementation: `072c0b52`.
 - [ ] **P7-3 World diff.** Compare two archives tile by tile and record by record, and render a heat map. The
   game pins every world by hash, so any change means a new archive; this shows what the new one changes.
   - Done when: `diff` between Elderglen's pinned archive and the repackaged one of P3-3 reports one added
