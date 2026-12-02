@@ -577,11 +577,14 @@ What the two projects agree on: movement rules, sight limits, the archive format
 
 ### Schema version 2
 
-- [ ] **P3-14 Catalogues in the manifest.** Biomes, obstacle archetypes and region themes, each as a stable
+- [x] **P3-14 Catalogues in the manifest.** (`256bab6`) Biomes, obstacle archetypes and region themes, each as a stable
   string id plus a numeric index for that archive. Readers map by id. The biome table moves into the
   catalogue to get its ids. Today the archive stores the C# enum ordinal and the game adds one, so inserting
   or appending a biome breaks the mapping.
   - Done when: a test reorders the biome enum and an archive still reads correctly by id.
+  - Checked: a test rewrote all biome indices and verified full and streamed reading. A separate
+    build swapped `DeepOcean` and `Grassland` enum values and verified a current archive and the
+    original Elderglen. Golden hashes, 525/525 core, 15/15 canvas and 30/30 quick quality checks passed.
   - After P2-3. Review [6.4], [6.5], [7.2]. Decision 8.
 - [ ] **P3-15 Catalogue snapshot in the archive.** Archetype ids, footprints, classes and tags, plus the
   traversal table, so the game never depends on generator code or enum order.
