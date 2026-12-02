@@ -940,11 +940,13 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
     middle and east bands had median danger 0.086, 0.420 and 0.749.
   - Done when: each ticked archetype passes the quality sweep.
   - After P5-4. Changes output. Review [4.4].
-- [ ] **P5-6 Region themes as data.** Themes are four hard-coded values chosen by majority vote, and
+- [x] **P5-6 Region themes as data.** (`07e3300`) Themes are four hard-coded values chosen by majority vote, and
   Elderglen shows three of them. Move them to the catalogue, allow more than four, and give regions names and
   modifiers. With about 100 regions, four themes would repeat about 25 times each.
   - Done when: themes load from the catalogue and a world uses more than four.
   - After P2-3. Changes output. Review [4.5], [7.2].
+  - The 4096-unit Elderglen candidate had 100 distinct region names and used all ten catalogue themes.
+    The schema 2 archive preserved the theme identifiers and site-density and encounter-budget modifiers.
 - [ ] **P5-7 Regions that follow the land.** `RegionPlanner` picks farthest-point seeds and grows them by
   breadth-first search, so borders ignore rivers, ridges, biomes and danger. Grow with a cost that makes
   rivers, cliffs and biome changes expensive. Seed regions per danger band, so a region means a difficulty.
