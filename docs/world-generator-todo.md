@@ -851,11 +851,14 @@ here gets those features only as a new pinned archive or a new registry epoch.
   - Windward Reach archive SHA-256 `82593AA078967A80E0625E4850FB69A0E9915879FEAE30F4B707C837E3E7E01D`.
   - Ironwater Coast archive SHA-256 `4E5F5F3EC39C660AF5122114017B2A8BE07F803F56AFEF1E3EED14785248E35E`.
   - After phases 1 to 3, R-6, P4-6, P4-7 and P4-8. Review [9.2] step 4. Decisions 1, 2 and 12.
-- [ ] **P4-10 Game: outworld detection.** The client enables outworld ground materials only when the map is
+- [x] **P4-10 Game: outworld detection.** (game `03e21c3c`) The client enables outworld ground materials only when the map is
   exactly 2048 x 2048 tiles with a tile of 0.5 (`TileWorldRenderer.OnMapInfoReceived`). Make it hold for an
   outworld of any size and tile.
   - Done when: a 2048 x 2048 map at 2 units per tile gets the outworld ground materials, and Elderglen still
     does.
+  - Checked: the actual Unity tile renderer, with the game's texture pack, enabled outworld materials
+    for the 2-unit map and the original half-unit Elderglen packet. It disabled the pack for an ordinary
+    map. Six game integration tests passed, including legacy packet and live negotiation checks.
   - Review [3.4], [10.2].
 - [ ] **P4-11 Game: run the new world as a fixed outworld.** Add a fixed-outworld manifest for local testing,
   with the parcel area from R-3.
