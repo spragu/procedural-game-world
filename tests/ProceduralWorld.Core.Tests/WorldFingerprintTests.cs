@@ -39,6 +39,8 @@ public sealed class WorldFingerprintTests
             float number => number + 0.005f,
             bool flag => !flag,
             ContinentShape => ContinentShape.Island,
+            SeedStreamVersion => SeedStreamVersion.NamedV1,
+            WindDirection => WindDirection.NorthToSouth,
             null when property.PropertyType == typeof(GameplayProfile) => new GameplayProfile { WorldExtent = 16f },
             null when property.PropertyType == typeof(WorldSize?) => new WorldSize(16f, 16f, 1f),
             null when property.PropertyType == typeof(CliffTerraces) => new CliffTerraces(),
