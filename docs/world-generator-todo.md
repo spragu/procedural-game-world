@@ -925,7 +925,7 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   - A two-source continent sent its four landings through junctions to their nearest source. Both
     destinations received approaches, every road step cleared the required radius, and the archive
     retained both destination nodes. The quick sweep accepted all 30 legacy worlds.
-- [ ] **P5-5 Layout archetypes.** One at a time, each selectable in a recipe:
+- [x] **P5-5 Layout archetypes.** (`560d8ad`, `30673a0`, `578e6d5`, `7006d75`, `f659d73`) One at a time, each selectable in a recipe:
   - [x] Twin peaks (`560d8ad`). The 100-seed recipe sweep passed all worlds. Seed 5 reached elevation
     0.950 and 0.944 near the two sources, with a local median of 0.719 between them. Schema 2 verified.
   - [x] Spine range with passes (`30673a0`, needs P5-2). The 100-seed recipe sweep passed all worlds.
@@ -935,7 +935,9 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   - [x] Island chain with one tier per island (`7006d75`). All 100 worlds passed. The exported test
     seed had two navigable channels and median unreserved danger of 0.212, 0.380 and 0.749 from west
     to east. Its endgame court was on the eastern island.
-  - [ ] Frontier with a one-sided gradient
+  - [x] Frontier with a one-sided gradient (`f659d73`). 98/100 passed the 95% sweep threshold. Seeds 12
+    and 83 could not place independent arena approaches. The exported test seed's unreserved west,
+    middle and east bands had median danger 0.086, 0.420 and 0.749.
   - Done when: each ticked archetype passes the quality sweep.
   - After P5-4. Changes output. Review [4.4].
 - [ ] **P5-6 Region themes as data.** Themes are four hard-coded values chosen by majority vote, and
