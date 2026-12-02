@@ -129,7 +129,7 @@ and protected approaches in red. The existing progression and raw terrain views 
 
 ```powershell
 dotnet test tests/ProceduralWorld.Core.Tests/ProceduralWorld.Core.Tests.csproj -c Release
-dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality
+dotnet run --project src/ProceduralWorld.Tool -c Release -- sweep
 dotnet run --project src/ProceduralWorld.Bench -c Release -- --gameplay --largest --quick
 ```
 

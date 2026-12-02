@@ -1060,7 +1060,7 @@
         long tileCount = (long)result.Map.Width * result.Map.Height;
         if (tileCount > MaxBrowserExportTiles)
         {
-            _errorMessage = $"Exporting a {result.Map.Width}×{result.Map.Height} world in the browser exceeds safe WebAssembly memory limits. Please use the CLI export: dotnet run --project src/ProceduralWorld.Bench -c Release -- --export world.pworld";
+            _errorMessage = $"Exporting a {result.Map.Width}×{result.Map.Height} world in the browser exceeds safe WebAssembly memory limits. Please use the CLI export: dotnet run --project src/ProceduralWorld.Tool -c Release -- export world.pworld";
             return;
         }
 

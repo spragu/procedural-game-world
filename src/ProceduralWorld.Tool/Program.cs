@@ -1,28 +1,137 @@
 using System.Text.Json;
 using ProceduralWorld.Core.Archive;
+using ProceduralWorld.Core.Rendering;
+using ProceduralWorld.Core.World;
+using ProceduralWorld.Core.World.Gameplay;
+using ProceduralWorld.Tool;
 
-const string usage = "Usage: ProceduralWorld.Tool repack <source.pworld> <output.pworld> <entry-name> <payload-file>";
+const string usage = """
+    Usage: ProceduralWorld.Tool <command> [options]
 
-if (args is ["--help" or "-h"] or ["repack", "--help" or "-h"])
+    generate [world options]                      Generate a world and print its fingerprint and quality.
+    export [output.pworld] [world options]        Generate and verify a world archive (default: world.pworld).
+          --schema 1|2 (default: 1), --chunk <tiles>, --height-scale <units>, --epoch-draft <file>
+    validate <world.pworld>                       Verify archive checksums and decoded content.
+    inspect <world.pworld>                        Print the verified manifest as JSON.
+    render <world.pworld> <output.bmp> [view]      Draw an overview (default view: Biome).
+    sweep [--recipe <file>] [--quick] [--cliff-passes]
+    sweep --archive <world.pworld>                Measure archived river crossing spacing.
+    curate <recipe.json> <directory> [seed,seed]  Rank candidate seeds and render a contact sheet.
+    repack <source.pworld> <output.pworld> <entry-name> <payload-file>
+
+    World options: --recipe <file> or --seed <int>, --shape <shape>, --size <WxH tiles>,
+                   --world-size <WxH units> --tile-size <units>, --no-gameplay, --no-hydro
+    """;
+
+if (args.Contains("--help") || args.Contains("-h"))
 {
     Console.WriteLine(usage);
     return 0;
 }
-
-if (args is not ["repack", var source, var output, var entry, var payload])
+if (args.Length == 0)
 {
     Console.Error.WriteLine(usage);
     return 2;
 }
 
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += (_, eventArgs) =>
+{
+    eventArgs.Cancel = true;
+    cancellation.Cancel();
+};
+var token = cancellation.Token;
+
 try
 {
-    WorldArchiveRepacker.Repack(source, output, entry, payload);
-    Console.WriteLine(Path.GetFullPath(output));
-    return 0;
+    switch (args)
+    {
+        case ["generate", ..]:
+            return WorldCommands.Generate(args, export: false, token);
+        case ["export", ..]:
+            return WorldCommands.Generate(args, export: true, token);
+        case ["validate", var input]:
+            var manifest = Open(input, token).Manifest;
+            Console.WriteLine($"Verification: PASS ({manifest.ContentHash})");
+            return 0;
+        case ["inspect", var input]:
+            Console.WriteLine(JsonSerializer.Serialize(Open(input, token).Manifest, CliJson.Options));
+            return 0;
+        case ["render", var input, var image, ..] when args.Length <= 4:
+            Render(input, image, args.Length == 4 ? args[3] : nameof(MapView.Biome), token);
+            return 0;
+        case ["sweep", "--archive", var input]:
+            var archive = Open(input, token);
+            var spacing = archive.Gameplay?.Quality.CrossingSpacing ??
+                CrossingSpacingReport.Measure(archive.Map, archive.Manifest.Dimensions.TileSize, token);
+            string distances = spacing.MedianDistance is { } median
+                ? $"median {median:0.##}, p90 {spacing.NinetiethPercentileDistance:0.##}, longest {spacing.LongestDistance:0.##} units"
+                : "no measured distances";
+            Console.WriteLine($"Crossing spacing: {distances}; {spacing.RiverTilesWithoutCrossing}/{spacing.RiverTiles} river tiles without a crossing ({spacing.ShareWithoutCrossing:P1}).");
+            return 0;
+        case ["sweep", ..]:
+            var options = args.Skip(1).ToList();
+            int recipeIndex = options.IndexOf("--recipe");
+            WorldRecipe? recipe = null;
+            if (recipeIndex >= 0 && recipeIndex < options.Count - 1)
+            {
+                recipe = WorldRecipe.Read(options[recipeIndex + 1]);
+                options.RemoveRange(recipeIndex, 2);
+            }
+            if (options.Any(option => option is not ("--quick" or "--cliff-passes")) ||
+                (recipe is not null && options.Contains("--cliff-passes")))
+                break;
+            return WorldCommands.QualitySweep(options.Contains("--quick") ? 10 : 100,
+                options.Contains("--cliff-passes"), recipe, token);
+        case ["curate", ..]:
+            return WorldCurator.Run(args, token);
+        case ["repack", var source, var output, var entry, var payload]:
+            WorldArchiveRepacker.Repack(source, output, entry, payload);
+            Console.WriteLine(Path.GetFullPath(output));
+            return 0;
+    }
+    Console.Error.WriteLine(usage);
+    return 2;
 }
-catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or JsonException)
+catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+{
+    Console.Error.WriteLine("Cancelled.");
+    return 130;
+}
+catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
+    ArgumentException or FormatException or OverflowException or JsonException or NotSupportedException or GameplayGenerationException)
 {
     Console.Error.WriteLine(error.Message);
     return 1;
+}
+
+static WorldArchivePackage Open(string input, CancellationToken token)
+{
+    var archive = WorldArchiveReader.ReadFromFile(input, cancellationToken: token);
+    if (!archive.VerifyIntegrity(out string? error))
+        throw new InvalidDataException(error);
+    return archive;
+}
+
+static void Render(string input, string output, string viewName, CancellationToken token)
+{
+    if (!Enum.TryParse<MapView>(viewName, ignoreCase: true, out var view) || !Enum.IsDefined(view))
+        throw new ArgumentException($"View must be one of {string.Join(", ", Enum.GetNames<MapView>())}.");
+    if (Path.GetFullPath(input).Equals(Path.GetFullPath(output), StringComparison.OrdinalIgnoreCase))
+        throw new ArgumentException("The input archive and output image must use distinct files.");
+    var archive = Open(input, token);
+    if (WorldRenderer.RequiresGameplay(view) && archive.Gameplay is null)
+        throw new InvalidDataException($"The {view} view needs an archive with gameplay.");
+    var region = RenderRegion.Overview(archive.Map);
+    var pixels = WorldRenderer.RenderRgba(archive.Map, new RenderOptions
+    {
+        View = view, Region = region, Gameplay = archive.Gameplay,
+    });
+    WorldImage.WriteBitmap(output, region.PixelWidth, region.PixelHeight, pixels);
+    Console.WriteLine(Path.GetFullPath(output));
+}
+
+internal static class CliJson
+{
+    internal static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 }

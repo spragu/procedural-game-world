@@ -29,7 +29,7 @@ Checks to run before ticking a task:
 # procedural-game-world
 dotnet test tests/ProceduralWorld.Core.Tests/ProceduralWorld.Core.Tests.csproj -c Release
 node --test tests/browser/world-canvas.test.mjs
-dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality --quick
+dotnet run --project src/ProceduralWorld.Tool -c Release -- sweep --quick
 
 # BulletHellGame
 dotnet build .\BulletHellGame.slnx --no-restore --verbosity minimal
@@ -801,7 +801,7 @@ here gets those features only as a new pinned archive or a new registry epoch.
     options, with SHA-256 `B3BE0E91A2F10FC8410D138EF00F8F43661C141BBE2ED27D87AB805FBF8C13E2`.
     The historical Elderglen recipe records the original archive, exact generator revision and layout 6.
     That revision reproduced its terrain fingerprint `525BC044E84526D508E7E6CCCEE239C72C5D153A329350D844EFF5553DD91D7B`.
-  - Export a current recipe with `dotnet run --project src/ProceduralWorld.Bench -c Release -- --export world.pworld --recipe recipes/elderglen-continent-4096.json --schema 2`.
+  - Export a current recipe with `dotnet run --project src/ProceduralWorld.Tool -c Release -- export world.pworld --recipe recipes/elderglen-continent-4096.json --schema 2`.
   - After P1-4. Review [8].
 - [x] **P4-6 Curator.** (`bfae76a`) Generate many seeds for a recipe, score each on measurable properties (biome
   coverage, route length, chokepoint count, cover density by tier, landing balance, crossing spacing) and
@@ -1051,10 +1051,13 @@ Cheaper generation for large worlds, and tiles that do more than block or slow.
 World management. `repack` (P3-2), recipe files (P4-5) and the curator (P4-6) are above, because earlier
 phases need them.
 
-- [ ] **P7-1 Command-line tool.** Add `generate`, `export`, `validate`, `inspect`, `render` and `sweep`
+- [x] **P7-1 Command-line tool.** Add `generate`, `export`, `validate`, `inspect`, `render` and `sweep`
   beside `repack`, in a project of its own. The benchmark project is also the export tool today.
   - Done when: `--export` is gone from the benchmark and the tool does what it did.
   - After P3-2. Review [7.6], [8].
+  - Results: the tool reproduced the pinned Windward archive byte for byte, produced the six-landing
+    epoch draft, verified and rendered the archive, and accepted 30/30 seeds in the quick sweep.
+    The benchmark rejected the former export option and completed its two-seed quick run.
 - [ ] **P7-2 Game: stop finding the generator by absolute path.** `WorldLoader` searches
   `C:\Users\spagu\dev\DevRPG\procedural-game-world\artifacts` and shells out to `dotnet run` on the benchmark
   project to export a seed.

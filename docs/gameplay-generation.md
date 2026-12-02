@@ -59,7 +59,7 @@ bridge or wadeable stream tile. The search takes eight-direction steps along
 river tiles and their immediate banks and multiplies the step count by the
 tile size. It reports the median, 90th percentile, and longest distance among
 reachable samples, plus the share of river tiles on stretches without a crossing.
-Use `dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality-archive world.pworld`
+Use `dotnet run --project src/ProceduralWorld.Tool -c Release -- sweep --archive world.pworld`
 to measure an existing archive.
 
 `GameplayGenerationException` means a valid profile could not be satisfied by the
@@ -255,7 +255,7 @@ the optimized mask exactly against naive square expansion and fresh/reused searc
 dotnet test tests/ProceduralWorld.Core.Tests/ProceduralWorld.Core.Tests.csproj -c Release
 dotnet run --project src/ProceduralWorld.Bench -c Release -- --gameplay --quick
 dotnet run --project src/ProceduralWorld.Bench -c Release -- --gameplay --largest --quick
-dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality
+dotnet run --project src/ProceduralWorld.Tool -c Release -- sweep
 ```
 
 Measured on Windows x64, .NET 10.0.8, using the layout v6 default profile, 512x320, seeds 0-99:

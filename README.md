@@ -36,6 +36,7 @@ WebAssembly with multithreading enabled so large worlds stay interactive.
 | `src/ProceduralWorld.Core` | Generation, noise, biomes, hydrology, rendering. No UI dependencies. |
 | `src/ProceduralWorld.Web` | Blazor WebAssembly front end (the atlas UI). |
 | `src/ProceduralWorld.Host` | Minimal ASP.NET Core static host that serves the published client with the COOP/COEP headers WASM threads require. |
+| `src/ProceduralWorld.Tool` | Generate, export, validate, inspect, render, sweep, curate, and repack worlds. |
 | `src/ProceduralWorld.Bench` | Repeated, fixed-seed benchmarks: generation/render timings and managed allocations. |
 | `tests/ProceduralWorld.Core.Tests` | Input validation, seed replay, fingerprint, threading, and cancellation tests. |
 | `tests/browser` | Dependency-free canvas drawing, frame-ordering, and input regression tests. |
@@ -162,11 +163,11 @@ resolution; **World extent** controls physical size. The road aims inland at eit
 
 ```powershell
 dotnet run --project src/ProceduralWorld.Bench -c Release -- --gameplay --quick
-dotnet run --project src/ProceduralWorld.Bench -c Release -- --quality
+dotnet run --project src/ProceduralWorld.Tool -c Release -- sweep
 ```
 
 `--gameplay` includes construction and gameplay rendering in timing/allocation
-measurements. `--quality` measures 100 seeds per shape at 512x320 without silently
+measurements. The tool’s `sweep` command measures 100 seeds per shape at 512x320 without silently
 rerolling rejected layouts; add `--quick` for ten seeds per shape.
 
 The Windows .NET 10 sweep of seeds 0-99 accepted 100/100 continents,
@@ -230,7 +231,7 @@ The native command line and web atlas export engine-ready `.pworld` archives.
 The native exporter accepts world dimensions and tile size in world units:
 
 ```powershell
-dotnet run --project src/ProceduralWorld.Bench -c Release -- --export world.pworld --world-size 4096x4096 --tile-size 2 --no-gameplay
+dotnet run --project src/ProceduralWorld.Tool -c Release -- export world.pworld --world-size 4096x4096 --tile-size 2 --no-gameplay
 ```
 
 This exports a 2048 by 2048 terrain raster. The legacy `--size` flag accepts
