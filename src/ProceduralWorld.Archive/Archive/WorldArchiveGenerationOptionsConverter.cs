@@ -216,9 +216,10 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (gameplay.ValueKind == JsonValueKind.Null)
             return null;
 
-        var fields = ReadFields(gameplay, "gameplay", 14);
+        var fields = ReadFields(gameplay, "gameplay", 15);
         bool hasDensity = fields.TryGetValue("contentDensity", out var contentDensity);
         bool hasThemes = fields.TryGetValue("useCatalogueThemes", out var themes);
+        bool hasTerrainRegions = fields.TryGetValue("followTerrainRegions", out var terrainRegions);
         var result = new GameplayProfile
         {
             WorldExtent = Field(fields, "worldExtent").GetSingle(),
@@ -235,8 +236,9 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             CoastalLandingCount = Field(fields, "coastalLandingCount").GetInt32(),
             ContentDensity = hasDensity ? ReadDensity(contentDensity) : null,
             UseCatalogueThemes = hasThemes && themes.GetBoolean(),
+            FollowTerrainRegions = hasTerrainRegions && terrainRegions.GetBoolean(),
         };
-        if (fields.Count != 12 + (hasDensity ? 1 : 0) + (hasThemes ? 1 : 0))
+        if (fields.Count != 12 + (hasDensity ? 1 : 0) + (hasThemes ? 1 : 0) + (hasTerrainRegions ? 1 : 0))
             throw new InvalidDataException("Archive option 'gameplay' contains an unknown field.");
         return result;
     }
@@ -288,6 +290,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             writer.WriteEndObject();
         }
         if (profile.UseCatalogueThemes) writer.WriteBoolean("useCatalogueThemes", true);
+        if (profile.FollowTerrainRegions) writer.WriteBoolean("followTerrainRegions", true);
         writer.WriteEndObject();
     }
 

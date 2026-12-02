@@ -22,6 +22,8 @@ public sealed record GameplayProfile
     public GameplayContentDensity? ContentDensity { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseCatalogueThemes { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FollowTerrainRegions { get; init; }
 
     public WorldScale GetScale(WorldMap map)
     {

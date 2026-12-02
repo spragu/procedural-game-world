@@ -33,6 +33,19 @@ public static class RegionPlanner
         if (playableArea == 0) throw new ArgumentException("Entry must have player clearance.", nameof(entry));
 
         var terrain = traversal.Terrain;
+        var (anchors, labels) = traversal.Profile.FollowTerrainRegions
+            ? TerrainRegionGrowth.Build(traversal, connectivity, playableArea, entry, cancellationToken)
+            : GrowFromNearestAnchor(traversal, connectivity, playableArea, entry, cancellationToken);
+        var regions = DescribeRegions(traversal, labels, anchors, null, cancellationToken);
+        if (traversal.Profile.ContentDensity?.SiteDensityVariation is { } variation)
+            ApplySiteDensity(regions, terrain.Options.Seed, traversal.Scale.TileSize, variation);
+        return new RegionMap(traversal, connectivity, playableArea, labels, regions);
+    }
+
+    private static (List<int> Anchors, ushort[] Labels) GrowFromNearestAnchor(TraversalMap traversal, ConnectivityMap connectivity,
+        int playableArea, TilePosition entry, CancellationToken cancellationToken)
+    {
+        var terrain = traversal.Terrain;
         int width = terrain.Width;
         var anchors = new List<int> { terrain.Index(entry.X, entry.Y) };
         int minimumSpacing = Math.Max(2, (int)(traversal.Profile.ArenaRadius / traversal.Scale.TileSize));
@@ -87,10 +100,7 @@ public static class RegionPlanner
             }
         }
 
-        var regions = DescribeRegions(traversal, labels, anchors, null, cancellationToken);
-        if (traversal.Profile.ContentDensity?.SiteDensityVariation is { } variation)
-            ApplySiteDensity(regions, terrain.Options.Seed, traversal.Scale.TileSize, variation);
-        return new RegionMap(traversal, connectivity, playableArea, labels, regions);
+        return (anchors, labels);
     }
 
     private static void ApplySiteDensity(List<WorldRegion> regions, int seed, float tileSize, double variation)

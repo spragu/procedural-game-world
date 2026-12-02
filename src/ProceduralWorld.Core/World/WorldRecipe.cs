@@ -78,6 +78,7 @@ public sealed record WorldRecipe
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : options.Gameplay.FollowTerrainRegions ? 17
         : options.Gameplay.UseCatalogueThemes ? 16
         : DangerSourceLayout.HasSpatialSources(options) ? 15
         : options.Gameplay.ContentDensity is null ? GameplayWorld.LayoutVersion : GameplayContentDensity.LayoutVersion;
