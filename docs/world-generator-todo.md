@@ -586,9 +586,12 @@ What the two projects agree on: movement rules, sight limits, the archive format
     build swapped `DeepOcean` and `Grassland` enum values and verified a current archive and the
     original Elderglen. Golden hashes, 525/525 core, 15/15 canvas and 30/30 quick quality checks passed.
   - After P2-3. Review [6.4], [6.5], [7.2]. Decision 8.
-- [ ] **P3-15 Catalogue snapshot in the archive.** Archetype ids, footprints, classes and tags, plus the
+- [x] **P3-15 Catalogue snapshot in the archive.** (`1346445`) Archetype ids, footprints, classes and tags, plus the
   traversal table, so the game never depends on generator code or enum order.
   - Done when: an archive can be interpreted with no catalogue files present.
+  - Checked: an archive-only archetype retained its own footprint and tags through read and re-export.
+    The reader rejected a replaced traversal table. Windows and Linux matched all golden digests,
+    including the catalogue snapshot. 527/527 core, 15/15 canvas and 30/30 quick quality checks passed.
   - After P3-1 and P3-14. Review [5.6], [6.5]. Decision 8.
 - [ ] **P3-16 Named planar layers.** Layers as named planes with a declared type, resolution and encoding, so
   layers can differ in resolution and optional ones can be skipped. Store each value as the difference from
