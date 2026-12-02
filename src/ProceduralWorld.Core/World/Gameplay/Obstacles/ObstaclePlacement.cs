@@ -22,6 +22,7 @@ internal static class ObstaclePlacement
             var biome = Biomes.Get(terrain.Tiles[index].Biome);
             return biome.IsWater || !traversal.Rules.CanWalk(biome.Id);
         }, edgesBlock: true, cancellationToken);
+        ushort[]? walkableWaterBlockers = null;
         var collision = new WorldTileCollision[terrain.TileCount];
         var obstacles = new List<WorldObstacle>();
         var footprint = new List<int>();
@@ -35,10 +36,15 @@ internal static class ObstaclePlacement
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (ViolatesSpacing(candidate) || !ObstacleFootprintRaster.Rasterize(candidate, terrain, scale, footprint)) continue;
-            if (footprint.Any(Blocked)) continue;
+            var blockers = candidate.OnWalkableWater
+                ? walkableWaterBlockers ??= TraversalPlanner.BuildClearanceSteps(terrain.Width, terrain.Height,
+                    index => !traversal.Rules.CanWalk(terrain.Tiles[index].Biome), edgesBlock: true, cancellationToken)
+                : originalBlockers;
+            if (FootprintIsBlocked(blockers)) continue;
 
             var flags = FlagsFor(candidate.Archetype.Collision);
-            if (candidate.Structure is not null && !StructureConnectivity.PreservesLocalAccess(traversal, footprint, collision, cancellationToken))
+            if ((candidate.Structure is not null || candidate.OnWalkableWater) &&
+                !StructureConnectivity.PreservesLocalAccess(traversal, footprint, collision, cancellationToken))
                 continue;
             if (!fairness.TryReserve(footprint, flags)) continue;
             foreach (int tile in footprint) collision[tile] |= flags;
@@ -49,12 +55,19 @@ internal static class ObstaclePlacement
 
         return new(collision, obstacles.ToArray());
 
-        bool Blocked(int index)
+        bool FootprintIsBlocked(ushort[] blockers)
+        {
+            foreach (int index in footprint)
+                if (Blocked(index, blockers)) return true;
+            return false;
+        }
+
+        bool Blocked(int index, ushort[] blockers)
         {
             int x = index % terrain.Width;
             int y = index / terrain.Width;
             // Both objects occupy whole tile squares. Subtract both half-tile extents from the center distance.
-            if ((originalBlockers[index] - 1) * scale.TileSize < gap || !keepOut.Allows(x, y, scale.TileSize * 0.5f))
+            if ((blockers[index] - 1) * scale.TileSize < gap || !keepOut.Allows(x, y, scale.TileSize * 0.5f))
                 return true;
             for (int dy = -gapCells; dy <= gapCells; dy++)
                 for (int dx = -gapCells; dx <= gapCells; dx++)

@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 0.55 }
+collision: solid
+height: tall
+tags: [wood, alpine]
+variants: 2
+rotation: free

@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 0.95 }
+collision: solid
+height: tall
+tags: [rock, volcanic]
+variants: 3
+rotation: quarter-turns

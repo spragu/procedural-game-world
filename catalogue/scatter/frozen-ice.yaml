@@ -1,0 +1,6 @@
+biomes: [SnowPeak, Glacier]
+layers:
+  - archetypes: { ice-shard: 1, ice-serac: 1 }
+    spacing: 9.5
+    patch: { wavelength: 47, coverage: 0.72 }
+    slope: { max: 0.05 }

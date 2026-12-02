@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 0.95 }
+collision: solid
+height: tall
+tags: [vegetation, blight]
+variants: 4
+rotation: quarter-turns

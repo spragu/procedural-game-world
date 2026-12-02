@@ -28,7 +28,10 @@ least two world units from protected clearance around routes, landmarks,
 landings, sites, and spawn points. Its occupied tiles keep at least three world
 units from water, the map edge, and other blockers. The minimum increases to
 twice the larger of the configured player radius and one world unit, plus two
-tiles, whenever that requires more space.
+tiles, whenever that requires more space. The wadeable-stone rule can place a
+solid footprint on stream and shallow-water tiles with positive traversal speed.
+Those placements keep the same spacing from blocked water and pass a local
+connectivity check before acceptance.
 
 Sight blockers keep 12 world units clear around landings and court entrances.
 The pass rejects corner-only contacts. Blocking footprints can cover up to
@@ -43,6 +46,17 @@ The first catalogue pairs `mossy-boulder`, `driftwood-rocks`,
 `meridian-monolith`, `ruined-archway`, and `roadside-milestone` with the game's
 existing `MossyBoulders`, `DriftwoodRocks`, `MeridianMonolith`, `RuinedArchway`,
 and `RoadsideMilestone` props. Roadside placements stay beside protected roads.
+
+Gameplay layout 11 expands the solid catalogue by biome group.
+
+| Biomes | Archetypes |
+| --- | --- |
+| Grassland, savanna, shrubland | Thorn acacia, termite mound |
+| Marsh, stream, shallow water | Marsh deadwood, standing stone |
+| Desert, badlands | Sandstone hoodoo, badland spire |
+| Tundra, alpine meadow, rocky mountain | Scree boulder, dead pine |
+| Snow peak, glacier | Ice shard, serac |
+| Ash waste, volcanic, blightlands | Basalt column, charred trunk, blight growth |
 
 ## Fixed-outworld obstacle pilot
 

@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 0.75 }
+collision: solid
+height: tall
+tags: [ice, alpine]
+variants: 3
+rotation: quarter-turns

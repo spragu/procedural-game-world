@@ -1,0 +1,6 @@
+biomes: [Desert, Badlands]
+layers:
+  - archetypes: { sandstone-hoodoo: 3, badland-spire: 2 }
+    spacing: 13
+    patch: { wavelength: 67, coverage: 0.55 }
+    slope: { max: 0.027 }

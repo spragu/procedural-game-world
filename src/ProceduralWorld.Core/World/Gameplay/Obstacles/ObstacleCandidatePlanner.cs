@@ -57,6 +57,8 @@ internal static class ObstacleCandidatePlanner
                             !layer.Slope.Contains(tile.Slope / scale.TileSize) || !layer.Moisture.Contains(tile.Moisture) ||
                             !layer.DistanceToWater.Contains(Distance(waterSteps, index, scale.TileSize)) ||
                             !layer.DistanceToRoad.Contains(Distance(roadSteps, index, scale.TileSize))) continue;
+                        if (tile.Biome is BiomeId.Stream or BiomeId.ShallowWater && regions.Traversal.Rules.CanWalk(tile.Biome))
+                            candidate = candidate with { OnWalkableWater = true };
                         result.Add(structure is null ? candidate : candidate with { Structure = structure, Scale = 1f });
                     }
                 }

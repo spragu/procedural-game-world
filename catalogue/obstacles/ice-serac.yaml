@@ -1,0 +1,6 @@
+footprint: { shape: rectangle, width: 1.65, depth: 1.05 }
+collision: solid
+height: tall
+tags: [ice, glacier]
+variants: 3
+rotation: quarter-turns

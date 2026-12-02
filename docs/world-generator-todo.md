@@ -654,16 +654,22 @@ What the two projects agree on: movement rules, sight limits, the archive format
     all three collision channels. The Unity client compiled and an isolated Unity render showed the two meshes
     side by side using their production artwork selection and transforms.
   - After P2-14 and P3-21. Review [5.6] stage 3. Update `PROTOCOL.md`.
-- [ ] **P3-23 Both: catalogue and art for the other biome groups.** [5.5] has a starting list for each.
+- [x] **P3-23 Both: catalogue and art for the other biome groups.** (game `7f67b715`) [5.5] has a starting list for each.
   Solid archetypes work before their art exists, as raised blocks. Low, concealment and hazard archetypes
   wait for phase 6.
-  - [ ] Grassland, savanna, shrubland
-  - [ ] Marsh, stream, shallow water
-  - [ ] Desert, badlands
-  - [ ] Tundra, alpine meadow, rocky mountain
-  - [ ] Snow peak, glacier
-  - [ ] Ash waste, volcanic, blightlands
+  - [x] Grassland, savanna, shrubland
+  - [x] Marsh, stream, shallow water
+  - [x] Desert, badlands
+  - [x] Tundra, alpine meadow, rocky mountain
+  - [x] Snow peak, glacier
+  - [x] Ash waste, volcanic, blightlands
   - Done when: each ticked group has archetypes, scatter rules and client art, and its worlds pass P2-8.
+  - Checked: layout 11 adds thirteen solid archetypes. Seed 1337 placed them across all sixteen listed
+    biomes, including stream, shallow water and glacier. The independent obstacle validator passed on
+    the 512 x 320 and 2048 x 1280 rasters. The 300-seed sweep accepted 297, with the same three pre-existing
+    archipelago road-loop failures. Unity compiled and rendered all thirteen meshes. Core passed 538/538,
+    canvas 15/15, the published atlas matched the native golden digests, and Windows and Linux emitted
+    byte-identical schema 2 archives.
   - After P2-15 and P3-22. Changes output. Review [5.5].
 
 ## Track R: World registry

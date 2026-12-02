@@ -1,0 +1,6 @@
+footprint: { shape: circle, radius: 0.85 }
+collision: solid
+height: low
+tags: [earth, grassland]
+variants: 3
+rotation: quarter-turns

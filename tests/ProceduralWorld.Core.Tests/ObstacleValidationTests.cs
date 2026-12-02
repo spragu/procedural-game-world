@@ -6,6 +6,45 @@ namespace ProceduralWorld.Core.Tests;
 
 public sealed class ObstacleValidationTests
 {
+    [Fact]
+    public void RegeneratesTheExpandedSolidCatalogueAcrossItsBiomeGroups()
+    {
+        var world = WorldGenerator.GenerateDetailed(new WorldGenerationOptions
+        {
+            Seed = 1337,
+            Size = new WorldSize(1024, 640, 2f),
+            Gameplay = new GameplayProfile(),
+        });
+        var assertions = new Dictionary<BiomeId, string[]>
+        {
+            [BiomeId.Grassland] = ["thorn-acacia", "termite-mound"],
+            [BiomeId.Savanna] = ["thorn-acacia", "termite-mound"],
+            [BiomeId.Shrubland] = ["thorn-acacia", "termite-mound"],
+            [BiomeId.Marsh] = ["marsh-deadwood"],
+            [BiomeId.Stream] = ["stream-standing-stone"],
+            [BiomeId.ShallowWater] = ["stream-standing-stone"],
+            [BiomeId.Desert] = ["sandstone-hoodoo", "badland-spire"],
+            [BiomeId.Badlands] = ["sandstone-hoodoo", "badland-spire"],
+            [BiomeId.Tundra] = ["scree-boulder", "alpine-dead-pine"],
+            [BiomeId.AlpineMeadow] = ["scree-boulder", "alpine-dead-pine"],
+            [BiomeId.RockyMountain] = ["scree-boulder", "alpine-dead-pine"],
+            [BiomeId.SnowPeak] = ["ice-shard", "ice-serac"],
+            [BiomeId.Glacier] = ["ice-shard", "ice-serac"],
+            [BiomeId.AshWaste] = ["basalt-column", "charred-trunk"],
+            [BiomeId.Volcanic] = ["basalt-column", "charred-trunk"],
+            [BiomeId.Blightlands] = ["blight-growth"],
+        };
+        var map = world.Map;
+        var placed = world.Gameplay!.Obstacles.ToLookup(obstacle => map[
+            (int)(obstacle.WorldX / map.Scale.TileSize), (int)(obstacle.WorldY / map.Scale.TileSize)].Biome);
+        foreach (var (biome, archetypes) in assertions)
+        {
+            Assert.Contains(placed[biome], obstacle => archetypes.Contains(obstacle.ArchetypeId, StringComparer.Ordinal) &&
+                obstacle.Collision.HasFlag(WorldTileCollision.BlocksWalking));
+        }
+        Assert.Contains(world.GenerationPasses!, pass => pass.Name == "gameplay obstacle validation");
+    }
+
     [Theory]
     [InlineData(0.35f)]
     [InlineData(1f)]

@@ -1,0 +1,6 @@
+biomes: [Grassland, Savanna, Shrubland]
+layers:
+  - archetypes: { thorn-acacia: 3, termite-mound: 2 }
+    spacing: 11
+    patch: { wavelength: 56, coverage: 0.48 }
+    slope: { max: 0.019 }

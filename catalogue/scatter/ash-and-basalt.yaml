@@ -1,0 +1,6 @@
+biomes: [AshWaste, Volcanic]
+layers:
+  - archetypes: { basalt-column: 3, charred-trunk: 2 }
+    spacing: 11
+    patch: { wavelength: 62, coverage: 0.57 }
+    slope: { max: 0.033 }

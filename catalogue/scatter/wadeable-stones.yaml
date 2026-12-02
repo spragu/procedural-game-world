@@ -1,0 +1,6 @@
+biomes: [Stream, ShallowWater]
+layers:
+  - archetypes: { stream-standing-stone: 1 }
+    spacing: 15
+    patch: { wavelength: 42, coverage: 0.56 }
+    slope: { max: 0.023 }

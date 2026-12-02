@@ -1,0 +1,6 @@
+biomes: [Blightlands]
+layers:
+  - archetypes: { blight-growth: 1 }
+    spacing: 11
+    patch: { wavelength: 64, coverage: 0.58 }
+    slope: { max: 0.032 }

@@ -4,4 +4,5 @@ internal sealed record ObstacleCandidate(string RuleId, int LayerIndex, int Cell
     float WorldX, float WorldY, float Scale, int Variant, float RotationDegrees, float MinimumSpacing)
 {
     internal StructureTemplate? Structure { get; init; }
+    internal bool OnWalkableWater { get; init; }
 }
