@@ -41,6 +41,8 @@ public sealed record WorldRecipe
     public string? OverrideSha256 { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Phase { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NameGeography { get; init; }
     private WorldOverrideLayer? AuthoredOverrides { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WorldRecipeSource? OriginalSource { get; init; }
@@ -95,6 +97,7 @@ public sealed record WorldRecipe
         {
             OverrideLayer = OverrideLayer, OverrideSha256 = OverrideSha256, AuthoredOverrides = AuthoredOverrides,
             Phase = Phase,
+            NameGeography = NameGeography,
         };
 
     public void Write(string path)
@@ -129,7 +132,8 @@ public sealed record WorldRecipe
             throw new InvalidDataException($"Recipe '{Id}' must be loaded beside its authored overrides.");
         var result = WorldGenerator.GenerateDetailed(effective, progress: progress, cancellationToken: cancellationToken);
         if (OverrideLayer is not null) result = WorldOverridePass.Apply(result, AuthoredOverrides!, cancellationToken);
-        return Phase == 0 ? result : WorldPhasePass.Apply(result, Phase, cancellationToken);
+        if (Phase != 0) result = WorldPhasePass.Apply(result, Phase, cancellationToken);
+        return NameGeography ? WorldGeographyNames.Apply(result, cancellationToken) : result;
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null

@@ -6,6 +6,7 @@ namespace ProceduralWorld.Core.World.Hydrology;
 public sealed record WorldLake(int Id, TilePosition Anchor, int TileCount, float SurfaceElevation,
     IReadOnlyList<TilePosition> Outlets);
 public sealed record WorldWaterfall(TilePosition Crest, TilePosition Pool, float Drop);
+public sealed record NamedWorldFeature(string Name, TilePosition Position);
 
 public sealed record WorldHydrology(
     IReadOnlyList<TilePosition> Headwaters,
@@ -21,4 +22,8 @@ public sealed record WorldHydrology(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<WorldWaterfall>? Waterfalls { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<NamedWorldFeature>? RiverNames { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<NamedWorldFeature>? PeakNames { get; init; }
 }

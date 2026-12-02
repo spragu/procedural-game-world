@@ -23,6 +23,7 @@ const string usage = """
     World options: --recipe <file> or --seed <int>, --shape <shape>, --size <WxH tiles>,
                    --world-size <WxH units> --tile-size <units>, --no-gameplay, --no-hydro
     --phase <0–8> selects the blight phase for a generated or exported world.
+    --name-geography names regions, headwaters and peaks.
     """;
 
 if (args.Contains("--help") || args.Contains("-h"))

@@ -117,7 +117,7 @@ internal static class WorldCommands
         for (; index < args.Length; index++)
         {
             string arg = args[index];
-            if (arg is "--no-gameplay" or "--no-hydro")
+            if (arg is "--no-gameplay" or "--no-hydro" or "--name-geography")
             {
                 if (!flags.Add(arg))
                     throw new ArgumentException($"Duplicate option {arg}.");
@@ -177,7 +177,7 @@ internal static class WorldCommands
             throw new ArgumentException($"--shape must be one of {string.Join(", ", Enum.GetNames<ContinentShape>())}.");
 
         var recipe = values.TryGetValue("--recipe", out string? recipePath) ? WorldRecipe.Read(recipePath) : null;
-        if (recipe is not null && (flags.Count != 0 ||
+        if (recipe is not null && (flags.Any(flag => flag is "--no-gameplay" or "--no-hydro") ||
             values.Keys.Any(key => key is "--seed" or "--size" or "--world-size" or "--tile-size" or "--shape")))
             throw new ArgumentException("Use --recipe <file> without individual world generation options.");
 
@@ -191,10 +191,14 @@ internal static class WorldCommands
             RiverCount = flags.Contains("--no-hydro") ? 0 : 42,
             Gameplay = flags.Contains("--no-gameplay") ? null : new GameplayProfile(),
         };
-        if (values.ContainsKey("--phase"))
+        if (values.ContainsKey("--phase") || flags.Contains("--name-geography"))
         {
             recipe ??= WorldRecipe.Create(FormattableString.Invariant($"seed-{seed}"), options);
-            recipe = recipe with { Phase = ReadInt("--phase", 0) };
+            recipe = recipe with
+            {
+                Phase = ReadInt("--phase", recipe.Phase),
+                NameGeography = recipe.NameGeography || flags.Contains("--name-geography"),
+            };
         }
 
         Console.WriteLine($"Generating world (seed {options.Seed}, {options.Shape}, {options.Width}x{options.Height} tiles)...");

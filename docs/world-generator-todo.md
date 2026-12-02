@@ -1160,8 +1160,11 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Results: Windward exported 79,863 signature-biome tiles, 628 solid props and 364 hazard patches.
     Both loaders resolved every hazard tile to the expected effect with zero blocked footprint tiles.
     The generator suite passed 567/567 before the additional overlap regression, which passed
-    separately. Game implementation `d7340de0`.
-- [ ] **B-6 Names.** For regions, rivers and peaks. Review [9.1].
+    separately. The fixed-outworld game suite passed 23/23. Game implementation `d7340de0`.
+- [x] **B-6 Names.** For regions, rivers and peaks. Review [9.1].
+  - Done when: the same recipe yields unique names for all three feature types on both exports.
+  - Results: `--name-geography` named 12 regions, 41 rivers and four peaks in Spine Range.
+    Two exports matched byte for byte. The atlas can focus any named headwater or summit.
 - [ ] **B-7 Dungeon and cave mode.** Rooms and corridors, or cellular caves, built with the same traversal,
   obstacle, encounter and archive code. The game server can call it in-process for fresh instances. After
   P2-1. Review [8].

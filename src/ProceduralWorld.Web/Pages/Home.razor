@@ -247,6 +247,19 @@
                 }
                 <dt>Lake tiles</dt><dd>@water.LakeTiles.ToString("N0")</dd>
             </dl>
+            @if (_namedFeatures.Count != 0)
+            {
+                <div class="field">
+                    <label for="feature-directory">Rivers and peaks</label>
+                    <select id="feature-directory" @onchange="OnFeatureSelected" disabled="@_busy">
+                        <option value="">Select a feature</option>
+                        @for (int index = 0; index < _namedFeatures.Count; index++)
+                        {
+                            <option value="@index">@_namedFeatures[index].Name</option>
+                        }
+                    </select>
+                </div>
+            }
             @if (_lakeDirectory.Count > 0)
             {
                 <div class="field">
@@ -747,6 +760,7 @@
     private WorldMap? _map;
     private GameplayWorld? _gameplay;
     private WorldHydrology? _hydrology;
+    private IReadOnlyList<NamedWorldFeature> _namedFeatures = [];
     private IReadOnlyList<WorldLake> _lakeDirectory = [];
     private WorldLake? _selectedLake;
     private int _selectedLakeId;
@@ -1070,7 +1084,7 @@
                 foreach (var landing in _gameplay.Landings)
                     _landingActions.Add(landing.Id, () => FocusLandingAsync(landing));
             _selectedRoadId = 0;
-            _hydrology = result.Hydrology;
+            SetHydrology(result.Hydrology);
             _lakeDirectory = _hydrology?.Lakes.OrderByDescending(lake => lake.TileCount).ThenBy(lake => lake.Id).ToArray() ?? [];
             _selectedLakeId = 0;
             _selectedLake = null;
@@ -1401,7 +1415,7 @@
         _lastResult = result;
         _map = package.Map;
         _gameplay = package.Gameplay;
-        _hydrology = package.Hydrology;
+        SetHydrology(package.Hydrology);
 
         _lastRecipe = null;
         _shareLink = null;
@@ -1473,6 +1487,20 @@
         {
             _buildGameplay = false;
         }
+    }
+
+    private void SetHydrology(WorldHydrology? hydrology)
+    {
+        _hydrology = hydrology;
+        _namedFeatures = [.. hydrology?.RiverNames ?? [], .. hydrology?.PeakNames ?? []];
+    }
+
+    private Task OnFeatureSelected(ChangeEventArgs args)
+    {
+        return !_busy && _map is not null && int.TryParse(args.Value?.ToString(), out int index) &&
+            (uint)index < (uint)_namedFeatures.Count
+            ? RedrawAsync(FocusFrame(_namedFeatures[index].Position))
+            : Task.CompletedTask;
     }
 
     private async Task RedrawAsync(ViewportFrame? requestedFrame = null, long navigationId = 0)
