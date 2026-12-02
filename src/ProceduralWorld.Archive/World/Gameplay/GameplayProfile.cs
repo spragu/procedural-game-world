@@ -34,6 +34,8 @@ public sealed record GameplayProfile
     public bool TerrainAwareRoads { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseRoadHierarchy { get; init; }
+
+    public bool UseCoarseRoadSearch { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseBiomeProvinces { get; init; }
 

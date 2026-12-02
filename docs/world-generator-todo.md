@@ -1186,9 +1186,13 @@ In the review, outside its suggested order. An item gets a "Done when" line when
     of which 2.34 s was road network planning. Six regional arc searches took 1.40 s, six
     interior approaches took 0.62 s, and six coastal approaches took 0.15 s. The profiled
     export matched the pinned archive byte for byte.
-- [ ] **B-10 Cost fields for roads.** Compute one cost field outward from the core and one from each
+- [x] **B-10 Cost fields for roads.** Compute one cost field outward from the core and one from each
   junction, and read every approach off those, instead of one search per candidate. Or plan roads on a
   coarser navigation grid and refine the chosen corridor. After B-9. Review [7.4].
+  - Results: `useCoarseRoadSearch` plans on six-tile cells before running the shared fine search
+    inside the corridor. If refinement fails, the full fine search can still find a legal route.
+    Windward's network planning took 0.47 s, down from 2.34 s in the instrumented baseline.
+    The archive verified with six landings and 18 regional roads.
 - [ ] **B-11 Bucket queue in the watershed pass.** Replace the general priority queue with a bucket queue
   over quantized elevation. Hydrology takes 2.4 s at 2048 x 2048. Review [7.4].
 - [ ] **B-12 Seed streams by name.** Fields use `Seed + 11`, `Seed + 12` and so on, so world 1338's first

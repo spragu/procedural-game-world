@@ -19,6 +19,7 @@ internal static class RoadNetworkPlanner
         var profile = traversal.Profile;
         float tileSize = traversal.Scale.TileSize;
         float routeRadius = profile.MinimumRouteWidth / 2f + profile.PlayerRadius;
+        var searchGrid = profile.UseCoarseRoadSearch ? new RoadSearchGrid(traversal, routeRadius) : null;
         float safeRadius = profile.MinimumRouteWidth * 2f;
         ConnectivityMap connectivity;
         using (timings?.Measure("road connectivity"))
@@ -84,7 +85,7 @@ internal static class RoadNetworkPlanner
                 used.Remove(terrain.Index(end.Position.X, end.Position.Y));
                 WorldRoute? route;
                 using (timings?.Measure("regional arc searches"))
-                    route = RoutePlanner.FindConstrained(traversal, start.Position, end.Position, routeRadius, workspace,
+                    route = Search(start.Position, end.Position,
                         position =>
                         {
                             var polar = Polar(position);
@@ -94,7 +95,7 @@ internal static class RoadNetworkPlanner
                                 (angle <= span + arcPadding || angle >= Math.Tau - arcPadding ||
                                     Distance(position, start.Position) <= profile.MinimumRouteWidth ||
                                     Distance(position, end.Position) <= profile.MinimumRouteWidth);
-                        }, used, CrossingPlanner.MaximumRiverSpan, cancellationToken);
+                        }, used);
                 if (route is null) { blockedArcs++; fits = false; break; }
                 roads.Add(new(roads.Count + 1, slot + 1, (slot + 1) % landingCount + 1, RoadKind.RegionalLoop,
                     route with { Name = $"Regional circuit {slot + 1}" }));
@@ -113,8 +114,7 @@ internal static class RoadNetworkPlanner
                 if (dangerLayout is null)
                 {
                     using (timings?.Measure("interior approach searches"))
-                        inward = RoutePlanner.FindWithWorkspace(traversal, junction.Position, core.Center, routeRadius, workspace,
-                            cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
+                        inward = Search(junction.Position, core.Center);
                     if (inward is null) { fits = false; break; }
                 }
                 var coastCandidates = slot == 0 ? new[] { Polar(entry) } : candidates
@@ -139,15 +139,13 @@ internal static class RoadNetworkPlanner
                     if (inwardRoutes is not null && !inwardRoutes.TryGetValue(destination.Id, out inward))
                     {
                         using (timings?.Measure("interior approach searches"))
-                            inward = RoutePlanner.FindWithWorkspace(traversal, junction.Position, destination.Position, routeRadius, workspace,
-                                cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
+                            inward = Search(junction.Position, destination.Position);
                         inwardRoutes.Add(destination.Id, inward);
                     }
                     if (inward is null) continue;
                     using (timings?.Measure("coastal approach searches"))
-                        coastal = RoutePlanner.FindConstrained(traversal, candidate.Position, junction.Position, routeRadius, workspace,
-                            position => Distance(position, core.Center) > core.Radius + profile.MinimumRouteWidth,
-                            cancellationToken: cancellationToken, maximumRiverSpan: CrossingPlanner.MaximumRiverSpan);
+                        coastal = Search(candidate.Position, junction.Position,
+                            position => Distance(position, core.Center) > core.Radius + profile.MinimumRouteWidth);
                     if (coastal is null) continue;
                     float travel = coastal.TravelSeconds + inward.TravelSeconds;
                     if (landings.Count > 0 && Math.Max(travel, landings.Max(landing => landing.TravelSecondsToCore)) /
@@ -181,6 +179,17 @@ internal static class RoadNetworkPlanner
         }
         throw new GameplayGenerationException($"No complete regional road loop fits: {missingJunctions} missing junction sets, " +
             $"{blockedArcs} blocked arcs, {invalidLoops} invalid cycles, {missingCoasts} missing coast approaches, {unbalanced} unbalanced approaches.");
+
+        WorldRoute? Search(TilePosition from, TilePosition to, Func<TilePosition, bool>? allowed = null,
+            IReadOnlySet<int>? excluded = null)
+        {
+            if (searchGrid is not null) return searchGrid.Find(from, to, workspace, allowed, excluded, cancellationToken);
+            return allowed is null
+                ? RoutePlanner.FindWithWorkspace(traversal, from, to, routeRadius, workspace, excluded,
+                    CrossingPlanner.MaximumRiverSpan, cancellationToken)
+                : RoutePlanner.FindConstrained(traversal, from, to, routeRadius, workspace, allowed, excluded,
+                    CrossingPlanner.MaximumRiverSpan, cancellationToken);
+        }
 
         Candidate Polar(TilePosition position)
         {

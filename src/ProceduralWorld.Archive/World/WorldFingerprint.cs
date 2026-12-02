@@ -91,6 +91,7 @@ public static class WorldFingerprint
                 if (gameplay.UseCatalogueThemes) writer.Write("catalogue region themes");
                 if (gameplay.TerrainAwareRoads) writer.Write("terrain-aware roads");
                 if (gameplay.UseRoadHierarchy) writer.Write("road hierarchy");
+                if (gameplay.UseCoarseRoadSearch) writer.Write("coarse road search");
                 if (gameplay.UseBiomeProvinces) writer.Write("biome provinces and enclaves");
                 if (gameplay.FollowTerrainRegions) writer.Write("terrain region growth");
                 if (gameplay.UseAuthoredTemplates) writer.Write("authored gameplay templates");
