@@ -928,7 +928,8 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
 - [ ] **P5-5 Layout archetypes.** One at a time, each selectable in a recipe:
   - [x] Twin peaks (`560d8ad`). The 100-seed recipe sweep passed all worlds. Seed 5 reached elevation
     0.950 and 0.944 near the two sources, with a local median of 0.719 between them. Schema 2 verified.
-  - [ ] Spine range with passes (needs P5-2)
+  - [x] Spine range with passes (`30673a0`, needs P5-2). The 100-seed recipe sweep passed all worlds.
+    Seed 5 retained 500 blocked cliff edges and passed route and arena clearance after export.
   - [ ] Caldera with an island endgame
   - [ ] Island chain with one tier per island
   - [ ] Frontier with a one-sided gradient
