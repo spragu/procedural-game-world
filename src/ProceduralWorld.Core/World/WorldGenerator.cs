@@ -40,6 +40,7 @@ public static class WorldGenerator
 
     internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
+        { UseCoarseSimulation: true } => 16,
         { TerrainLayout: WorldTerrainLayout.Frontier } => 15,
         { TerrainLayout: WorldTerrainLayout.IslandChain } => 14,
         { TerrainLayout: WorldTerrainLayout.Caldera } => 13,
@@ -82,6 +83,7 @@ public static class WorldGenerator
         execution ??= new WorldGenerationExecutionOptions();
         execution.Validate();
         cancellationToken.ThrowIfCancellationRequested();
+        if (options.UseCoarseSimulation) return CoarseWorldProjection.Generate(options, execution, progress, cancellationToken);
 
         int w = options.Width;
         int h = options.Height;

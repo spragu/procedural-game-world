@@ -82,6 +82,10 @@ public sealed record WorldGenerationOptions
     public IReadOnlyList<DangerSource>? DangerSources { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WorldTerrainLayout? TerrainLayout { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseCoarseSimulation { get; init; }
+
+    public const float CoarseCellSize = 4f;
 
     /// <summary>
     /// Normalised distance from each map edge reserved as guaranteed open ocean.
@@ -186,6 +190,16 @@ public sealed record WorldGenerationOptions
             throw new ArgumentOutOfRangeException(nameof(DifficultyWarp), DifficultyWarp, "Difficulty warp must be within [0, 1].");
 
         GetGameplayProfile()?.GetScale(Width, Height, Size?.TileSize);
+        if (UseCoarseSimulation)
+        {
+            var shape = GetWorldScale(Width, Height);
+            float subdivisions = CoarseCellSize / shape.TileSize;
+            if (subdivisions < 1f || MathF.Abs(subdivisions - MathF.Round(subdivisions)) > 1e-5f ||
+                !new WorldSize(shape.Width, shape.Height, CoarseCellSize).TryGetRasterSize(out _, out _) ||
+                Gameplay is { MinimumRouteWidth: < CoarseCellSize })
+                throw new ArgumentException("Coarse simulation needs world dimensions and gameplay tiles that divide into four-unit cells, " +
+                    "and a route width of at least four units.", nameof(UseCoarseSimulation));
+        }
     }
 
     internal GameplayProfile? GetGameplayProfile()

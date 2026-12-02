@@ -142,6 +142,52 @@ public static class RegionPlanner
         return new RegionMap(traversal, connectivity, playableArea, labels, regions);
     }
 
+    internal static RegionMap Project(TraversalMap traversal, TilePosition entry, ushort[] labels,
+        IReadOnlyList<WorldRegion> previous, CancellationToken cancellationToken)
+    {
+        var connectivity = ConnectivityMap.Build(traversal, traversal.Profile.PlayerRadius, cancellationToken);
+        int playableArea = connectivity.AreaAt(entry.X, entry.Y);
+        if (playableArea == 0) throw new GameplayGenerationException("The projected landing has insufficient clearance.");
+        var terrain = traversal.Terrain;
+        int width = terrain.Width;
+        var frontier = new Queue<int>();
+        for (int index = 0; index < labels.Length; index++)
+        {
+            if ((index & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (connectivity.Labels[index] != playableArea) labels[index] = 0;
+            else if (labels[index] != 0 && BordersUnlabelled(index)) frontier.Enqueue(index);
+        }
+        int expanded = 0;
+        while (frontier.TryDequeue(out int index))
+        {
+            if ((expanded++ & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            Apply(index % width - 1, index / width, labels[index]);
+            Apply(index % width + 1, index / width, labels[index]);
+            Apply(index % width, index / width - 1, labels[index]);
+            Apply(index % width, index / width + 1, labels[index]);
+        }
+        var anchors = previous.Select(region => terrain.Index(region.Anchor.X, region.Anchor.Y)).ToArray();
+        var descriptions = DescribeRegions(traversal, labels, anchors, previous, cancellationToken);
+        return new RegionMap(traversal, connectivity, playableArea, labels, descriptions);
+
+        bool BordersUnlabelled(int index)
+        {
+            int x = index % width;
+            int y = index / width;
+            return Unlabelled(x - 1, y) || Unlabelled(x + 1, y) || Unlabelled(x, y - 1) || Unlabelled(x, y + 1);
+        }
+
+        bool Unlabelled(int x, int y) => connectivity.AreaAt(x, y) == playableArea && labels[terrain.Index(x, y)] == 0;
+
+        void Apply(int x, int y, ushort label)
+        {
+            if (!Unlabelled(x, y)) return;
+            int next = terrain.Index(x, y);
+            labels[next] = label;
+            frontier.Enqueue(next);
+        }
+    }
+
     private static List<WorldRegion> DescribeRegions(TraversalMap traversal, ushort[] labels, IReadOnlyList<int> anchors,
         IReadOnlyList<WorldRegion>? previous, CancellationToken cancellationToken)
     {

@@ -37,6 +37,7 @@ public sealed class WorldFingerprintTests
         {
             int integer => integer + 1,
             float number => number + 0.005f,
+            bool flag => !flag,
             ContinentShape => ContinentShape.Island,
             null when property.PropertyType == typeof(GameplayProfile) => new GameplayProfile { WorldExtent = 16f },
             null when property.PropertyType == typeof(WorldSize?) => new WorldSize(16f, 16f, 1f),

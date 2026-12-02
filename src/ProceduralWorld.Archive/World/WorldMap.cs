@@ -225,10 +225,11 @@ public sealed class WorldMap
         if (Options.Terraces is not { } terraces || !InBounds(x, y)) return false;
         var tile = this[x, y];
         if (!CliffTerraces.IsTerraceBiome(tile.Biome)) return false;
-        float bottom = MathF.Min(MathF.Min(Clamped(x - 1, y).Elevation, Clamped(x + 1, y).Elevation),
-            MathF.Min(Clamped(x, y - 1).Elevation, Clamped(x, y + 1).Elevation));
+        int reach = Options.UseCoarseSimulation ? (int)MathF.Round(WorldGenerationOptions.CoarseCellSize / Scale.TileSize) : 1;
+        float bottom = MathF.Min(MathF.Min(Clamped(x - reach, y).Elevation, Clamped(x + reach, y).Elevation),
+            MathF.Min(Clamped(x, y - reach).Elevation, Clamped(x, y + reach).Elevation));
         float drop = (tile.Elevation - bottom) * terraces.ElevationScale;
-        return drop / Scale.TileSize >= terraces.BlockingGrade;
+        return drop / (reach * Scale.TileSize) >= terraces.BlockingGrade;
     }
 
     /// <summary>Reads a tile, clamping the coordinates into range. Handy for neighbour taps.</summary>
