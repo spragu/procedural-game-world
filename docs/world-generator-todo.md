@@ -1083,11 +1083,16 @@ phases need them.
     edit types and restored walkability and region membership after object removal. A Windward biome
     override was rejected by P2-8 at tile (958, 195). A valid override round-tripped with exactly six
     changed gameplay cells and no terrain changes.
-- [ ] **P7-5 Both: landmark pads as overrides.** The pads are a zip entry added by hand, and the game
+- [x] **P7-5 Both: landmark pads as overrides.** The pads were a zip entry added by hand, and the game
   repository stores the 20 MB world twice because the second copy adds that 166-byte entry. Make the pads
   ordinary authored placements, kept in an override file beside one base archive.
   - Done when: the game repository holds one copy of each world.
   - After P7-4. Review [5.6], [6.3].
+  - Results: the game manifest now pins one untouched Elderglen base, three authored obstacle
+    placements and the traversal table. Comparing both composed versions with their previous pins
+    matched all 4,194,304 tiles, four spawns and the checkpoint map fingerprints. Traversal, crossing,
+    visibility, baseline geometry and signed-in checkpoint tests passed. Two older derived archives
+    and two identical copies in tracked validation directories were removed. Game: `813dc5fe`.
 - [ ] **P7-6 World index.** An index of built worlds with recipe, fingerprint, content hash, quality report
   and thumbnail.
   - Done when: exporting a world adds or updates its entry.

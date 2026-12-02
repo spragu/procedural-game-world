@@ -32,6 +32,15 @@ public sealed class TerrainTraversalRules
     }
     internal bool AllowsSiteOrLanding(BiomeId biome) => CanWalk(biome) && !Biomes.Get(biome).IsWater && biome != BiomeId.Glacier;
 
+    /// <summary>Parses a standalone traversal table using the same rules as an embedded archive entry.</summary>
+    public static TerrainTraversalRules ReadJson(ReadOnlyMemory<byte> json)
+    {
+        if (json.Length is < 1 or > MaximumArchiveBytes)
+            throw new InvalidDataException("Traversal table size is out of bounds.");
+        try { return Read(json.ToArray()); }
+        catch (JsonException error) { throw new InvalidDataException("Traversal table contains malformed JSON.", error); }
+    }
+
     internal static TerrainTraversalRules Read(byte[] json)
     {
         if (json.Length is < 1 or > MaximumArchiveBytes) throw new InvalidDataException("Traversal table size is out of bounds.");
