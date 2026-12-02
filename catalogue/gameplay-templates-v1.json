@@ -1,0 +1,69 @@
+{
+  "sites": [
+    { "id": "tide-gauge", "name": "Tide Gauge", "kind": "Discovery", "theme": "TidalFoundry", "radiusScale": 0.18, "minimumDanger": 0, "rarityDenominator": 1 },
+    { "id": "floodgate-relay", "name": "Floodgate Relay", "kind": "PublicEvent", "theme": "TidalFoundry", "radiusScale": 0.55, "minimumDanger": 0.16, "rarityDenominator": 1 },
+    { "id": "intake-vault", "name": "Intake Vault", "kind": "DungeonEntrance", "theme": "TidalFoundry", "radiusScale": 0.25, "minimumDanger": 0.34, "rarityDenominator": 3 },
+    { "id": "prism-marker", "name": "Prism Marker", "kind": "Discovery", "theme": "GlassBarrens", "radiusScale": 0.18, "minimumDanger": 0, "rarityDenominator": 1 },
+    { "id": "resonance-array", "name": "Resonance Array", "kind": "PublicEvent", "theme": "GlassBarrens", "radiusScale": 0.55, "minimumDanger": 0.16, "rarityDenominator": 1 },
+    { "id": "fracture-vault", "name": "Fracture Vault", "kind": "DungeonEntrance", "theme": "GlassBarrens", "radiusScale": 0.25, "minimumDanger": 0.34, "rarityDenominator": 3 },
+    { "id": "memory-plinth", "name": "Memory Plinth", "kind": "Discovery", "theme": "RootboundArchive", "radiusScale": 0.18, "minimumDanger": 0, "rarityDenominator": 1 },
+    { "id": "archive-convergence", "name": "Archive Convergence", "kind": "PublicEvent", "theme": "RootboundArchive", "radiusScale": 0.55, "minimumDanger": 0.16, "rarityDenominator": 1 },
+    { "id": "sealed-repository", "name": "Sealed Repository", "kind": "DungeonEntrance", "theme": "RootboundArchive", "radiusScale": 0.25, "minimumDanger": 0.34, "rarityDenominator": 3 },
+    { "id": "survey-beacon", "name": "Survey Beacon", "kind": "Discovery", "theme": "HighlandRemnant", "radiusScale": 0.18, "minimumDanger": 0, "rarityDenominator": 1 },
+    { "id": "storm-observatory", "name": "Storm Observatory", "kind": "PublicEvent", "theme": "HighlandRemnant", "radiusScale": 0.55, "minimumDanger": 0.16, "rarityDenominator": 1 },
+    { "id": "peak-vault", "name": "Peak Vault", "kind": "DungeonEntrance", "theme": "HighlandRemnant", "radiusScale": 0.25, "minimumDanger": 0.34, "rarityDenominator": 3 }
+  ],
+  "siteClips": {
+    "Discovery": { "metric": "Radial", "maximum": 0.75 },
+    "DungeonEntrance": { "metric": "Vertical", "maximum": 0.55 }
+  },
+  "sitesByTheme": {
+    "TidalFoundry": {
+      "tileLineWidth": 0.6, "radiusLineWidth": 0.08,
+      "clips": [{ "metric": "Square", "maximum": 0.8 }],
+      "strokes": [{ "metric": "Vertical", "centre": 0.45 }]
+    },
+    "GlassBarrens": {
+      "tileLineWidth": 0.6, "radiusLineWidth": 0.08,
+      "clips": [{ "metric": "Diamond", "maximum": 1 }],
+      "strokes": [{ "metric": "Diamond", "centre": 0.6 }]
+    },
+    "RootboundArchive": {
+      "tileLineWidth": 0.6, "radiusLineWidth": 0.08,
+      "clips": [{ "metric": "Square", "maximum": 0.75 }],
+      "strokes": [{ "metric": "Square", "centre": 0.5 }]
+    },
+    "HighlandRemnant": {
+      "tileLineWidth": 0.6, "radiusLineWidth": 0.08,
+      "clips": [],
+      "strokes": [
+        { "metric": "Radial", "centre": 0.7 },
+        { "metric": "Horizontal", "centre": 0, "when": { "metric": "Radial", "minimum": 0.3 } },
+        { "metric": "Vertical", "centre": 0, "when": { "metric": "Radial", "minimum": 0.3 } }
+      ]
+    }
+  },
+  "landmarks": {
+    "Gatehouse": {
+      "tileLineWidth": 0.55, "radiusLineWidth": 0.055,
+      "clips": [{ "metric": "Horizontal", "maximum": 0.9 }, { "metric": "Vertical", "maximum": 0.6 }],
+      "strokes": [{ "metric": "Horizontal", "centre": 0.55, "when": { "metric": "Vertical", "minimum": 0.15 } }]
+    },
+    "Terraces": {
+      "tileLineWidth": 0.55, "radiusLineWidth": 0.055,
+      "clips": [{ "metric": "Diamond", "maximum": 1.25 }],
+      "strokes": [{ "metric": "Vertical", "centre": 0.4 }, { "metric": "Vertical", "centre": 0.75 }]
+    },
+    "ConcentricCourt": {
+      "tileLineWidth": 0.55, "radiusLineWidth": 0.055,
+      "clips": [],
+      "strokes": [{ "metric": "Radial", "centre": 0.58 }, { "metric": "Radial", "centre": 0.85 }]
+    }
+  },
+  "encounters": [
+    { "theme": "TidalFoundry", "family": "FoundryConstructs", "pattern": "SweepingLanes", "familyName": "Foundry constructs", "patternName": "Sweeping lanes" },
+    { "theme": "GlassBarrens", "family": "PrismWardens", "pattern": "ExpandingRings", "familyName": "Prism wardens", "patternName": "Expanding rings" },
+    { "theme": "RootboundArchive", "family": "ArchiveSentinels", "pattern": "RotatingArcs", "familyName": "Archive sentinels", "patternName": "Rotating arcs" },
+    { "theme": "HighlandRemnant", "family": "StormWardens", "pattern": "RadialPulses", "familyName": "Storm wardens", "patternName": "Radial pulses" }
+  ]
+}
