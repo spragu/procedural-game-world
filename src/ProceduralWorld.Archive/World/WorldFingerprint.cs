@@ -85,6 +85,7 @@ public static class WorldFingerprint
                     writer.Write(density.PlayableAreaPerSite);
                     writer.Write(density.AreaPerLandmark);
                     writer.Write(density.AreaPerLanding);
+                    if (density.SiteDensityVariation is { } variation) writer.Write(variation);
                 }
             }
         }

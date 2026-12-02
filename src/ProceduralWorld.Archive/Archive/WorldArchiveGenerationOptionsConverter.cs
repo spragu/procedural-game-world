@@ -146,13 +146,17 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
 
     private static GameplayContentDensity ReadDensity(JsonElement density)
     {
-        var fields = ReadFields(density, "contentDensity", 4);
+        var fields = ReadFields(density, "contentDensity", 5);
+        bool hasVariation = fields.TryGetValue("siteDensityVariation", out var variation);
+        if (fields.Count == 5 && !hasVariation)
+            throw new InvalidDataException("Archive option 'contentDensity' contains an unknown field.");
         return new GameplayContentDensity
         {
             AreaPerRegion = Field(fields, "areaPerRegion").GetDouble(),
             PlayableAreaPerSite = Field(fields, "playableAreaPerSite").GetDouble(),
             AreaPerLandmark = Field(fields, "areaPerLandmark").GetDouble(),
             AreaPerLanding = Field(fields, "areaPerLanding").GetDouble(),
+            SiteDensityVariation = hasVariation ? variation.GetDouble() : null,
         };
     }
 
@@ -183,6 +187,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             writer.WriteNumber("playableAreaPerSite", density.PlayableAreaPerSite);
             writer.WriteNumber("areaPerLandmark", density.AreaPerLandmark);
             writer.WriteNumber("areaPerLanding", density.AreaPerLanding);
+            if (density.SiteDensityVariation is { } variation) writer.WriteNumber("siteDensityVariation", variation);
             writer.WriteEndObject();
         }
         writer.WriteEndObject();

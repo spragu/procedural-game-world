@@ -106,8 +106,13 @@ public static class WorldGenerator
         var tiles = GC.AllocateUninitializedArray<WorldTile>(w * h);
         Time("classify", 4, () => Classify(options, fields, tiles));
 
-        var map = new WorldMap(options, tiles, gameplayLayoutVersion: options.Gameplay?.ContentDensity is null
-            ? GameplayWorld.LayoutVersion : GameplayContentDensity.LayoutVersion);
+        int layoutVersion = options.Gameplay?.ContentDensity switch
+        {
+            { SiteDensityVariation: not null } => GameplayContentDensity.WeightedLayoutVersion,
+            not null => GameplayContentDensity.LayoutVersion,
+            _ => GameplayWorld.LayoutVersion,
+        };
+        var map = new WorldMap(options, tiles, gameplayLayoutVersion: layoutVersion);
         GameplayWorld? gameplay = null;
         if (options.Gameplay is { } profile)
             gameplay = GameplayPlanner.Build(map, tiles, profile, cancellationToken, Time, execution.ObstacleRules);

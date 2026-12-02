@@ -68,6 +68,10 @@ public sealed class GameplayQualityTests
             field.SetValue(changed, double.NaN);
             Assert.Throws<ArgumentOutOfRangeException>(() => (profile with { ContentDensity = changed }).Validate());
         }
+        Assert.NotEqual(fingerprint, WorldFingerprint.Compute(new WorldMap(options with
+        {
+            Gameplay = profile with { ContentDensity = density with { SiteDensityVariation = .85 } },
+        }, tiles)));
     }
 
     [MultiCoreFact]

@@ -1,3 +1,5 @@
+using ProceduralWorld.Core.Noise;
+
 namespace ProceduralWorld.Core.World.Gameplay;
 
 public sealed class RegionMap
@@ -86,7 +88,30 @@ public static class RegionPlanner
         }
 
         var regions = DescribeRegions(traversal, labels, anchors, null, cancellationToken);
+        if (traversal.Profile.ContentDensity?.SiteDensityVariation is { } variation)
+            ApplySiteDensity(regions, terrain.Options.Seed, traversal.Scale.TileSize, variation);
         return new RegionMap(traversal, connectivity, playableArea, labels, regions);
+    }
+
+    private static void ApplySiteDensity(List<WorldRegion> regions, int seed, float tileSize, double variation)
+    {
+        var noise = new GradientNoise(seed ^ 0x53495445);
+        const float densityPatchSize = 500f;
+        var rawWeights = new double[regions.Count];
+        int totalTiles = 0;
+        double weightedTiles = 0;
+        for (int index = 0; index < regions.Count; index++)
+        {
+            var region = regions[index];
+            float sample = noise.Sample(region.Anchor.X * tileSize / densityPatchSize, region.Anchor.Y * tileSize / densityPatchSize);
+            double weight = Math.Max(.15, 1 + sample * 1.35 * variation);
+            rawWeights[index] = weight;
+            totalTiles += region.TileCount;
+            weightedTiles += weight * region.TileCount;
+        }
+        double average = weightedTiles / totalTiles;
+        for (int index = 0; index < regions.Count; index++)
+            regions[index] = regions[index] with { SiteDensityWeight = rawWeights[index] / average };
     }
 
     internal static RegionMap RebuildAfterObstacles(RegionMap before, TraversalMap traversal, TilePosition entry,

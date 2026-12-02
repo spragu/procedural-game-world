@@ -49,7 +49,7 @@ internal static class SitePlanner
             if (density is not null)
             {
                 int previousBudget = GameplayContentDensity.Count(allocatedSites, 1, 0, int.MaxValue);
-                allocatedSites += Math.Min(6, region.TileCount * areaPerTile / density.PlayableAreaPerSite);
+                allocatedSites += Math.Min(6, region.TileCount * areaPerTile * (region.SiteDensityWeight ?? 1) / density.PlayableAreaPerSite);
                 target = GameplayContentDensity.Count(allocatedSites, 1, 0, int.MaxValue) - previousBudget;
             }
             int end = sites.Count + target;
