@@ -5,4 +5,5 @@ internal sealed record ObstacleCandidate(string RuleId, int LayerIndex, int Cell
 {
     internal StructureTemplate? Structure { get; init; }
     internal bool OnWalkableWater { get; init; }
+    internal bool Authored { get; init; }
 }

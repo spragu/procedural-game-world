@@ -62,6 +62,7 @@ internal static class SitePlanner
                 cancellationToken.ThrowIfCancellationRequested();
                 var kind = (WorldSiteKind)(slot % 3);
                 var recipe = SiteCatalog.Get(region.Theme, kind);
+                var authored = profile.UseAuthoredTemplates ? AuthoredTilePattern.For(kind) : null;
                 ulong slotSeed = unchecked(seed ^ ((ulong)region.Id << 32) ^ (ulong)(slot + 1) * 0x9E3779B97F4A7C15UL);
                 var random = new SplitMix64(slotSeed);
                 if (random.NextUInt() % (uint)recipe.RarityDenominator != 0 && density is null) continue;
@@ -96,7 +97,17 @@ internal static class SitePlanner
                     if (tooClose || !SitePlacement.CanPlace(regions, reservations, position, radius + profile.PlayerRadius * 2f, cancellationToken)) continue;
 
                     TilePosition arrival = position;
-                    if (kind == WorldSiteKind.PublicEvent)
+                    WorldTemplatePlacement? template = null;
+                    if (authored is not null)
+                    {
+                        uint variant = new SplitMix64(slotSeed ^ (ulong)candidate.Index).NextUInt();
+                        template = authored.Place(position, radius, traversal.Scale.TileSize, variant);
+                        if (template.Entrances.Count < 2 || template.SpawnSockets.Count < 2 ||
+                            template.SpawnSockets.Any(socket => regions.RegionAt(socket.X, socket.Y) != region.Id ||
+                                !traversal.CanOccupy(socket.X, socket.Y, profile.PlayerRadius))) continue;
+                        arrival = template.Entrances.MinBy(entrance => CrossingPlanner.SquaredDistance(entrance, entry));
+                    }
+                    else if (kind == WorldSiteKind.PublicEvent)
                     {
                         int approach = Math.Max(1, (int)MathF.Floor((radius - profile.PlayerRadius * 2f) / traversal.Scale.TileSize));
                         int deltaX = entry.X - position.X;
@@ -107,7 +118,7 @@ internal static class SitePlanner
                     }
                     int id = density is null ? (region.Id - 1) * 6 + slot + 1 : WorldFeatureIdentity.Site(position);
                     sites.Add(new WorldSite(id, recipe.Id, recipe.Name, kind, region.Theme,
-                        region.Id, position, radius, arrival, danger));
+                        region.Id, position, radius, arrival, danger) { Template = template });
                     break;
                 }
             }
@@ -131,6 +142,7 @@ internal static class SitePlanner
         float arrivalRadius = regions.Traversal.Profile.PlayerRadius * 2f;
         foreach (var site in sites)
         {
+            var pattern = site.Template is { } authored ? AuthoredTilePattern.Get(authored.TemplateId) : null;
             int cells = (int)MathF.Ceiling(site.Radius / tileSize);
             for (int row = Math.Max(0, site.Center.Y - cells); row <= Math.Min(terrain.Height - 1, site.Center.Y + cells); row++)
             {
@@ -142,7 +154,8 @@ internal static class SitePlanner
                     if (offsetX * offsetX + offsetY * offsetY > site.Radius * site.Radius) continue;
                     int index = terrain.Index(column, row);
                     reservations[index] |= GameplayReservation.OptionalSite;
-                    var surface = SiteTemplate.SurfaceAt(site, offsetX, offsetY, tileSize);
+                    var surface = pattern is null ? SiteTemplate.SurfaceAt(site, offsetX, offsetY, tileSize)
+                        : pattern.SurfaceAt(offsetX, offsetY, site.Radius, site.Template!);
                     if (surface.HasValue) tiles[index] = CrossingPlanner.Surface(tiles[index], surface.Value);
                     if (site.Kind != WorldSiteKind.PublicEvent ||
                         IsArrival(column, row, site.Arrival) || IsArrival(column, row, site.Retreat))

@@ -79,11 +79,12 @@ public static class WorldArchiveWriter
         int chunksY = (height + chunkSize - 1) / chunkSize;
 
         WorldScale scale = map.Scale;
-        var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogueBuilder.BuildIndices();
+        bool includeAuthored = map.Options.Gameplay?.UseAuthoredTemplates == true;
+        var catalogues = result.ArchiveCatalogues ?? WorldArchiveCatalogueBuilder.BuildIndices(includeAuthored);
         var biomeIndices = catalogues.WriteBiomeIndices();
         var snapshot = result.ArchiveCatalogueSnapshot;
         if (snapshot is null && (schemaTwo || result.ArchiveCatalogues is null && !result.TraversalRules.ArchiveJson.IsEmpty))
-            snapshot = WorldArchiveCatalogueBuilder.BuildSnapshot(result.TraversalRules);
+            snapshot = WorldArchiveCatalogueBuilder.BuildSnapshot(result.TraversalRules, includeAuthored);
         snapshot?.Validate(catalogues, result.TraversalRules);
         var objectChunks = schemaTwo && gameplay is { Obstacles.Count: > 0 }
             ? WorldArchiveObjectBuilder.GroupByChunk(map, gameplay, snapshot!, catalogues, chunkSize, cancellationToken)

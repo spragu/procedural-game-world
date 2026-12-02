@@ -16,6 +16,8 @@
     <EmbeddedResource Include="../../catalogue/structures/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.Structures.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../catalogue/region-themes.json" LogicalName="ProceduralWorld.Core.Catalogue.RegionThemes.json" />
     <EmbeddedResource Include="../../catalogue/gameplay-templates-v1.json" LogicalName="ProceduralWorld.Core.Catalogue.GameplayTemplatesV1.json" />
+    <EmbeddedResource Include="../../catalogue/site-tile-patterns.json" LogicalName="ProceduralWorld.Core.Catalogue.SiteTilePatterns.json" />
+    <EmbeddedResource Include="../../catalogue/authored-obstacles/*.yaml" LogicalName="ProceduralWorld.Core.Catalogue.AuthoredObstacles.%(Filename)%(Extension)" />
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 

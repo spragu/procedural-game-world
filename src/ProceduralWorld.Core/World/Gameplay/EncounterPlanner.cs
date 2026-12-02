@@ -20,13 +20,16 @@ internal static class EncounterPlanner
         var encounters = new List<WorldEncounter>();
         foreach (var landmark in landmarks)
             Add(landmark.Id ?? $"landmark:{(int)landmark.Stage}", landmark.Name, landmark.Center, landmark.Radius,
-                landmark.Entrances, null, landmark.Stage);
+                landmark.Entrances, null, landmark.Stage, null);
         foreach (var site in sites)
             if (site.Kind == WorldSiteKind.PublicEvent)
-                Add($"site:{site.Id}", site.Name, site.Center, site.Radius, Array.AsReadOnly(new[] { site.Arrival, site.Retreat }), site.Id, null);
+                Add($"site:{site.Id}", site.Name, site.Center, site.Radius,
+                    site.Template?.Entrances ?? Array.AsReadOnly(new[] { site.Arrival, site.Retreat }), site.Id, null,
+                    site.Template?.SpawnSockets);
         return encounters.ToArray();
 
-        void Add(string id, string name, TilePosition center, float radius, IReadOnlyList<TilePosition> entrances, int? siteId, ProgressionStage? stage)
+        void Add(string id, string name, TilePosition center, float radius, IReadOnlyList<TilePosition> entrances, int? siteId,
+            ProgressionStage? stage, IReadOnlyList<TilePosition>? sockets)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ushort regionId = regions.RegionAt(center.X, center.Y);
@@ -40,10 +43,12 @@ internal static class EncounterPlanner
             float spawnRadius = Math.Max(0f, radius * 0.65f - actorRadius);
             int step = Math.Max(1, (int)MathF.Ceiling(Math.Max(actorRadius * 2f, radius * 0.35f) / tileSize));
             var spawns = new List<TilePosition>();
-            foreach (var offset in SpawnOffsets)
+            int socketCount = sockets?.Count ?? SpawnOffsets.Length;
+            for (int index = 0; index < socketCount; index++)
             {
-                var position = new TilePosition(center.X + offset.X * step, center.Y + offset.Y * step);
-                if (CrossingPlanner.SquaredDistance(position, center) * tileSize * tileSize > spawnRadius * spawnRadius) continue;
+                var position = sockets is not null ? sockets[index]
+                    : new TilePosition(center.X + SpawnOffsets[index].X * step, center.Y + SpawnOffsets[index].Y * step);
+                if (sockets is null && CrossingPlanner.SquaredDistance(position, center) * tileSize * tileSize > spawnRadius * spawnRadius) continue;
                 if (regions.RegionAt(position.X, position.Y) != regionId ||
                     !SitePlacement.CanSpawn(regions, reservations, position, actorRadius, cancellationToken)) continue;
                 spawns.Add(position);

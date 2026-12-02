@@ -1,0 +1,18 @@
+[
+  {
+    "id": "walled-relay",
+    "siteKind": "PublicEvent",
+    "wallArchetype": "court-wall",
+    "rows": [
+      "    E    ",
+      "  .....  ",
+      " .#...#. ",
+      " ......+ ",
+      "..S.S.S..",
+      " .+...+. ",
+      " ...S... ",
+      "  .+...  ",
+      "    E    "
+    ]
+  }
+]

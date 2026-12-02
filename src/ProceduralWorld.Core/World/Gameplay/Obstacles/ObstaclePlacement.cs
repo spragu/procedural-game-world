@@ -10,7 +10,8 @@ internal static class ObstaclePlacement
         Math.Max(3f, 2f * Math.Max(LargeActorRadius, traversal.Profile.PlayerRadius) + 2f * traversal.Scale.TileSize);
 
     internal static ObstaclePlacementResult Place(RegionMap regions, GameplayReservation[] reservations,
-        IReadOnlyList<ObstacleCandidate> candidates, IReadOnlyList<TilePosition> sightAnchors, CancellationToken cancellationToken)
+        IReadOnlyList<ObstacleCandidate> candidates, IReadOnlyList<TilePosition> sightAnchors, CancellationToken cancellationToken,
+        ReadOnlyMemory<GameplayReservation> authoredKeepOut = default)
     {
         var traversal = regions.Traversal;
         var terrain = traversal.Terrain;
@@ -30,25 +31,25 @@ internal static class ObstaclePlacement
         float gap = MinimumGap(traversal);
         int gapCells = (int)MathF.Ceiling(gap / scale.TileSize);
 
-        foreach (var candidate in candidates.OrderByDescending(value => value.Structure is not null)
+        foreach (var candidate in candidates.OrderByDescending(value => value.Authored).ThenByDescending(value => value.Structure is not null)
                      .ThenByDescending(FootprintArea).ThenBy(value => value.RuleId, StringComparer.Ordinal)
                      .ThenBy(value => value.LayerIndex).ThenBy(value => value.CellY).ThenBy(value => value.CellX))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (ViolatesSpacing(candidate) || !ObstacleFootprintRaster.Rasterize(candidate, terrain, scale, footprint)) continue;
+            if ((!candidate.Authored && ViolatesSpacing(candidate)) || !ObstacleFootprintRaster.Rasterize(candidate, terrain, scale, footprint)) continue;
             var blockers = candidate.OnWalkableWater
                 ? walkableWaterBlockers ??= TraversalPlanner.BuildClearanceSteps(terrain.Width, terrain.Height,
                     NaturalBlocker, edgesBlock: true, cancellationToken)
                 : originalBlockers;
-            if (FootprintIsBlocked(blockers)) continue;
+            if (candidate.Authored ? AuthoredFootprintIsBlocked() : FootprintIsBlocked(blockers)) continue;
 
             var flags = FlagsFor(candidate.Archetype.Collision);
-            if ((candidate.Structure is not null || candidate.OnWalkableWater) &&
+            if ((candidate.Authored || candidate.Structure is not null || candidate.OnWalkableWater) &&
                 !StructureConnectivity.PreservesLocalAccess(traversal, footprint, collision, cancellationToken))
                 continue;
             if (!fairness.TryReserve(footprint, flags)) continue;
             foreach (int tile in footprint) collision[tile] |= flags;
-            acceptedCells.Add((candidate.RuleId, candidate.LayerIndex, candidate.CellX, candidate.CellY), candidate);
+            if (!candidate.Authored) acceptedCells.Add((candidate.RuleId, candidate.LayerIndex, candidate.CellX, candidate.CellY), candidate);
             obstacles.Add(new(candidate.Archetype.Id, candidate.WorldX, candidate.WorldY, candidate.Scale, candidate.Variant,
                 candidate.RotationDegrees, flags));
         }
@@ -57,6 +58,19 @@ internal static class ObstaclePlacement
 
         bool NaturalBlocker(int index) => !traversal.Rules.CanWalk(terrain.Tiles[index].Biome)
             || terrain.Options.Terraces is not null && terrain.IsCliff(index % terrain.Width, index / terrain.Width);
+
+        bool AuthoredFootprintIsBlocked()
+        {
+            const GameplayReservation keepClear = GameplayReservation.ObstacleKeepOut | GameplayReservation.NoSpawn;
+            foreach (int index in footprint)
+            {
+                int x = index % terrain.Width;
+                int y = index / terrain.Width;
+                if (collision[index] != WorldTileCollision.None || !traversal.CanOccupy(x, y) ||
+                    !authoredKeepOut.IsEmpty && (authoredKeepOut.Span[index] & keepClear) != 0) return true;
+            }
+            return false;
+        }
 
         bool FootprintIsBlocked(ushort[] blockers)
         {

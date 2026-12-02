@@ -103,11 +103,18 @@ internal static partial class GameplayPlanner
         var validated = planned.Layout;
         var candidates = ObstacleCandidatePlanner.Build(validated.Regions, validated.Reservations, input.Rules,
             context.Seed, context.CancellationToken);
+        var scale = validated.Regions.Traversal.Scale;
+        foreach (var site in planned.Sites)
+            if (site.Template is { } template)
+                candidates.AddRange(AuthoredTilePattern.Get(template.TemplateId).Cover(site.Center, site.Radius, scale, template));
         if (candidates.Count == 0) return new(planned, new([], []));
         var protectedTiles = ObstacleProtection.Build(validated.Regions, validated.Reservations, validated.Routes,
             validated.RoadNetwork, validated.Layout.Landmarks, planned.Sites, planned.Encounters, context.CancellationToken);
+        ReadOnlyMemory<GameplayReservation> authoredKeepOut = candidates.Any(candidate => candidate.Authored)
+            ? ObstacleProtection.Build(validated.Regions, validated.Reservations, validated.Routes, validated.RoadNetwork,
+                validated.Layout.Landmarks, [], planned.Encounters, context.CancellationToken) : default;
         var obstacles = ObstaclePlacement.Place(validated.Regions, protectedTiles, candidates, ObstacleSightAnchors(validated),
-            context.CancellationToken);
+            context.CancellationToken, authoredKeepOut);
         return new(planned, obstacles);
     }
 

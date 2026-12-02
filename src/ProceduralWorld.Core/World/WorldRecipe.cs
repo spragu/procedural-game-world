@@ -18,8 +18,11 @@ public sealed record WorldRecipe
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
-    private static readonly Lazy<IReadOnlyDictionary<string, string>> EmbeddedCatalogues = new(() => ReadCatalogueVersions(false));
-    private static readonly Lazy<IReadOnlyDictionary<string, string>> CataloguesWithThemes = new(() => ReadCatalogueVersions(true));
+    private static readonly Lazy<IReadOnlyDictionary<string, string>>[,] EmbeddedCatalogues =
+    {
+        { new(() => ReadCatalogueVersions(false, false)), new(() => ReadCatalogueVersions(false, true)) },
+        { new(() => ReadCatalogueVersions(true, false)), new(() => ReadCatalogueVersions(true, true)) },
+    };
 
     public required int Version { get; init; }
     public required string Id { get; init; }
@@ -78,6 +81,7 @@ public sealed record WorldRecipe
     }
 
     internal static int? LayoutVersion(WorldGenerationOptions options) => options.Gameplay is null ? null
+        : options.Gameplay.UseAuthoredTemplates ? 18
         : options.Gameplay.FollowTerrainRegions ? 17
         : options.Gameplay.UseCatalogueThemes ? 16
         : DangerSourceLayout.HasSpatialSources(options) ? 15
@@ -101,9 +105,9 @@ public sealed record WorldRecipe
     private static bool IsHash(string? value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
     private static IReadOnlyDictionary<string, string> CataloguesFor(WorldGenerationOptions options) =>
-        (options.Gameplay?.UseCatalogueThemes == true ? CataloguesWithThemes : EmbeddedCatalogues).Value;
+        EmbeddedCatalogues[options.Gameplay?.UseCatalogueThemes == true ? 1 : 0, options.Gameplay?.UseAuthoredTemplates == true ? 1 : 0].Value;
 
-    private static System.Collections.ObjectModel.ReadOnlyDictionary<string, string> ReadCatalogueVersions(bool includeThemes)
+    private static System.Collections.ObjectModel.ReadOnlyDictionary<string, string> ReadCatalogueVersions(bool includeThemes, bool includeTemplates)
     {
         var versions = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var core = typeof(WorldGenerator).Assembly;
@@ -115,6 +119,12 @@ public sealed record WorldRecipe
         Record("scatter", core, "ProceduralWorld.Core.Catalogue.Scatter.");
         Record("structures", core, "ProceduralWorld.Core.Catalogue.Structures.");
         if (includeThemes) Record("regionThemes", core, RegionThemeCatalogue.ResourceName);
+        if (includeTemplates)
+        {
+            Record("legacyGameplayTemplates", core, GameplayTemplateCatalogue.ResourceName);
+            Record("authoredGameplayTemplates", core, AuthoredTilePattern.ResourceName);
+            Record("authoredObstacles", core, "ProceduralWorld.Core.Catalogue.AuthoredObstacles.");
+        }
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(versions);
 
         void Record(string key, System.Reflection.Assembly assembly, string prefix)

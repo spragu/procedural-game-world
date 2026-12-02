@@ -6,19 +6,22 @@ namespace ProceduralWorld.Core.Archive;
 
 internal static class WorldArchiveCatalogueBuilder
 {
-    internal static WorldArchiveCatalogues BuildIndices() => new(
+    internal static WorldArchiveCatalogues BuildIndices(bool includeAuthored = false) => new(
         BiomeCatalogue.Entries.Select(entry => new WorldArchiveCatalogueEntry(entry.Id, entry.LegacyIndex)).ToArray(),
-        Indexed(ObstacleCatalogue.BuiltIn.Keys.Concat(StructureCatalogue.BuiltIn.Keys)),
+        Indexed(Archetypes(includeAuthored).Select(archetype => archetype.Id).Concat(StructureCatalogue.BuiltIn.Keys)),
         Indexed(Enum.GetNames<RegionTheme>()));
 
-    internal static WorldArchiveCatalogueSnapshot BuildSnapshot(TerrainTraversalRules traversal)
+    internal static WorldArchiveCatalogueSnapshot BuildSnapshot(TerrainTraversalRules traversal, bool includeAuthored = false)
     {
-        var objects = ObstacleCatalogue.BuiltIn.Values.Select(archetype => FromArchetype(archetype, null))
+        var objects = Archetypes(includeAuthored).Select(archetype => FromArchetype(archetype, null))
             .Concat(StructureCatalogue.BuiltIn.Values.Select(template => FromArchetype(template.Archetype,
                 new(template.CellSize, template.Width, template.Height, template.OccupiedCells))))
             .OrderBy(definition => definition.Id, StringComparer.Ordinal).ToArray();
         return new(1, WorldArchiveCatalogueSnapshot.TraversalDigest(traversal), objects);
     }
+
+    private static IEnumerable<ObstacleArchetype> Archetypes(bool includeAuthored) => includeAuthored
+        ? ObstacleCatalogue.BuiltIn.Values.Concat(ObstacleCatalogue.Authored.Values) : ObstacleCatalogue.BuiltIn.Values;
 
     private static WorldArchiveCatalogueEntry[] Indexed(IEnumerable<string> ids) =>
         ids.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)

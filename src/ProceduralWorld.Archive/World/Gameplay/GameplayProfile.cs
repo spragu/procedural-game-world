@@ -24,6 +24,8 @@ public sealed record GameplayProfile
     public bool UseCatalogueThemes { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FollowTerrainRegions { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseAuthoredTemplates { get; init; }
 
     public WorldScale GetScale(WorldMap map)
     {
