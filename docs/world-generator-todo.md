@@ -646,9 +646,13 @@ What the two projects agree on: movement rules, sight limits, the archive format
     world stores 129 records in ten sparse entries using 3,533 compressed bytes. Schema 1 digests held,
     schema 2 ZIP bytes matched Windows and Linux, and 537/537 core tests passed.
   - After P2-12 and P3-15. Review [5.6].
-- [ ] **P3-22 Game: art per archetype.** Send object records for discovered chunks and map archetype id to a
+- [x] **P3-22 Game: art per archetype.** (game `7055241a`) Send object records for discovered chunks and map archetype id to a
   prop on the client, with a generic boulder for unknown ids. An unknown id must still block.
   - Done when: a known archetype shows its prop, an unknown one shows the boulder, and both block.
+  - Checked: actual loopback clients received each prop once on footprint discovery, discarded prior
+    generation state, and withheld props from the legacy peer. Both the known and foreign footprints blocked
+    all three collision channels. The Unity client compiled and an isolated Unity render showed the two meshes
+    side by side using their production artwork selection and transforms.
   - After P2-14 and P3-21. Review [5.6] stage 3. Update `PROTOCOL.md`.
 - [ ] **P3-23 Both: catalogue and art for the other biome groups.** [5.5] has a starting list for each.
   Solid archetypes work before their art exists, as raised blocks. Low, concealment and hazard archetypes
