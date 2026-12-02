@@ -617,6 +617,7 @@ What the two projects agree on: movement rules, sight limits, the archive format
   - Checked: the same reader verified pinned schema 1 Elderglen and its 7,533,483-byte schema 2 conversion,
     including all 4,194,304 tiles. The schema 1 golden digests held. Native schema 2 ZIP bytes and digests
     matched on Windows and Linux, and CI now checks them. All 536 core tests passed.
+    The live pin retains the schema 1 authored-pad extension.
   - After P3-14 to P3-17. Review [6.5].
 - [x] **P3-19 Shared library.** A small `netstandard2.1` library that holds the reader, the data model and
   the enums, for the generator, the game server and Unity.
@@ -625,11 +626,14 @@ What the two projects agree on: movement rules, sight limits, the archive format
     The full solution built, all 536 core and 15 canvas tests passed, and native golden exports preserved
     the schema 1 digests and schema 2 ZIP bytes on Windows and Linux. The final archive checks passed 37/37.
   - After P3-18. Review [6.5].
-- [ ] **P3-20 Game: adopt the shared library and schema version 2.** Replace the game's own manifest and
+- [x] **P3-20 Game: adopt the shared library and schema version 2.** (game `3c893bd7`) Replace the game's own manifest and
   gameplay DTOs, biome table and danger bands. Map biomes by id instead of ordinal plus one. The 11-byte
   record is hard-coded in the game's reader and validator; keep that path for version 1.
   - Done when: the game loads Elderglen through the version 1 path and a version 2 archive through the new
     one.
+  - Checked: 23/23 fixed-outworld and 6/6 backend registry tests passed. Both game loaders read the schema 2
+    fixture, and the registry rejected modified gameplay metadata. The live schema 1 Elderglen verified its
+    original 155 prepared parcels. An isolated Unity dependency sync copied the shared assembly.
   - After P3-19. Review [6.4], [6.5]. Update `GameData/README.md`.
 
 ### Objects and art
