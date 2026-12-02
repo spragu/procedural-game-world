@@ -2,6 +2,7 @@ using ProceduralWorld.Core.Threading;
 using ProceduralWorld.Core.World;
 using ProceduralWorld.Core.World.Gameplay;
 using ProceduralWorld.Core.World.Gameplay.Obstacles;
+using ProceduralWorld.Core.World.Hydrology;
 
 namespace ProceduralWorld.Core.Rendering;
 
@@ -76,6 +77,7 @@ public sealed record RenderOptions
     public RenderRegion? Region { get; init; }
 
     public GameplayWorld? Gameplay { get; init; }
+    public WorldHydrology? Hydrology { get; init; }
 
     public bool ShowProgression { get; init; } = true;
 
@@ -192,6 +194,23 @@ public static class WorldRenderer
                 o += 4;
             }
         });
+
+        if (options.View == MapView.Hydrology && options.Hydrology?.Waterfalls is { } waterfalls)
+            foreach (var waterfall in waterfalls)
+            {
+                if (waterfall.Crest.X < region.X || waterfall.Crest.Y < region.Y ||
+                    waterfall.Crest.X >= region.X + region.Width || waterfall.Crest.Y >= region.Y + region.Height) continue;
+                int x = (waterfall.Crest.X - region.X) / stride;
+                int y = (waterfall.Crest.Y - region.Y) / stride;
+                for (int row = Math.Max(0, y - 1); row <= Math.Min(ph - 1, y + 1); row++)
+                    for (int column = Math.Max(0, x - 1); column <= Math.Min(pw - 1, x + 1); column++)
+                    {
+                        int color = (row * pw + column) * 4;
+                        buffer[color] = 224;
+                        buffer[color + 1] = 254;
+                        buffer[color + 2] = 255;
+                    }
+            }
 
         return buffer;
     }

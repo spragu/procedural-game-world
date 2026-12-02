@@ -130,7 +130,7 @@ static void Render(string input, string output, string viewName, CancellationTok
     var region = RenderRegion.Overview(archive.Map);
     var pixels = WorldRenderer.RenderRgba(archive.Map, new RenderOptions
     {
-        View = view, Region = region, Gameplay = archive.Gameplay,
+        View = view, Region = region, Gameplay = archive.Gameplay, Hydrology = archive.Hydrology,
     });
     WorldImage.WriteBitmap(output, region.PixelWidth, region.PixelHeight, pixels);
     Console.WriteLine(Path.GetFullPath(output));

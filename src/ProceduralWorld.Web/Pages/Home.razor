@@ -241,6 +241,10 @@
                 <dt>Lowered spillways</dt><dd>@water.BreachedBasins</dd>
                 <dt>River tiles</dt><dd>@water.RiverTiles.ToString("N0")</dd>
                 <dt>Stream tiles</dt><dd>@water.StreamTiles.ToString("N0")</dd>
+                @if (water.Waterfalls is { Count: > 0 } falls)
+                {
+                    <dt>Waterfalls</dt><dd>@falls.Count</dd>
+                }
                 <dt>Lake tiles</dt><dd>@water.LakeTiles.ToString("N0")</dd>
             </dl>
             @if (_lakeDirectory.Count > 0)
@@ -597,6 +601,10 @@
                 <span><i style="background:#6d94d7"></i>Lake</span>
                 <span><i style="background:#cfe8ef"></i>Frozen channel</span>
                 <span><i style="background:#183041"></i>Ocean</span>
+                @if (_hydrology?.Waterfalls is { Count: > 0 })
+                {
+                    <span><i style="background:#e0feff"></i>Waterfall</span>
+                }
             </div>
         }
 
@@ -1044,7 +1052,7 @@
                 .OrderBy(kv => kv.Key)
                 .ToList();
 
-            await DrawAsync(result.Map, result.Gameplay);
+            await DrawAsync(result.Map, result.Gameplay, result.Hydrology);
             if (_disposed) return;
             _lastResult = result;
             _lastRecipe = recipe;
@@ -1351,7 +1359,7 @@
             _busyMessage = "Preparing preview…";
             StateHasChanged();
 
-            await DrawAsync(package.Map, package.Gameplay);
+            await DrawAsync(package.Map, package.Gameplay, package.Hydrology);
             if (_disposed) return;
 
             ApplyLoadedWorld(package, file.Name);
@@ -1504,7 +1512,7 @@
     }
 
     private async Task DrawAsync(WorldMap? candidate = null, GameplayWorld? candidateGameplay = null,
-        ViewportFrame? requestedFrame = null, long navigationId = 0)
+        WorldHydrology? candidateHydrology = null, ViewportFrame? requestedFrame = null, long navigationId = 0)
     {
         var map = candidate ?? _map;
         var gameplay = candidate is null ? _gameplay : candidateGameplay;
@@ -1527,6 +1535,7 @@
             ShowCoastline = _coastline,
             Region = region,
             Gameplay = gameplay,
+            Hydrology = candidate is null ? _hydrology : candidateHydrology,
             ShowProgression = _showProgression,
             SelectedSiteId = candidate is null ? _selectedSiteId : 0,
             SelectedRoadId = candidate is null ? _selectedRoadId : 0,

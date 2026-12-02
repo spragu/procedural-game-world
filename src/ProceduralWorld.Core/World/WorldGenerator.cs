@@ -40,6 +40,7 @@ public static class WorldGenerator
 
     internal static int VersionFor(WorldGenerationOptions options) => options switch
     {
+        { UseFordsAndWaterfalls: true } => 17,
         { UseCoarseSimulation: true } => 16,
         { TerrainLayout: WorldTerrainLayout.Frontier } => 15,
         { TerrainLayout: WorldTerrainLayout.IslandChain } => 14,
@@ -95,7 +96,7 @@ public static class WorldGenerator
         bool caldera = options.TerrainLayout == WorldTerrainLayout.Caldera;
         bool islandChain = options.TerrainLayout == WorldTerrainLayout.IslandChain;
         int passCount = 9 + (options.Gameplay is null ? 0 : GameplayPlanner.PassCount) + (options.Terraces is null ? 0 : 1)
-            + (caldera || islandChain ? 2 : 0);
+            + (caldera || islandChain ? 2 : 0) + (options.UseFordsAndWaterfalls && options.Terraces is not null && options.RiverCount != 0 ? 1 : 0);
         var timings = new List<GenerationPassTiming>(passCount);
         var generationPasses = new List<GenerationPassVersion>(passCount);
 
@@ -140,6 +141,14 @@ public static class WorldGenerator
                 : map;
             gameplay = GameplayPlanner.Build(planningTerrain, tiles, profile, cancellationToken, Time, execution.ObstacleRules,
                 terracedTerrain: openPasses ? map : null);
+        }
+        if (options.UseFordsAndWaterfalls && options.Terraces is not null && options.RiverCount != 0)
+        {
+            Time("waterfalls", 1, () =>
+            {
+                if (hydrology is { } water)
+                    hydrology = water with { Waterfalls = WaterfallPlanner.Find(map, cancellationToken) };
+            });
         }
 
         clock.Stop();

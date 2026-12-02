@@ -25,11 +25,12 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
 
     private static WorldGenerationOptions ReadOptions(JsonElement element)
     {
-        var root = ReadFields(element, "options", 23);
+        var root = ReadFields(element, "options", 24);
         bool hasTerraces = root.TryGetValue("terraces", out var terraces);
         bool hasSources = root.TryGetValue("dangerSources", out var sources);
         bool hasLayout = root.TryGetValue("terrainLayout", out var layout);
         bool hasSimulation = root.TryGetValue("useCoarseSimulation", out var simulation);
+        bool hasWaterFeatures = root.TryGetValue("useFordsAndWaterfalls", out var waterFeatures);
         int width = Field(root, "width").GetInt32();
         int height = Field(root, "height").GetInt32();
         var result = new WorldGenerationOptions
@@ -49,6 +50,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             Terraces = hasTerraces ? ReadTerraces(terraces) : null,
             DangerSources = hasSources ? ReadDangerSources(sources) : null,
             UseCoarseSimulation = hasSimulation && simulation.GetBoolean(),
+            UseFordsAndWaterfalls = hasWaterFeatures && waterFeatures.GetBoolean(),
             TerrainLayout = hasLayout ? layout.GetString() switch
             {
                 "TwinPeaks" => WorldTerrainLayout.TwinPeaks,
@@ -73,7 +75,8 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
             DifficultyWarp = Field(root, "difficultyWarp").GetSingle(),
         };
 
-        if (root.Count != 19 + (hasTerraces ? 1 : 0) + (hasSources ? 1 : 0) + (hasLayout ? 1 : 0) + (hasSimulation ? 1 : 0))
+        if (root.Count != 19 + (hasTerraces ? 1 : 0) + (hasSources ? 1 : 0) + (hasLayout ? 1 : 0)
+            + (hasSimulation ? 1 : 0) + (hasWaterFeatures ? 1 : 0))
             throw new InvalidDataException("Archive options contain an unknown field.");
         if (result.Width != width || result.Height != height)
             throw new InvalidDataException("Archive option dimensions disagree with the physical size.");
@@ -134,6 +137,7 @@ internal sealed class WorldArchiveGenerationOptionsConverter : JsonConverter<Wor
         if (value.DangerSources is { } sources) WriteDangerSources(writer, sources);
         if (value.TerrainLayout is { } layout) writer.WriteString("terrainLayout", layout.ToString());
         if (value.UseCoarseSimulation) writer.WriteBoolean("useCoarseSimulation", true);
+        if (value.UseFordsAndWaterfalls) writer.WriteBoolean("useFordsAndWaterfalls", true);
         writer.WriteEndObject();
     }
 

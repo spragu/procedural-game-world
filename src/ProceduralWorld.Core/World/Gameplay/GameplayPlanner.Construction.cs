@@ -59,6 +59,9 @@ internal static partial class GameplayPlanner
         if (profile.CoastalLandingCount > 0)
             roadNetwork = RoadNetworkConstruction.Build(terrain, tiles, profile, entry, landmarks[^1],
                 profile.CoastalLandingCount, searchWorkspace, cancellationToken, reservations);
+        if (terrain.Options.UseFordsAndWaterfalls)
+            CrossingPlanner.AddFords(terrain, [primary, alternate, .. roadNetwork?.Roads.Select(road => road.Route) ?? []],
+                profile.MinimumRouteWidth, crossings, reservations, cancellationToken);
         if (profile.ArenaCoverTemplate is { } templateId)
             layout = layout with { Landmarks = PlaceArenaTemplate(templateId) };
         RefreshSlopes();
@@ -133,7 +136,9 @@ internal static partial class GameplayPlanner
                     reservations[index] |= reservation;
                     var tile = tiles[index];
                     if ((reservations[index] & GameplayReservation.Arena) != 0 || !Biomes.Get(tile.Biome).IsPassable) return;
-                    tiles[index] = CrossingPlanner.Surface(tile, tile.Biome == BiomeId.RiverBridge ? BiomeId.RiverBridge : BiomeId.AncientRoad, danger: danger);
+                var surface = tile.Biome == BiomeId.RiverBridge || terrain.Options.UseFordsAndWaterfalls && tile.Biome == BiomeId.Stream
+                    ? tile.Biome : BiomeId.AncientRoad;
+                tiles[index] = CrossingPlanner.Surface(tile, surface, danger: danger);
                 });
             }
         }

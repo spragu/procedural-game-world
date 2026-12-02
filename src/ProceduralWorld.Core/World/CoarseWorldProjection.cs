@@ -245,6 +245,10 @@ internal static class CoarseWorldProjection
         OceanTiles = source.OceanTiles * factor * factor, RiverTiles = source.RiverTiles * factor * factor,
         LakeTiles = source.LakeTiles * factor * factor, LargestCatchmentTiles = source.LargestCatchmentTiles * factor * factor,
         StreamTiles = source.StreamTiles * factor * factor,
+        Waterfalls = source.Waterfalls?.Select(fall => fall with
+        {
+            Crest = Project(fall.Crest, factor), Pool = Project(fall.Pool, factor),
+        }).ToArray(),
     };
 
     private static ReadOnlyCollection<TilePosition> Project(IReadOnlyList<TilePosition> positions, int factor) =>

@@ -4,6 +4,42 @@ internal static class CrossingPlanner
 {
     internal const float MaximumRiverSpan = 16f;
 
+    internal static void AddFords(WorldMap terrain, IReadOnlyList<WorldRoute> routes, float width,
+        List<WorldCrossing> crossings, GameplayReservation[] reservations, CancellationToken token)
+    {
+        var wetCells = new HashSet<TilePosition>();
+        float tileSize = terrain.Scale.TileSize;
+        foreach (var route in routes)
+        {
+            var path = route.Tiles;
+            for (int i = 1; i < path.Count - 1; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (terrain[path[i].X, path[i].Y].Biome != BiomeId.Stream) continue;
+                int first = i;
+                while (i < path.Count && terrain[path[i].X, path[i].Y].Biome == BiomeId.Stream) i++;
+                if (i == path.Count || Biomes.Get(terrain[path[i].X, path[i].Y].Biome).IsWater ||
+                    Biomes.Get(terrain[path[first - 1].X, path[first - 1].Y].Biome).IsWater ||
+                    SquaredDistance(path[first - 1], path[i]) * tileSize * tileSize > MaximumRiverSpan * MaximumRiverSpan)
+                    continue;
+                var center = path[(first + i - 1) / 2];
+                if (wetCells.Contains(center)) continue;
+                var ford = new WorldCrossing(crossings.Count + 1, path[first - 1], path[i], center, width) { IsFord = true };
+                crossings.Add(ford);
+                int edge = (int)MathF.Ceiling(width / (2f * tileSize));
+                for (int step = first; step < i; step++)
+                {
+                    var point = path[step];
+                    wetCells.Add(point);
+                    for (int y = Math.Max(0, point.Y - edge); y <= Math.Min(terrain.Height - 1, point.Y + edge); y++)
+                        for (int x = Math.Max(0, point.X - edge); x <= Math.Min(terrain.Width - 1, point.X + edge); x++)
+                            if (terrain[x, y].Biome == BiomeId.Stream && ford.DistanceTo(new(x, y), tileSize) == 0)
+                                reservations[terrain.Index(x, y)] |= GameplayReservation.Crossing | GameplayReservation.NoSpawn;
+                }
+            }
+        }
+    }
+
     private readonly record struct BridgeSite(TilePosition From, TilePosition To, TilePosition Center, bool Horizontal, int HalfWidth)
     {
         public int MinX => Horizontal ? From.X : Center.X - HalfWidth;

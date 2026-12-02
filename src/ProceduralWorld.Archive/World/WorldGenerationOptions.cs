@@ -84,6 +84,8 @@ public sealed record WorldGenerationOptions
     public WorldTerrainLayout? TerrainLayout { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseCoarseSimulation { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseFordsAndWaterfalls { get; init; }
 
     public const float CoarseCellSize = 4f;
 

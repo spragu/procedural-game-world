@@ -1,9 +1,11 @@
+using System.Text.Json.Serialization;
 using ProceduralWorld.Core.World.Gameplay;
 
 namespace ProceduralWorld.Core.World.Hydrology;
 
 public sealed record WorldLake(int Id, TilePosition Anchor, int TileCount, float SurfaceElevation,
     IReadOnlyList<TilePosition> Outlets);
+public sealed record WorldWaterfall(TilePosition Crest, TilePosition Pool, float Drop);
 
 public sealed record WorldHydrology(
     IReadOnlyList<TilePosition> Headwaters,
@@ -15,4 +17,8 @@ public sealed record WorldHydrology(
     int LakeTiles,
     int LargestCatchmentTiles,
     int BreachedBasins,
-    int StreamTiles);
+    int StreamTiles)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WorldWaterfall>? Waterfalls { get; init; }
+}

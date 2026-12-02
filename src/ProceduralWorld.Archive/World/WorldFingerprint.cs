@@ -134,6 +134,7 @@ public static class WorldFingerprint
                 writer.Write((byte)layout);
             }
             if (options.UseCoarseSimulation) writer.Write("four-unit world simulation");
+            if (options.UseFordsAndWaterfalls) writer.Write("fords and waterfalls");
         }
 
         hash.AppendData(header.GetBuffer().AsSpan(0, (int)header.Length));

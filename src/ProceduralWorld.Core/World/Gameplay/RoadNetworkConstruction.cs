@@ -60,7 +60,8 @@ internal static class RoadNetworkConstruction
                     if (!Biomes.Get(tiles[index].Biome).IsPassable) return;
                     reservations[index] |= GameplayReservation.NetworkRoad;
                     if ((reservations[index] & protectedSurface) != 0) return;
-                    var biome = RoadBiome(road.Surface, tiles[index].Biome);
+                    var biome = terrain.Options.UseFordsAndWaterfalls && tiles[index].Biome == BiomeId.Stream
+                        ? BiomeId.Stream : RoadBiome(road.Surface, tiles[index].Biome);
                     tiles[index] = CrossingPlanner.Surface(tiles[index], biome, danger: danger);
                 });
             }

@@ -1139,8 +1139,11 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Results: `useRoadHierarchy` exported Windward's 18 network roads as nine-unit causeways, six-unit
     tracks and 3.9-unit hidden paths. The decoded tracks used gravel, and hidden paths kept their
     original biomes outside road intersections and bridges.
-- [ ] **B-3 Fords and waterfalls.** Let streams form fords, so not every crossing is a stone bridge. Add
+- [x] **B-3 Fords and waterfalls.** Let streams form fords, so not every crossing is a stone bridge. Add
   waterfalls where a river crosses a cliff step. After P5-1. Changes output. Review [4.7].
+  - Done when: one reviewed archive contains both ford and bridge crossings and downhill waterfall records.
+  - Results: terraced Windward archived seven walkable stream fords, six bridges and two waterfalls
+    with drops of 3.10 and 2.92 world units. The atlas Hydrology view marks each crest.
 - [ ] **B-4 Biome provinces and enclaves.** Give each region a climate offset so neighbours contrast, and
   allow enclaves: an oasis in desert, a glade in forest, hot springs in tundra. Changes output. Review [4.2]
   fix 3.
