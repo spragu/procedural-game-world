@@ -53,9 +53,7 @@ public sealed record WorldRecipe
     public static WorldRecipe Read(string path)
     {
         using var stream = File.OpenRead(path);
-        var recipe = JsonSerializer.Deserialize<WorldRecipe>(stream, Json)
-            ?? throw new InvalidDataException("Expected a world recipe.");
-        recipe.Validate();
+        var recipe = Read(stream);
         if (recipe.OverrideLayer is { } relative)
         {
             string sidecar = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, relative);
@@ -64,22 +62,51 @@ public sealed record WorldRecipe
                 throw new InvalidDataException("The authored override file is outside the supported size range.");
             var bytes = new byte[input.Length];
             input.ReadExactly(bytes);
-            if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(recipe.OverrideSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Recipe '{recipe.Id}' override SHA-256 does not match the sidecar.");
-            recipe = recipe with { AuthoredOverrides = WorldOverrideLayer.Parse(bytes) };
+            recipe = recipe.WithOverrideBytes(bytes);
         }
         return recipe;
     }
+
+    public static WorldRecipe Read(Stream input)
+    {
+        var recipe = JsonSerializer.Deserialize<WorldRecipe>(input, Json)
+            ?? throw new InvalidDataException("Expected a world recipe.");
+        recipe.Validate();
+        return recipe;
+    }
+
+    public WorldRecipe WithOverrideBytes(ReadOnlySpan<byte> bytes)
+    {
+        if (OverrideLayer is null || bytes.Length is < 1 or > WorldOverrideLayer.MaximumBytes ||
+            !Convert.ToHexString(SHA256.HashData(bytes)).Equals(OverrideSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"Recipe '{Id}' override SHA-256 does not match the sidecar.");
+        return this with { AuthoredOverrides = WorldOverrideLayer.Parse(bytes) };
+    }
+
+    public WorldRecipe WithOptions(WorldGenerationOptions options) =>
+        options == Options ? this : Create(Id, options) with
+        {
+            OverrideLayer = OverrideLayer, OverrideSha256 = OverrideSha256, AuthoredOverrides = AuthoredOverrides,
+        };
 
     public void Write(string path)
     {
         Validate();
         using var stream = File.Create(path);
+        Write(stream);
+    }
+
+    public void Write(Stream stream)
+    {
+        Validate();
         JsonSerializer.Serialize(stream, this, Json);
         stream.WriteByte((byte)'\n');
     }
 
-    public WorldGenerationResult Generate(CancellationToken cancellationToken = default)
+    public WorldGenerationResult Generate(CancellationToken cancellationToken = default) =>
+        Generate(progress: null, cancellationToken);
+
+    public WorldGenerationResult Generate(IProgress<WorldGenerationProgress>? progress, CancellationToken cancellationToken = default)
     {
         Validate();
         var effective = WorldArchetypes.Configure(Options);
@@ -92,7 +119,7 @@ public sealed record WorldRecipe
             throw new InvalidDataException($"Recipe '{Id}' requires its recorded catalogue versions.");
         if (OverrideLayer is not null && AuthoredOverrides is null)
             throw new InvalidDataException($"Recipe '{Id}' must be loaded beside its authored overrides.");
-        var result = WorldGenerator.GenerateDetailed(effective, cancellationToken: cancellationToken);
+        var result = WorldGenerator.GenerateDetailed(effective, progress: progress, cancellationToken: cancellationToken);
         return OverrideLayer is null ? result : WorldOverridePass.Apply(result, AuthoredOverrides!, cancellationToken);
     }
 

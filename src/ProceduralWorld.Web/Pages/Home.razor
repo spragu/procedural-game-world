@@ -1,11 +1,13 @@
 @page "/"
 @implements IAsyncDisposable
 @using Microsoft.Extensions.Logging
+@using System.Text.Json
 @using ProceduralWorld.Core.Archive
 @using ProceduralWorld.Core.World.Gameplay
 @using ProceduralWorld.Core.World.Hydrology
 @inject IJSRuntime JS
 @inject ILogger<Home> Logger
+@inject NavigationManager Navigation
 
 <PageTitle>Procedural World Atlas</PageTitle>
 
@@ -159,7 +161,7 @@
             </div>
             <div class="field">
                 <label for="region-count">Regions</label>
-                <input id="region-count" type="number" min="1" max="64" @bind="_regionCount" />
+                <input id="region-count" type="number" min="1" max="@GameplayProfile.MaximumRegionCount" @bind="_regionCount" />
             </div>
             <div class="field">
                 <label for="coastal-landings">Coastal landings</label>
@@ -201,6 +203,21 @@
                 <button class="secondary" @onclick="CancelGeneration" disabled="@cancellation.IsCancellationRequested">Cancel</button>
             }
         </div>
+
+        <div class="divider"></div>
+        <div class="section-title">World recipe</div>
+        <div class="buttons">
+            <label class="button-label secondary @(_busy ? "disabled" : null)">
+                Import recipe
+                <InputFile @key="_recipeInputKey" OnChange="LoadRecipeAsync" multiple accept=".json,application/json" disabled="@_busy" style="display:none;" />
+            </label>
+            <button class="secondary" @onclick="ExportRecipeAsync" disabled="@(_busy || _lastRecipe is null)">Export recipe</button>
+            <button class="secondary" @onclick="ShareRecipeAsync" disabled="@(_busy || _lastRecipe is null || _lastRecipe.OverrideLayer is not null)">Share link</button>
+        </div>
+        @if (_shareLink is { } shareUrl)
+        {
+            <input class="share-link" type="url" readonly value="@shareUrl" aria-label="Shareable recipe link" />
+        }
 
         <div class="divider"></div>
         <div class="section-title">World Archive</div>
@@ -588,7 +605,15 @@
             <div class="status error" role="alert">@_errorMessage</div>
         }
 
-        <div class="canvas-wrap" @ref="_viewport">
+        <div class="atlas-actions">
+            <label class="checkbox" title="42-unit default overhead view at the 660:466 game reference aspect and 0.35-unit player radius">
+                <input type="checkbox" @bind="_showGameFootprint" /> Camera and player scale
+            </label>
+            <button class="secondary" @onclick="PinComparisonAsync" disabled="@(_busy || _displayed is null)">Pin for comparison</button>
+        </div>
+
+        <div class="map-panels @(_comparison is null ? null : "comparing")">
+          <div class="canvas-wrap" @ref="_viewport">
             <canvas @ref="_canvas"
                 tabindex="0" role="img" aria-label="World map" aria-busy="@(_busy ? "true" : "false")"
                 aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - Home"
@@ -602,6 +627,12 @@
                 var hoveredSite = _gameplay?.SiteAt(_hoverX, _hoverY);
                 var hoveredEncounter = _gameplay?.EncounterAt(_hoverX, _hoverY);
                 var hoveredLanding = _gameplay?.LandingAt(_hoverX, _hoverY);
+                @if (_showGameFootprint && !_busy)
+                {
+                    <div class="game-footprint" aria-hidden="true" style="@_footprintStyle">
+                        <div class="player-footprint"></div>
+                    </div>
+                }
                 <div class="tooltip" style="left:clamp(8px, @(_tooltipX)px, calc(100% - 308px)); top:clamp(8px, @(_tooltipY)px, calc(100vh - 360px))">
                     <div class="name">
                         <span class="swatch" style="background:@BiomePalette.HexOf(hover.Biome)"></span>
@@ -659,12 +690,24 @@
                     </dl>
                 </div>
             }
+          </div>
+          @if (_comparison is { } comparison)
+          {
+              <figure class="comparison-panel">
+                  <figcaption>
+                      <span>@comparison.Label</span>
+                      <button class="secondary" @onclick="ClearComparison">Clear comparison</button>
+                  </figcaption>
+                  <img src="@comparison.Image" alt="@comparison.Label" />
+              </figure>
+          }
         </div>
     </main>
 </div>
 
 @code {
     private sealed record SizePreset(string Key, string Label, int Width, int Height);
+    private sealed record Comparison(string Label, string Image);
     private sealed record CanvasSize(int Width, int Height);
     private sealed record DisplayedFrame(WorldMap Map, RenderOptions Options, ViewportFrame Frame, long Id);
     private static readonly GameplayProfile DefaultGameplayProfile = new();
@@ -685,6 +728,14 @@
     private IJSObjectReference? _module;
     private DotNetObjectReference<Home>? _viewportReference;
     private WorldGenerationResult? _lastResult;
+    private WorldRecipe? _lastRecipe;
+    private int _loadedArchiveSchema = WorldArchiveManifest.LegacySchemaVersion;
+    private int _recipeInputKey;
+    private const int MaxRecipeBytes = 256 * 1024;
+    private string? _shareLink;
+    private Comparison? _comparison;
+    private bool _showGameFootprint;
+    private string _footprintStyle = "";
     private WorldMap? _map;
     private GameplayWorld? _gameplay;
     private WorldHydrology? _hydrology;
@@ -772,11 +823,35 @@
     {
         if (!firstRender) return;
 
-        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/world-canvas.js?v=2");
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/world-canvas.js?v=3");
         _viewportReference = DotNetObjectReference.Create(this);
         var size = await _module.InvokeAsync<CanvasSize>("attachViewport", _canvas, _viewport, _viewportReference, _navigationControls);
         _viewportWidth = size.Width;
         _viewportHeight = size.Height;
+        string? token = new Uri(Navigation.Uri).Query.TrimStart('?').Split('&')
+            .FirstOrDefault(value => value.StartsWith("recipe=", StringComparison.Ordinal))?["recipe=".Length..];
+        if (token is not null)
+        {
+            try
+            {
+                if (token.Length > 32_768) throw new InvalidDataException("Shared recipe is too large.");
+                var text = token.Replace('-', '+').Replace('_', '/');
+                text = text.PadRight((text.Length + 3) / 4 * 4, '=');
+                using var input = new MemoryStream(Convert.FromBase64String(text), writable: false);
+                var recipe = WorldRecipe.Read(input);
+                if (recipe.OverrideLayer is not null)
+                    throw new InvalidDataException("Load this recipe with its authored override file.");
+                await GenerateRecipeAsync(recipe);
+                return;
+            }
+            catch (Exception error) when (error is InvalidDataException or ArgumentException or FormatException or JsonException)
+            {
+                await RegenerateAsync();
+                _errorMessage = "Shared recipe could not be loaded. " + error.Message;
+                StateHasChanged();
+                return;
+            }
+        }
         await RegenerateAsync();
     }
 
@@ -905,49 +980,28 @@
         _ => "Dungeon entrance",
     };
 
-    private async Task RegenerateAsync()
+    private Task RegenerateAsync() => GenerateRecipeAsync();
+
+    private async Task GenerateRecipeAsync(WorldRecipe? incoming = null)
     {
         if (_busy || _disposed) return;
 
-        WorldSize size = SelectedWorldSize;
-        if (!size.TryGetRasterSize(out int width, out int height))
+        WorldRecipe recipe;
+        try
         {
-            _errorMessage = RasterSizeError;
+            recipe = incoming ?? RecipeFromControls();
+        }
+        catch (ArgumentException error)
+        {
+            _errorMessage = error.Message;
             return;
         }
-
-        var options = new WorldGenerationOptions
-        {
-            Seed = _seed,
-            Size = size,
-            Shape = _shape,
-            OceanRim = _oceanRim,
-            SeaLevel = _seaLevel,
-            TerrainScale = _terrainScale,
-            MountainStrength = _mountains,
-            CoastWarp = _coastWarp,
-            TransitionSoftness = _softness,
-            DifficultyStrength = _difficulty,
-            DifficultyCurve = _difficultyCurve,
-            DifficultyWarp = _difficultyWarp,
-            RiverCount = _rivers,
-            Gameplay = _buildGameplay ? new GameplayProfile
-            {
-                PlayerRadius = _playerRadius,
-                ArenaRadius = _arenaRadius,
-                MovementSpeed = _movementSpeed,
-                MinimumRouteWidth = _minimumRouteWidth,
-                RegionCount = _regionCount,
-                SitesPerRegion = _sitesPerRegion,
-                MinimumSiteSpacing = _siteSpacing,
-                CoastalLandingCount = _coastalLandingCount,
-            } : null,
-        };
+        var options = recipe.Options;
 
         using var cancellation = new CancellationTokenSource();
         _generationCancellation = cancellation;
         _busy = true;
-        _busyMessage = $"Generating {width} x {height}...";
+        _busyMessage = $"Generating {options.Width} × {options.Height}…";
         _hover = null;
         _errorMessage = null;
         _notice = null;
@@ -970,8 +1024,7 @@
             // (measured: 180 s vs 20 s for a 4096x4096 world). Task.Run moves it to
             // a pool thread where the fork/join actually parallelises, and keeps the
             // UI responsive as a bonus.
-            var result = await Task.Run(() => WorldGenerator.GenerateDetailed(
-                options, progress: progress, cancellationToken: cancellation.Token), cancellation.Token);
+            var result = await Task.Run(() => recipe.Generate(progress, cancellation.Token), cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             if (_disposed) return;
 
@@ -994,6 +1047,14 @@
             await DrawAsync(result.Map, result.Gameplay);
             if (_disposed) return;
             _lastResult = result;
+            _lastRecipe = recipe;
+            _loadedArchiveSchema = WorldArchiveManifest.LegacySchemaVersion;
+            _shareLink = null;
+            if (incoming is not null)
+            {
+                ApplyOptions(recipe.Options, result.Map.Scale);
+                _notice = $"Loaded recipe '{recipe.Id}'.";
+            }
             _map = result.Map;
             _gameplay = result.Gameplay;
             _landingActions.Clear();
@@ -1028,7 +1089,7 @@
         {
             _errorMessage = exception.Message;
         }
-        catch (ArgumentException exception)
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException)
         {
             _errorMessage = exception.Message;
         }
@@ -1052,6 +1113,112 @@
         _busyMessage = "Cancelling...";
     }
 
+    private WorldRecipe RecipeFromControls()
+    {
+        var template = _lastRecipe?.Options ?? _map?.Options ?? new WorldGenerationOptions();
+        var size = SelectedWorldSize;
+        if (!size.TryGetRasterSize(out int width, out int height))
+            throw new ArgumentException(RasterSizeError);
+        var options = template with
+        {
+            Width = width, Height = height,
+            Size = template.Size is null && _lastRecipe is not null && _map is { } map &&
+                new WorldSize(map.Scale.Width, map.Scale.Height, map.Scale.TileSize) == size ? null : size,
+            Seed = _seed, Shape = _shape, OceanRim = _oceanRim, SeaLevel = _seaLevel, TerrainScale = _terrainScale,
+            MountainStrength = _mountains, CoastWarp = _coastWarp, TransitionSoftness = _softness,
+            DifficultyStrength = _difficulty, DifficultyCurve = _difficultyCurve, DifficultyWarp = _difficultyWarp, RiverCount = _rivers,
+            Gameplay = _buildGameplay ? (template.Gameplay ?? DefaultGameplayProfile) with
+            {
+                PlayerRadius = _playerRadius, ArenaRadius = _arenaRadius, MovementSpeed = _movementSpeed,
+                MinimumRouteWidth = _minimumRouteWidth, RegionCount = _regionCount, SitesPerRegion = _sitesPerRegion,
+                MinimumSiteSpacing = _siteSpacing, CoastalLandingCount = _coastalLandingCount,
+            } : null,
+        };
+        return _lastRecipe?.WithOptions(options) ?? WorldRecipe.Create(FormattableString.Invariant($"seed-{_seed}"), options);
+    }
+
+    private async Task LoadRecipeAsync(InputFileChangeEventArgs change)
+    {
+        if (_busy || _disposed) return;
+        try
+        {
+            var files = change.GetMultipleFiles(2);
+            WorldRecipe? recipe = null;
+            var bytesByName = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            foreach (var file in files)
+            {
+                using var stream = new MemoryStream();
+                await using var input = file.OpenReadStream(MaxRecipeBytes);
+                await input.CopyToAsync(stream);
+                var bytes = stream.ToArray();
+                bytesByName.Add(file.Name, bytes);
+                stream.Position = 0;
+                try
+                {
+                    var candidate = WorldRecipe.Read(stream);
+                    if (recipe is not null) throw new InvalidDataException("Select one recipe per import.");
+                    recipe = candidate;
+                }
+                catch (JsonException) when (files.Count == 2) { }
+            }
+            if (recipe is null) throw new InvalidDataException("The selection did not include a world recipe.");
+            if (recipe.OverrideLayer is { } relative)
+            {
+                string name = relative.Split('/', '\\')[^1];
+                if (files.Count != 2 || !bytesByName.TryGetValue(name, out var sidecar))
+                    throw new InvalidDataException($"Select '{name}' with this recipe.");
+                recipe = recipe.WithOverrideBytes(sidecar);
+            }
+            else if (files.Count != 1)
+                throw new InvalidDataException("Select only the recipe file for a world without authored overrides.");
+            await GenerateRecipeAsync(recipe);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or JsonException or ArgumentException or InvalidOperationException)
+        {
+            _errorMessage = "Recipe import failed. " + error.Message;
+        }
+        finally
+        {
+            _recipeInputKey++;
+        }
+    }
+
+    private async Task ExportRecipeAsync()
+    {
+        if (_busy || _disposed || _lastRecipe is not { } recipe || _module is null) return;
+        using var stream = new MemoryStream();
+        recipe.Write(stream);
+        stream.Position = 0;
+        using var reference = new DotNetStreamReference(stream, leaveOpen: true);
+        await _module.InvokeVoidAsync("downloadStream", $"world-{recipe.Options.Seed}.recipe.json", reference);
+        _notice = $"Exported recipe '{recipe.Id}'.";
+    }
+
+    private async Task ShareRecipeAsync()
+    {
+        if (_busy || _disposed || _lastRecipe is not { OverrideLayer: null } recipe || _module is null) return;
+        using var stream = new MemoryStream();
+        recipe.Write(stream);
+        string token = Convert.ToBase64String(stream.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        if (token.Length > 32_768)
+        {
+            _errorMessage = "Use Export recipe for settings too large to share in a link.";
+            return;
+        }
+        _shareLink = new UriBuilder(Navigation.Uri) { Query = "recipe=" + token, Fragment = "" }.Uri.AbsoluteUri;
+        _notice = await _module.InvokeAsync<bool>("copyRecipeLink", _shareLink) ? "Recipe link copied." : "Recipe link is ready to copy.";
+    }
+
+    private async Task PinComparisonAsync()
+    {
+        if (_busy || _disposed || _displayed is not { } displayed || _module is null) return;
+        string? image = await _module.InvokeAsync<string?>("snapshotOverview", _canvas, displayed.Id);
+        if (image is not null && _displayed?.Id == displayed.Id)
+            _comparison = new Comparison($"Seed {displayed.Map.Options.Seed} · {displayed.Options.View} overview", image);
+    }
+
+    private void ClearComparison() => _comparison = null;
+
     private async Task ExportArchiveAsync()
     {
         if (_busy || _disposed || _lastResult is null || _module is null) return;
@@ -1073,6 +1240,9 @@
 
         var exportOptions = new WorldArchiveExportOptions
         {
+            SchemaVersion = _lastRecipe?.OverrideLayer is not null ||
+                result.Map.Options.Gameplay?.ExtraObstacles.HasFlag(WorldObstacleLayers.Hazards) == true
+                ? WorldArchiveManifest.CurrentSchemaVersion : _loadedArchiveSchema,
             ChunkSize = 128,
             HeightScale = 40f,
             IncludeGameplay = result.Gameplay is not null,
@@ -1224,10 +1394,45 @@
         _gameplay = package.Gameplay;
         _hydrology = package.Hydrology;
 
-        var opt = package.Map.Options;
-        _worldWidth = opt.Size?.Width ?? package.Map.Scale.Width;
-        _worldHeight = opt.Size?.Height ?? package.Map.Scale.Height;
-        _tileSize = package.Map.Scale.TileSize;
+        _lastRecipe = null;
+        _shareLink = null;
+        _loadedArchiveSchema = package.Manifest.SchemaVersion;
+        ApplyOptions(package.Map.Options, package.Map.Scale);
+
+        _landingActions.Clear();
+        if (_gameplay is not null)
+            foreach (var landing in _gameplay.Landings)
+                _landingActions.Add(landing.Id, () => FocusLandingAsync(landing));
+        _selectedRoadId = 0;
+
+        _lakeDirectory = _hydrology?.Lakes.OrderByDescending(lake => lake.TileCount).ThenBy(lake => lake.Id).ToArray() ?? [];
+        _selectedLakeId = 0;
+        _selectedLake = null;
+        _lakeOutletActions.Clear();
+
+        _landmarkActions.Clear();
+        if (_gameplay is not null)
+            foreach (var landmark in _gameplay.Landmarks)
+                _landmarkActions.Add(landmark, () => FocusLandmarkAsync(landmark));
+        _selectedSiteId = 0;
+
+        _generationMs = 0;
+        _diagnostics = $"archive v{package.Manifest.SchemaVersion} · content {package.Manifest.ContentHash[..Math.Min(8, package.Manifest.ContentHash.Length)]}";
+        _biomeShares = package.Map.BiomeDistribution()
+            .OrderByDescending(kv => kv.Value)
+            .ToList();
+        _dangerShares = package.Map.DangerDistribution()
+            .OrderBy(kv => kv.Key)
+            .ToList();
+
+        _notice = $"Loaded '{filename}' ({package.Map.Width}×{package.Map.Height}, seed {package.Map.Options.Seed}).";
+    }
+
+    private void ApplyOptions(WorldGenerationOptions opt, WorldScale scale)
+    {
+        _worldWidth = opt.Size?.Width ?? scale.Width;
+        _worldHeight = opt.Size?.Height ?? scale.Height;
+        _tileSize = scale.TileSize;
         var preset = SizePresets.FirstOrDefault(p => p.Width == _worldWidth && p.Height == _worldHeight);
         _sizePreset = preset?.Key ?? "custom";
         _seed = opt.Seed;
@@ -1259,34 +1464,6 @@
         {
             _buildGameplay = false;
         }
-
-        _landingActions.Clear();
-        if (_gameplay is not null)
-            foreach (var landing in _gameplay.Landings)
-                _landingActions.Add(landing.Id, () => FocusLandingAsync(landing));
-        _selectedRoadId = 0;
-
-        _lakeDirectory = _hydrology?.Lakes.OrderByDescending(lake => lake.TileCount).ThenBy(lake => lake.Id).ToArray() ?? [];
-        _selectedLakeId = 0;
-        _selectedLake = null;
-        _lakeOutletActions.Clear();
-
-        _landmarkActions.Clear();
-        if (_gameplay is not null)
-            foreach (var landmark in _gameplay.Landmarks)
-                _landmarkActions.Add(landmark, () => FocusLandmarkAsync(landmark));
-        _selectedSiteId = 0;
-
-        _generationMs = 0;
-        _diagnostics = $"archive v{package.Manifest.SchemaVersion} · content {package.Manifest.ContentHash[..Math.Min(8, package.Manifest.ContentHash.Length)]}";
-        _biomeShares = package.Map.BiomeDistribution()
-            .OrderByDescending(kv => kv.Value)
-            .ToList();
-        _dangerShares = package.Map.DangerDistribution()
-            .OrderBy(kv => kv.Key)
-            .ToList();
-
-        _notice = $"Loaded '{filename}' ({package.Map.Width}×{package.Map.Height}, seed {opt.Seed}).";
     }
 
     private async Task RedrawAsync(ViewportFrame? requestedFrame = null, long navigationId = 0)
@@ -1427,6 +1604,12 @@
 
         _tooltipX = clientX + 18;
         _tooltipY = clientY + 14;
+        const double depth = 21 * 2;
+        const double bodyDiameter = .35 * 2;
+        double width = depth * Math.Sin(80 * Math.PI / 180) * 660 / 466;
+        double pixelsPerUnit = displayed.Frame.DisplayScale / displayed.Frame.Region.Stride / displayed.Map.Scale.TileSize;
+        _footprintStyle = FormattableString.Invariant(
+            $"left:{clientX}px;top:{clientY}px;width:{width * pixelsPerUnit}px;height:{depth * pixelsPerUnit}px;--player-size:{bodyDiameter * pixelsPerUnit}px");
         StateHasChanged();
     }
 

@@ -1100,13 +1100,17 @@ phases need them.
   - Results: each verified CLI export updates the index beside it or at `--index`. A Windward export
     retained its pinned archive SHA, six-landing quality report and recipe. Three concurrent exports
     populated a shared index, and replacing one output updated its entry without adding a duplicate.
-- [ ] **P7-7 Atlas tools.**
-  - [ ] The game's camera rectangle and player body drawn at the cursor, at true scale
-  - [ ] Recipe import and export (needs P4-5)
-  - [ ] A shareable link that encodes the options
-  - [ ] Two worlds side by side
+- [x] **P7-7 Atlas tools.**
+  - [x] The game's camera rectangle and player body drawn at the cursor, at true scale
+  - [x] Recipe import and export (needs P4-5)
+  - [x] A shareable link that encodes the options
+  - [x] Two worlds side by side
   - Done when: each ticked tool works in the published atlas.
   - Review [3.6] item 7, [8].
+  - Results: Edge loaded the locally hosted Release AOT build. At four pixels per two-unit tile the
+    overlay had an 84-pixel camera depth and a 1.4-pixel player diameter. An imported recipe kept its
+    seed and climate offset through download and reopening its share URL. A pinned seed 1337
+    overview remained next to the interactive seed 991 world. Canvas tests passed 15/15.
 - [ ] **P7-8 World phases.** One recipe plus a phase number gives variants of the same world: seasons, or the
   blight spreading outward one phase at a time. Each phase is its own pinned archive, which matches the
   registry's one frozen map per epoch.

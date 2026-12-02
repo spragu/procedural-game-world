@@ -789,6 +789,28 @@ export function disposeCanvas(canvas) {
     canvases.delete(canvas);
 }
 
+export async function snapshotOverview(canvas, frameId) {
+    const state = canvases.get(canvas);
+    if (!state?.overviewScratch || state.disposed || state.frameId !== frameId) return null;
+    const blob = await state.overviewScratch.convertToBlob({ type: 'image/png' });
+    if (state.disposed || state.frameId !== frameId) return null;
+    return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+    });
+}
+
+export async function copyRecipeLink(url) {
+    try {
+        await navigator.clipboard.writeText(url);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export async function downloadStream(filename, streamRef) {
     if (typeof window !== 'undefined' && typeof window.downloadStream === 'function' && window.downloadStream !== downloadStream) {
         return await window.downloadStream(filename, streamRef);

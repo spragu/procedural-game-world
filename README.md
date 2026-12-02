@@ -128,6 +128,11 @@ Native/WASM or cross-platform byte equivalence is not yet a guarantee.
 
 ### Atlas navigation
 
+- **Camera and player scale** draws the game's default overhead camera rectangle and player collision circle at the pointer, in world units.
+- **Import recipe** restores the recipe's full generation options. Select its override JSON at the same time if the recipe uses a sidecar. **Export recipe** saves the recipe that produced the displayed map.
+- **Share link** encodes the current recipe in the URL. A recipe that uses an override file travels with that file.
+- **Pin for comparison** keeps the current world's overview open beside the interactive map while you rebuild or load another world.
+
 **Fit** shows the entire world; **Fit 1/2** reduces overview sampling detail.
 The **1x**, **2x**, **4x**, and **8x** modes render a full-resolution crop instead
 of enlarging the entire map or falling back to a sampled overview. The canvas and
