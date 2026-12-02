@@ -197,6 +197,7 @@ public sealed class TraversalTests
         Assert.Throws<ArgumentOutOfRangeException>(() => (SmallProfile with { PlayerRadius = float.PositiveInfinity }).Validate());
         Assert.Throws<ArgumentOutOfRangeException>(() => (SmallProfile with { MovementSpeed = 0f }).Validate());
         Assert.Throws<ArgumentOutOfRangeException>(() => (SmallProfile with { MinimumRouteWidth = 0.5f }).Validate());
-        Assert.Throws<ArgumentOutOfRangeException>(() => (SmallProfile with { RegionCount = 65 }).Validate());
+        (SmallProfile with { RegionCount = 100 }).Validate();
+        Assert.Throws<ArgumentOutOfRangeException>(() => (SmallProfile with { RegionCount = GameplayProfile.MaximumRegionCount + 1 }).Validate());
     }
 }
