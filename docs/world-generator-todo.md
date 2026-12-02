@@ -778,10 +778,13 @@ here gets those features only as a new pinned archive or a new registry epoch.
     budgets use map area. The schema 2 export passed integrity verification. All 540 core tests, 15 canvas
     tests and 30 quick-sweep worlds passed.
   - After P4-1. Changes output. Review [3.7], [10.1]. Decision 10.
-- [ ] **P4-3 A density weight per region.** Busy regions are as dense as Elderglen, at one site per
+- [x] **P4-3 A density weight per region.** (`277da46`) Busy regions are as dense as Elderglen, at one site per
   5 screens, with quiet wilderness between them. The weights are tuning, set when candidate worlds are
   compared.
   - Done when: site density differs between regions by a recorded weight, and the world average holds.
+  - Checked: weighted layout 13 at variation 0.85 produced 215 sites in 100 regions. Recorded weights
+    ranged from 0.143 to 1.993 and averaged 1.000 by area. The quietest and busiest quartiles held
+    11.6 and 44.9 sites per million square units, respectively. Schema 2 verification passed.
   - After P4-2. Changes output. Review [10.2], [10.3]. Decision 10.
 - [ ] **P4-4 Stable site and landmark ids.** Ids are positional today, `(region - 1) * 6 + slot + 1`. They
   must be stable before the game stores anything against them.
