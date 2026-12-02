@@ -11,6 +11,7 @@ public sealed record WorldArchiveExportOptions
     public float HeightScale { get; init; } = 40f;
     public bool IncludeGameplay { get; init; } = true;
     public bool IncludeHydrology { get; init; } = true;
+    public bool RuntimeOnly { get; init; }
     public (int Target, int Minimum)? ParcelAreas { get; init; }
     public bool UsePlanarLayers { get; init; }
     public CompressionLevel CompressionLevel { get; init; } = CompressionLevel.Optimal;

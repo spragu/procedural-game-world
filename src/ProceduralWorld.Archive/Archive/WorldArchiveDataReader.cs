@@ -139,7 +139,7 @@ public static class WorldArchiveDataReader
         var layers = manifest.Layers ?? throw new InvalidDataException("Archive manifest is missing terrain layout data.");
         int gameplayTileSize = GetGameplayTileSize(layers);
         var dims = ValidateDimensions(manifest.Dimensions);
-        var terrainLayout = WorldArchivePlaneLayout.Terrain(dims, layers.TerrainPlanes);
+        var terrainLayout = WorldArchivePlaneLayout.Terrain(dims, layers.TerrainPlanes, layers.RuntimeOnly);
         var gameplayLayout = WorldArchivePlaneLayout.Gameplay(dims, layers.GameplayPlanes, gameplayTileSize);
         ValidateLayout(manifest, entries, dims, gameplayTileSize, terrainLayout, gameplayLayout, cancellationToken);
         var biomeIndices = manifest.Catalogues?.ReadBiomeIndices();
@@ -278,10 +278,14 @@ public static class WorldArchiveDataReader
         if (manifest.Layers.HasGameplay && manifest.Options.Gameplay is null)
             throw new InvalidDataException("Archive gameplay layers require a gameplay profile.");
         bool schemaTwo = manifest.SchemaVersion == WorldArchiveManifest.CurrentSchemaVersion;
+        if (manifest.Layers.RuntimeOnly && (!schemaTwo || manifest.Layers.HasHydrology ||
+            manifest.Layers.GameplayPlanes is not null || manifest.Layers.GameplayReservationBytes is not null))
+            throw new InvalidDataException("The runtime archive profile requires schema 2 and excludes simulation planes.");
+        bool fullGameplay = manifest.Layers.HasGameplay && !manifest.Layers.RuntimeOnly;
         if (schemaTwo)
         {
             manifest.Options.Validate();
-            if (terrainLayout is null || manifest.Layers.HasGameplay != (gameplayLayout is not null) ||
+            if (terrainLayout is null || fullGameplay != (gameplayLayout is not null) ||
                 manifest.Catalogues is null || manifest.CatalogueSha256 is null)
                 throw new InvalidDataException("Schema 2 requires named planes and a catalogue snapshot.");
         }
@@ -307,9 +311,10 @@ public static class WorldArchiveDataReader
 
             int tileCount = chunk.Width * chunk.Height;
             CheckPayload(chunk.TerrainEntry, chunk.TerrainBytes, terrainLayout?.ByteCount(chunk) ?? tileCount * WorldTile.CanonicalSize);
-            if (manifest.Layers.HasGameplay)
+            if (fullGameplay)
                 CheckPayload(chunk.GameplayEntry, chunk.GameplayBytes, gameplayLayout?.ByteCount(chunk) ?? tileCount * gameplayTileSize);
-            else if (chunk.GameplayEntry is not null)
+            else if (chunk.GameplayEntry is not null || manifest.Layers.RuntimeOnly &&
+                (chunk.GameplayBytes is not null || chunk.GameplaySha256 is not null))
                 throw new InvalidDataException("Archive contains an undeclared gameplay chunk.");
             if (chunk.Objects is { } objects)
             {
@@ -447,7 +452,7 @@ public static class WorldArchiveDataReader
             objectDefinitions = ReadCatalogueSnapshot(manifest, entry, traversal).IndexObstacles(manifest.Catalogues!);
         }
         return ReadChunkInternal(archive, chunkInfo, gameplayTileSize, validateChecksum, biomeIndices,
-            WorldArchivePlaneLayout.Terrain(dims, manifest.Layers?.TerrainPlanes),
+            WorldArchivePlaneLayout.Terrain(dims, manifest.Layers?.TerrainPlanes, manifest.Layers?.RuntimeOnly == true),
             WorldArchivePlaneLayout.Gameplay(dims, manifest.Layers?.GameplayPlanes, gameplayTileSize), dims, objectDefinitions);
     }
 

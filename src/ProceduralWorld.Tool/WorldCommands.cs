@@ -117,7 +117,7 @@ internal static class WorldCommands
         for (; index < args.Length; index++)
         {
             string arg = args[index];
-            if (arg is "--no-gameplay" or "--no-hydro" or "--name-geography" or "--timings")
+            if (arg is "--no-gameplay" or "--no-hydro" or "--name-geography" or "--timings" || export && arg == "--runtime")
             {
                 if (!flags.Add(arg))
                     throw new ArgumentException($"Duplicate option {arg}.");
@@ -147,6 +147,7 @@ internal static class WorldCommands
         }
 
         int schema = ReadInt("--schema", WorldArchiveManifest.LegacySchemaVersion);
+        if (flags.Contains("--runtime") && !values.ContainsKey("--schema")) schema = WorldArchiveManifest.CurrentSchemaVersion;
         if (schema is not (WorldArchiveManifest.LegacySchemaVersion or WorldArchiveManifest.CurrentSchemaVersion))
             throw new ArgumentException("--schema must be 1 or 2.");
 
@@ -285,6 +286,7 @@ internal static class WorldCommands
             IncludeGameplay = result.Gameplay is not null,
             IncludeHydrology = result.Hydrology is not null,
             ParcelAreas = parcelAreas,
+            RuntimeOnly = flags.Contains("--runtime"),
         };
 
         return Export(result, recipe, recipePath, exportPath, indexPath!, epochPath, exportOptions, cancellationToken);
@@ -318,7 +320,16 @@ internal static class WorldCommands
             if (!package.VerifyIntegrity(out string? error))
                 throw new InvalidDataException($"Verification failed: {error}");
 
-            var draft = epochPath is null ? null : WorldEpochDraft.ReadArchive(pending, token);
+            WorldEpochDraft? draft = null;
+            if (epochPath is not null && !options.RuntimeOnly)
+                draft = WorldEpochDraft.ReadArchive(pending, token);
+            else if (epochPath is not null)
+            {
+                using var input = File.OpenRead(pending);
+                if (input.Length > 64 * 1024 * 1024) throw new InvalidDataException("The archive exceeds the registry size limit.");
+                string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(input));
+                draft = WorldEpochDraft.FromWorld(hash, result.Map, result.Gameplay, package.ParcelPlan, token);
+            }
             recipe ??= WorldRecipe.Create(FormattableString.Invariant($"seed-{result.Map.Options.Seed}"), result.Map.Options);
             var worldIndex = new WorldIndex(indexPath);
             worldIndex.Install(pending, exportPath, package, recipe, recipePath, token);

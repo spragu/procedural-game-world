@@ -33,6 +33,13 @@ internal sealed class WorldArchivePlaneLayout
         new("slope", "uint16", 9),
     ];
 
+    private static readonly Field[] RuntimeTerrainFields =
+    [
+        new("biome", "uint8", 0),
+        new("danger", "uint8", 4),
+        new("displayElevation", "uint8", 6),
+    ];
+
     private static Field[] GameplayFields(int canonicalSize) =>
     [
         new("clearance", "uint16", 0),
@@ -41,13 +48,14 @@ internal sealed class WorldArchivePlaneLayout
         new("reservations", canonicalSize == GameplayChunkData.CompactTileSize ? "uint8" : "uint16", GameplayChunkData.ReservationOffset),
     ];
 
-    internal static WorldArchivePlaneLayout? Terrain(WorldArchiveDimensions dims, IReadOnlyList<WorldArchivePlane>? planes) =>
-        planes is null ? null : new(dims, planes, TerrainFields, WorldTile.CanonicalSize);
+    internal static WorldArchivePlaneLayout? Terrain(WorldArchiveDimensions dims, IReadOnlyList<WorldArchivePlane>? planes, bool runtimeOnly = false) =>
+        planes is null ? null : new(dims, planes, runtimeOnly ? RuntimeTerrainFields : TerrainFields, WorldTile.CanonicalSize);
 
     internal static WorldArchivePlaneLayout? Gameplay(WorldArchiveDimensions dims, IReadOnlyList<WorldArchivePlane>? planes, int canonicalSize) =>
         planes is null ? null : new(dims, planes, GameplayFields(canonicalSize), canonicalSize);
 
-    internal static WorldArchivePlane[] DescribeTerrain(WorldArchiveDimensions dims) => Describe(dims, TerrainFields);
+    internal static WorldArchivePlane[] DescribeTerrain(WorldArchiveDimensions dims, bool runtimeOnly = false) =>
+        Describe(dims, runtimeOnly ? RuntimeTerrainFields : TerrainFields);
     internal static WorldArchivePlane[] DescribeGameplay(WorldArchiveDimensions dims, int canonicalSize) =>
         Describe(dims, GameplayFields(canonicalSize));
 

@@ -1216,8 +1216,13 @@ In the review, outside its suggested order. An item gets a "Done when" line when
   - Decision: the finer authored boundary is optional. The current two-unit terrain and Unity's
     four-sample blend baker satisfy the reviewed scenes. Revisit this if a scene needs a
     distinct surface boundary inside a gameplay tile.
-- [ ] **B-15 Runtime archive profile.** An export that holds only what the server reads: about 1.1 MB for an
+- [x] **B-15 Runtime archive profile.** An export that holds only what the server reads: about 1.1 MB for an
   Elderglen-sized world. After P3-16. Review [6.3].
+  - Results: `--runtime` stores biome, danger and the game's eight-bit elevation, along with
+    placement metadata, collision, props and any supplied parcels. Original Elderglen shrank from
+    20,047,424 to 1,071,373 bytes. The game matched all 4,194,304 tiles and four spawns. Windward
+    shrank from 8,361,289 to 1,378,544 bytes, and both game loaders matched every tile, the props
+    and all six spawns. Game package update `a5b8b038`.
 - [ ] **B-16 Wider determinism checks.** Linux is covered by P1-19. ARM64 and more seeds are untested. Review
   [11.2].
 - [ ] **B-17 Game: load the archive activity index.** Carry regions, sites, encounters and template placements

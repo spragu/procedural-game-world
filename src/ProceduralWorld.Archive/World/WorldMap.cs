@@ -71,6 +71,8 @@ public readonly struct WorldTile
 
     public BiomeId Biome => (BiomeId)_biome;
 
+    internal WorldTile ForRuntime() => new(_biome, 0, 0, 0, _danger, (ushort)(_elevation & 0xff00), 0, 0);
+
     internal WorldTile WithBiome(BiomeId biome) =>
         new((byte)biome, _temperature, _moisture, _riverFlow, _danger, _elevation, _shoreDistance, _slope);
     internal WorldTile WithClimate(BiomeId biome, float temperature, float moisture) =>

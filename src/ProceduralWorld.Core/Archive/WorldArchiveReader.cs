@@ -22,7 +22,7 @@ public static class WorldArchiveReader
     {
         var map = data.Map;
         GameplayWorld? gameplayWorld = null;
-        if (data.Gameplay is { } metadata)
+        if (!data.Manifest.Layers.RuntimeOnly && data.Gameplay is { } metadata)
         {
             var clearance = new ushort[map.TileCount];
             var areas = new int[map.TileCount];
@@ -62,6 +62,8 @@ public static class WorldArchiveReader
             TraversalRules = data.TraversalRules,
             CatalogueSnapshot = data.CatalogueSnapshot,
             ParcelPlan = data.Gameplay?.ParcelPlan,
+            RuntimeGameplay = data.Manifest.Layers.RuntimeOnly ? data.Gameplay : null,
+            RuntimeCollision = data.Manifest.Layers.RuntimeOnly ? data.Collision : default,
         };
     }
 

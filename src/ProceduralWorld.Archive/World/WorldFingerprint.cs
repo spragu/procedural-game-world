@@ -20,7 +20,13 @@ public static class WorldFingerprint
 
     internal static bool SupportsFormat(int formatVersion) => formatVersion is LegacyFormatVersion or PhysicalScaleFormatVersion;
 
-    internal static string ComputeForFormat(WorldMap map, int formatVersion, CancellationToken cancellationToken = default)
+    internal static string ComputeForFormat(WorldMap map, int formatVersion, CancellationToken cancellationToken = default) =>
+        ComputeFingerprint(map, formatVersion, cancellationToken, runtimeOnly: false);
+
+    internal static string ComputeRuntime(WorldMap map, CancellationToken cancellationToken) =>
+        ComputeFingerprint(map, map.FingerprintFormatVersion, cancellationToken, runtimeOnly: true);
+
+    private static string ComputeFingerprint(WorldMap map, int formatVersion, CancellationToken cancellationToken, bool runtimeOnly)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!SupportsFormat(formatVersion))
@@ -159,7 +165,11 @@ public static class WorldFingerprint
             cancellationToken.ThrowIfCancellationRequested();
             int count = Math.Min(TilesPerBlock, tiles.Length - start);
             for (int offset = 0; offset < count; offset++)
-                tiles[start + offset].WriteCanonical(buffer.Slice(offset * WorldTile.CanonicalSize, WorldTile.CanonicalSize));
+            {
+                var tile = tiles[start + offset];
+                if (runtimeOnly) tile = tile.ForRuntime();
+                tile.WriteCanonical(buffer.Slice(offset * WorldTile.CanonicalSize, WorldTile.CanonicalSize));
+            }
 
             hash.AppendData(buffer[..(count * WorldTile.CanonicalSize)]);
         }

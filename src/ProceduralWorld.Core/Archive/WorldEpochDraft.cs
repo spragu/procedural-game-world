@@ -30,8 +30,13 @@ public sealed record WorldEpochDraft(string MapSha256, int GeometryVersion, int 
             cancellationToken);
         if (!archive.VerifyIntegrity(out string? error))
             throw new InvalidDataException(error);
-        var map = archive.Map;
-        if (map.Width > 2048 || map.Height > 2048 || map.Scale.TileSize is < 1.5f or > 8f || archive.Gameplay is not { } gameplay)
+        return FromWorld(hash, archive.Map, archive.Gameplay, archive.ParcelPlan, cancellationToken);
+    }
+
+    public static WorldEpochDraft FromWorld(string hash, WorldMap map, GameplayWorld? gameplay, WorldParcelPlan? plan,
+        CancellationToken cancellationToken)
+    {
+        if (map.Width > 2048 || map.Height > 2048 || map.Scale.TileSize is < 1.5f or > 8f || gameplay is null)
             throw new InvalidDataException("An epoch draft requires a registry-sized archive with gameplay metadata.");
         var landings = gameplay.Landings.Select(landing => landing.Center).Distinct()
             .Where(position => Clear(position) && !map[position.X, position.Y].IsWater &&
@@ -55,7 +60,6 @@ public sealed record WorldEpochDraft(string MapSha256, int GeometryVersion, int 
         if (bosses.Count == 0)
             throw new InvalidDataException("No reachable High-or-higher landmark has a clear boss dodge area.");
         double tileArea = (double)map.Scale.TileSize * map.Scale.TileSize;
-        var plan = archive.ParcelPlan;
         return new WorldEpochDraft(hash, 3, map.Options.Seed,
             plan is null ? 16_384 : plan.TargetArea * tileArea, plan is null ? 1280 : plan.MinimumArea * tileArea,
             "alpha", "storm-bastion", landings, bosses);

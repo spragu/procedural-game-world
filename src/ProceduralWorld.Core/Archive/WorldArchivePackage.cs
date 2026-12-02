@@ -13,6 +13,8 @@ public sealed class WorldArchivePackage
     public WorldArchiveManifest Manifest { get; }
     public WorldMap Map { get; }
     public GameplayWorld? Gameplay { get; }
+    public GameplayMetadataDto? RuntimeGameplay { get; internal init; }
+    internal ReadOnlyMemory<WorldTileCollision> RuntimeCollision { get; init; }
     public WorldParcelPlan? ParcelPlan { get; internal init; }
     public WorldHydrology? Hydrology { get; }
     public WorldArchiveCatalogueSnapshot? CatalogueSnapshot { get; internal init; }
@@ -72,7 +74,7 @@ public sealed class WorldArchivePackage
             return false;
         }
 
-        if (Manifest.Layers.HasGameplay && Gameplay is null)
+        if (Manifest.Layers.HasGameplay && Gameplay is null && RuntimeGameplay is null)
         {
             error = "Manifest indicates gameplay layer, but gameplay world is null.";
             return false;
@@ -86,7 +88,7 @@ public sealed class WorldArchivePackage
 
         if (Manifest.CollisionSha256 is { } expected)
         {
-            var collision = Gameplay is { } gameplay ? gameplay.Collision : default;
+            var collision = Gameplay is { } gameplay ? gameplay.Collision : RuntimeCollision.Span;
             if (collision.Length != Map.TileCount || !string.Equals(
                 Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(collision))), expected, StringComparison.OrdinalIgnoreCase))
             {

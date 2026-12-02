@@ -66,6 +66,7 @@ public static class WorldArchiveWriter
         options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
         bool schemaTwo = options.SchemaVersion == WorldArchiveManifest.CurrentSchemaVersion;
+        if (options.RuntimeOnly && !schemaTwo) throw new NotSupportedException("The runtime archive profile requires schema 2.");
         if (!schemaTwo && result.GenerationPasses?.Any(pass => pass.Name == WorldOverrideLayer.PassName) == true)
             throw new NotSupportedException("Authored overrides require archive schema 2.");
         if (!schemaTwo && result.Map.Options.Gameplay is { } profile &&
@@ -74,7 +75,7 @@ public static class WorldArchiveWriter
 
         var map = result.Map;
         var gameplay = options.IncludeGameplay ? result.Gameplay : null;
-        var hydrology = options.IncludeHydrology ? result.Hydrology : null;
+        var hydrology = options.IncludeHydrology && !options.RuntimeOnly ? result.Hydrology : null;
         WorldParcelPlan? parcelPlan = null;
         if (options.ParcelAreas is { } areas)
         {
@@ -82,7 +83,8 @@ public static class WorldArchiveWriter
                 throw new NotSupportedException("Generated parcels require schema 2 and gameplay metadata.");
             parcelPlan = TerrainParcelPlanner.Build(gameplay, areas.Target, areas.Minimum, cancellationToken);
         }
-        bool wideReservations = gameplay is not null && HasWideReservations(gameplay.Reservations, cancellationToken);
+        bool fullGameplay = gameplay is not null && !options.RuntimeOnly;
+        bool wideReservations = fullGameplay && HasWideReservations(gameplay!.Reservations, cancellationToken);
 
         int width = map.Width;
         int height = map.Height;
@@ -110,7 +112,8 @@ public static class WorldArchiveWriter
             GameplayLayoutVersion = map.Options.Gameplay is not null ? map.GameplayLayoutVersion : null,
             GenerationPasses = result.GenerationPasses?.ToList(),
             FingerprintFormatVersion = map.FingerprintFormatVersion,
-            Fingerprint = WorldFingerprint.Compute(map, cancellationToken),
+            Fingerprint = options.RuntimeOnly ? WorldFingerprint.ComputeRuntime(map, cancellationToken)
+                : WorldFingerprint.Compute(map, cancellationToken),
             Catalogues = catalogues,
             Dimensions = new WorldArchiveDimensions
             {
@@ -131,6 +134,7 @@ public static class WorldArchiveWriter
                 HasTerrain = true,
                 HasGameplay = gameplay is not null,
                 HasHydrology = hydrology is not null,
+                RuntimeOnly = options.RuntimeOnly,
                 GameplayReservationBytes = wideReservations ? 2 : null,
             },
             Options = map.Options,
@@ -138,11 +142,11 @@ public static class WorldArchiveWriter
         int gameplayTileSize = GameplayChunkData.CompactTileSize + (wideReservations ? 1 : 0);
         if (schemaTwo || options.UsePlanarLayers)
         {
-            manifest.Layers.TerrainPlanes = WorldArchivePlaneLayout.DescribeTerrain(manifest.Dimensions);
-            if (gameplay is not null)
+            manifest.Layers.TerrainPlanes = WorldArchivePlaneLayout.DescribeTerrain(manifest.Dimensions, options.RuntimeOnly);
+            if (fullGameplay)
                 manifest.Layers.GameplayPlanes = WorldArchivePlaneLayout.DescribeGameplay(manifest.Dimensions, gameplayTileSize);
         }
-        var terrainLayout = WorldArchivePlaneLayout.Terrain(manifest.Dimensions, manifest.Layers.TerrainPlanes);
+        var terrainLayout = WorldArchivePlaneLayout.Terrain(manifest.Dimensions, manifest.Layers.TerrainPlanes, options.RuntimeOnly);
         var gameplayLayout = WorldArchivePlaneLayout.Gameplay(manifest.Dimensions, manifest.Layers.GameplayPlanes, gameplayTileSize);
 
         using var portableOutput = schemaTwo ? new WorldArchiveZipOutput(outputStream) : null;
@@ -191,10 +195,10 @@ public static class WorldArchiveWriter
                 long? gameplayBytesLength = null;
                 string? gameplaySha = null;
 
-                if (gameplay is not null)
+                if (fullGameplay)
                 {
                     gameplayEntryPath = $"chunks/{cx:D4}_{cy:D4}/gameplay.bin";
-                    byte[] gameplayBytes = EncodeGameplayChunk(gameplay, tileX, tileY, chunkW, chunkH, width, wideReservations);
+                    byte[] gameplayBytes = EncodeGameplayChunk(gameplay!, tileX, tileY, chunkW, chunkH, width, wideReservations);
                     if (gameplayLayout is not null) gameplayBytes = gameplayLayout.Encode(gameplayBytes, chunk);
                     gameplayBytesLength = gameplayBytes.Length;
                     gameplaySha = ComputeSha256(gameplayBytes);
@@ -239,12 +243,12 @@ public static class WorldArchiveWriter
                 Entry = gameplay.Entry,
                 Landmark = gameplay.Landmark,
                 Landmarks = gameplay.Landmarks.ToList(),
-                Routes = gameplay.Routes.ToList(),
-                Crossings = gameplay.Crossings.ToList(),
+                Routes = options.RuntimeOnly ? [] : gameplay.Routes.ToList(),
+                Crossings = options.RuntimeOnly ? [] : gameplay.Crossings.ToList(),
                 Landings = gameplay.Landings.ToList(),
-                RoadNetwork = gameplay.RoadNetwork,
+                RoadNetwork = options.RuntimeOnly ? null : gameplay.RoadNetwork,
                 Regions = gameplay.Regions.Regions.ToList(),
-                ConnectedAreas = gameplay.Regions.Connectivity.Areas.ToList(),
+                ConnectedAreas = options.RuntimeOnly ? [] : gameplay.Regions.Connectivity.Areas.ToList(),
                 Sites = gameplay.Sites.ToList(),
                 Encounters = gameplay.Encounters.ToList(),
                 Quality = gameplay.Quality,
