@@ -1027,10 +1027,16 @@ Cheaper generation for large worlds, and tiles that do more than block or slow.
     loaders hid the tile beyond the tall grass while movement and the projectile ray traveled all
     eight units. Unity rendered grass and mist on blended ground using the server's imported tile
     and prop records. The solid-wall control still raised wall geometry.
-- [ ] **P6-4 Game: a tile-effect model.** Every walkable tile differs only by speed today. Choose a model
+- [x] **P6-4 Game: a tile-effect model.** (game `c64ddf80`) Every walkable tile differs only by speed today. Choose a model
   that can carry lava that damages, ice that slides, mud that slows and vents that erupt on a timer.
   - Done when: one hazard works in play.
   - Review [4.8], [5.6] stage 5.
+  - A sparse tile-to-effect index holds named effects independently of biome and collision. Damage
+    effects run on server time after accepted movement. The existing speed channel can carry mud,
+    while the same index can supply a retained-velocity rule for ice and a timed activation rule for vents.
+  - A signed-in test client walked onto lava and saw health drop from 100 to 88 after the first pulse.
+    Leaving the tile stopped damage, and sustained exposure caused death. Backend tests verified the
+    terrain source survives durable death finalization and rejected mixed terrain/projectile evidence.
 - [ ] **P6-5 Hazard archetypes.** Hazards as a collision class in the catalogue, placed by scatter rules and
   written to the archive.
   - Done when: a generated hazard patch has its effect in the game.
