@@ -947,18 +947,24 @@ Structure at the scale a fight happens at. Today a seed changes the outline of a
   - After P2-3. Changes output. Review [4.5], [7.2].
   - The 4096-unit Elderglen candidate had 100 distinct region names and used all ten catalogue themes.
     The schema 2 archive preserved the theme identifiers and site-density and encounter-budget modifiers.
-- [ ] **P5-7 Regions that follow the land.** `RegionPlanner` picks farthest-point seeds and grows them by
+- [x] **P5-7 Regions that follow the land.** (`7129ed6`) `RegionPlanner` picks farthest-point seeds and grows them by
   breadth-first search, so borders ignore rivers, ridges, biomes and danger. Grow with a cost that makes
   rivers, cliffs and biome changes expensive. Seed regions per danger band, so a region means a difficulty.
   - Done when: a measured share of border length lies on rivers, cliffs or biome changes, and regions' mean
     danger spans the bands. Today eleven of Elderglen's twelve regions sit between 0.17 and 0.37.
   - After P5-1. Changes output. Review [4.5].
+  - On the same 4096-unit candidate with cliffs enabled, the share of internal border edges on a biome
+    boundary or within one tile of a river or cliff rose from 4.93% (1,044/21,178) to 10.07%
+    (2,159/21,435). Mean region danger covered Safe through Severe, ranging from 0.078 to 0.841,
+    with seven Severe regions. The recipe and schema 2 archive verified.
 - [ ] **P5-8 Site and landmark templates as data.** Twelve site recipes and three landmark patterns are
   `switch` statements that paint floor tiles (`WorldSite.cs`, `SiteTemplate.cs`, `LandmarkTemplate.cs`). Make
   them tile templates in the catalogue, with obstacle cells, entrances and spawn sockets, rotated and
   mirrored on placement. Move encounter families to data too.
   - Done when: today's recipes come from files, and one template has walls.
   - After P2-10. Changes output. Review [4.6], [7.2].
+  - [ ] Move the existing recipes, floor patterns and encounter families into the catalogue.
+  - [ ] Stamp authored tile patterns with transforms, entrances, spawn sockets and walls.
 - [ ] **P5-9 Arena cover templates.** A court with an authored cover pattern (ring of pillars, cross walls,
   offset blocks) that the encounter's bullet patterns are designed against, with spawn sockets in place of
   the fixed three-by-three lattice. Arena cover comes from templates, not from scatter.
